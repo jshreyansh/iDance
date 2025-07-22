@@ -6,11 +6,11 @@ const palette = {
   neutral500: "#978F8A",
   neutral400: "#564E4A",
   neutral300: "#3C3836",
-  neutral200: "#191015",
+  neutral200: "#181818",
   neutral100: "#000000",
 
   primary600: "#F4E0D9",
-  primary500: "#E8C1B4",
+  primary500: "#F43F5E",
   primary400: "#DDA28E",
   primary300: "#D28468",
   primary200: "#C76542",

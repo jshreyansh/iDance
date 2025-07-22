@@ -1,0 +1,475 @@
+import React, { useState, useCallback, useMemo, useRef } from 'react'
+import { View, Text, Image, TouchableOpacity, StyleSheet, ToastAndroid, Platform, Alert, TextInput, Modal, ActivityIndicator, ScrollView } from 'react-native'
+import { Icon } from './Icon'
+import { useAppTheme } from '@/theme/context'
+import { Video } from 'expo-av'
+import { likeSession, unlikeSession, getSessionLikes } from '@/infra/api/endpoints/feed.api'
+import { getToken } from '@/infra/storage/tokenStorage'
+import { AutoImage } from './AutoImage'
+import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+
+export interface FeedCardProps {
+  post: {
+    _id: string
+    userProfile: {
+      displayName: string
+      avatarUrl: string
+      isPro: boolean
+      location: string
+    }
+    createdAt: string
+    highlightText: string
+    style: string
+    durationMinutes: number
+    caloriesBurned: number
+    videoThumbnailUrl: string
+    videoURL: string
+    videoDuration: number
+    tags: string[]
+    likesCount: number
+    commentsCount: number
+  },
+  edgeToEdge?: boolean
+}
+
+function showToast(message: string) {
+  if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.SHORT)
+  else Alert.alert(message)
+}
+
+export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
+  const { themed, theme } = useAppTheme()
+  const { drawerRef } = useGlobalBottomDrawer()
+  const [liked, setLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(post.likesCount)
+  const [likeLoading, setLikeLoading] = useState(false)
+  const [showCommentBox, setShowCommentBox] = useState(false)
+  const [comment, setComment] = useState('')
+  const [showVideo, setShowVideo] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [videoError, setVideoError] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  
+  const videoRef = React.useRef<any>(null)
+
+  // Format time ago
+  const timeAgo = (() => {
+    const now = new Date()
+    const created = new Date(post.createdAt)
+    const diff = Math.floor((now.getTime() - created.getTime()) / 1000)
+    if (diff < 60) return `${diff}s ago`
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+    return `${Math.floor(diff / 86400)}d ago`
+  })()
+
+  // Video thumbnail fallback
+  const videoThumb = post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
+
+  // Like/Unlike handler
+  const handleLikePress = async () => {
+    if (likeLoading) return
+    setLikeLoading(true)
+    const token = await getToken()
+    if (!token) {
+      showToast('You must be logged in to like posts')
+      setLikeLoading(false)
+      return
+    }
+    if (!liked) {
+      setLiked(true)
+      setLikeCount(c => c + 1)
+      const res = await likeSession(post._id, token)
+      if ('error' in res && res.error) {
+        setLiked(false)
+        setLikeCount(c => Math.max(0, c - 1))
+        showToast(res.error)
+      }
+    } else {
+      setLiked(false)
+      setLikeCount(c => Math.max(0, c - 1))
+      const res = await unlikeSession(post._id, token)
+      if ('error' in res && res.error) {
+        setLiked(true)
+        setLikeCount(c => c + 1)
+        showToast(res.error)
+      }
+    }
+    setLikeLoading(false)
+  }
+
+  // Fetch likes data and show in global drawer
+  const handleLikeCountPress = useCallback(async () => {
+    if (!drawerRef.current) return
+    
+    // Show loading state in drawer
+    drawerRef.current.setLoading(true)
+    drawerRef.current.setError(null)
+    drawerRef.current.setData([], 'Likes')
+    drawerRef.current.present()
+    
+    const token = await getToken()
+    if (!token) {
+      drawerRef.current.setError('You must be logged in to view likes')
+      drawerRef.current.setLoading(false)
+      return
+    }
+    
+    const res = await getSessionLikes(post._id, token, 0, 20)
+    if ('error' in res && res.error) {
+      drawerRef.current.setError(res.error)
+    } else if ('data' in res) {
+      drawerRef.current.setData(res.data || [], 'Likes')
+    }
+    drawerRef.current.setLoading(false)
+  }, [post._id, drawerRef])
+
+  // Handle follow button press (placeholder)
+  const handleFollowPress = useCallback((user: any) => {
+    showToast(`Following ${user.displayName}`)
+  }, [])
+
+  return (
+    <View style={[
+      styles.card,
+      edgeToEdge && { borderRadius: 0, marginHorizontal: 0 },
+      { backgroundColor: theme.colors.background },
+    ]}> 
+      {/* User Info Row */}
+      <View style={styles.row}>
+        <AutoImage 
+          source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
+          fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+          style={[styles.avatar, { borderColor: theme.colors.tint }]} 
+        />
+        <View style={{ flex: 1, marginLeft: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
+            {post.userProfile.isPro && (
+              <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
+            )}
+          </View>
+          <Text style={[styles.meta, { color: theme.colors.textDim }]}> {post.userProfile.location} • {timeAgo} </Text>
+        </View>
+        <TouchableOpacity>
+          <Icon icon="more" size={20} color={theme.colors.textDim} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Highlight Text */}
+      <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
+
+      {/* Session Info Row */}
+      <View style={[styles.row, { marginVertical: 8 }]}> 
+        <View style={styles.infoBlock}>
+          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Style</Text>
+          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.style}</Text>
+        </View>
+        <View style={styles.infoBlock}>
+          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Duration</Text>
+          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.durationMinutes} min</Text>
+        </View>
+        <View style={styles.infoBlock}>
+          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Calories</Text>
+          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.caloriesBurned}</Text>
+        </View>
+      </View>
+
+      {/* Media Row */}
+      <View style={styles.mediaRow}>
+        {/* Video thumbnail with auto-play preview */}
+        <TouchableOpacity style={styles.videoThumbContainer} onPress={() => { setShowVideo(true); setPaused(false); setMuted(false); setVideoError(false); setVideoLoading(true); }}>
+          <Video
+            source={{ uri: post.videoURL }}
+            style={styles.videoThumb}
+            resizeMode={undefined}
+            shouldPlay={true}
+            isLooping={true}
+            isMuted={true}
+            useNativeControls={false}
+          />
+
+          {post.videoDuration > 0 && (
+            <View style={styles.durationOverlay}>
+              <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Video Modal */}
+      <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
+        <View style={styles.videoModalOverlay}>
+          <View style={styles.videoModalContent}>
+            <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
+              <Icon icon="x" size={28} color="#fff" />
+            </TouchableOpacity>
+            {videoError ? (
+              <View style={styles.videoErrorBox}>
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 18 }}>Something Wrong, comeback later</Text>
+              </View>
+            ) : (
+              <>
+                <Video
+                  ref={videoRef}
+                  source={{ uri: post.videoURL }}
+                  style={styles.videoPlayer}
+                  resizeMode={undefined}
+                  shouldPlay={!paused}
+                  isMuted={muted}
+                  onError={() => setVideoError(true)}
+                  onLoadStart={() => setVideoLoading(true)}
+                  onLoad={() => setVideoLoading(false)}
+                  useNativeControls={false}
+                />
+                {videoLoading && (
+                  <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
+                )}
+                <View style={styles.videoControls}>
+                  <TouchableOpacity onPress={() => setPaused(p => !p)}>
+                    <Icon icon="view" size={28} color="#fff" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setMuted(m => !m)}>
+                    <Icon icon={muted ? 'hidden' : 'view'} size={28} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Tags */}
+      <View style={styles.tagsRow}>
+        {post.tags.map(tag => (
+          <View key={tag} style={[styles.tagChip, { backgroundColor: theme.colors.tint + '80' }]}>
+            <Text style={styles.tagText}>#{tag}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Actions Row with Like Button and Count */}
+      <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
+        <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
+          <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={handleLikeCountPress}>
+          <Text style={[styles.statsText, { color: theme.colors.textDim }]}>{likeCount} likes</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Comment Drawer (simple modal for now) */}
+      {showCommentBox && (
+        <View style={[styles.commentDrawer, { backgroundColor: theme.colors.background }]}>
+          <Text style={{ fontWeight: 'bold', marginBottom: 8, color: theme.colors.text }}>Add a comment</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TextInput
+              style={[styles.commentInput, { 
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.palette.neutral200,
+                color: theme.colors.text
+              }]}
+              value={comment}
+              onChangeText={setComment}
+              placeholder="Type your comment..."
+              placeholderTextColor={theme.colors.textDim}
+            />
+            <TouchableOpacity onPress={() => { showToast(comment); setShowCommentBox(false); setComment('') }}>
+              <Text style={{ color: theme.colors.tint, fontWeight: 'bold', marginLeft: 8 }}>Send</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity onPress={() => setShowCommentBox(false)} style={{ position: 'absolute', top: 8, right: 8 }}>
+            <Icon icon="x" size={20} color={theme.colors.textDim} />
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 16,
+    padding: 16,
+    margin: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    // borderColor will be set dynamically using theme.colors.tint
+  },
+  displayName: {
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  proBadge: {
+    // backgroundColor will be set dynamically using theme.colors.tint
+    borderRadius: 6,
+    marginLeft: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  proBadgeText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  meta: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  highlight: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginVertical: 8,
+  },
+  infoBlock: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  infoLabel: {
+    fontSize: 12,
+    // color will be set dynamically using theme.colors.textDim
+  },
+  infoValue: {
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  mediaRow: {
+    flexDirection: 'row',
+    marginVertical: 8,
+  },
+
+  videoThumbContainer: {
+    width: '100%',
+    height: 250,
+    borderRadius: 8,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  videoThumb: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 8,
+  },
+  durationOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  durationText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  tagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginVertical: 4,
+  },
+  tagChip: {
+    // backgroundColor will be set dynamically using theme.colors.tint with opacity
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginRight: 6,
+    marginBottom: 4,
+  },
+  tagText: {
+    color: '#fff',
+    fontSize: 12,
+  },
+  statsText: {
+    fontSize: 14,
+    // color will be set dynamically using theme.colors.textDim
+    marginRight: 16,
+  },
+  commentDrawer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    // backgroundColor will be set dynamically using theme.colors.background
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  commentInput: {
+    flex: 1,
+    borderWidth: 1,
+    // borderColor and backgroundColor will be set dynamically using theme colors
+    borderRadius: 8,
+    padding: 8,
+    fontSize: 14,
+  },
+  videoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoModalContent: {
+    width: '100%',
+    height: '60%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  videoModalClose: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 2,
+  },
+  videoPlayer: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000',
+    borderRadius: 12,
+  },
+  videoControls: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 32,
+  },
+  videoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -20,
+    marginTop: -20,
+    zIndex: 2,
+  },
+  videoErrorBox: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    borderRadius: 12,
+    padding: 24,
+  },
+}) 

@@ -1,14 +1,36 @@
 import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo } from "react"
-import { useMMKVString } from "react-native-mmkv"
+import { useMMKVString, useMMKVObject } from "react-native-mmkv"
+import { removeUserData } from '@/infra/storage/tokenStorage'
+
+// Enhanced user interface matching backend
+export interface User {
+  id: string
+  email: string
+  name?: string
+  picture?: string
+  email_verified: boolean
+  // Extended data
+  gender?: string
+  birthYear?: number
+  phone?: string
+  location?: {
+    city?: string
+    country?: string
+  }
+}
 
 export type AuthContextType = {
   isAuthenticated: boolean
   authToken?: string
   authEmail?: string
+  user?: User
   setAuthToken: (token?: string) => void
   setAuthEmail: (email: string) => void
+  setUser: (user: User) => void
   logout: () => void
   validationError: string
+  isGoogleUser: boolean
+  setIsGoogleUser: (isGoogle: boolean) => void
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null)
@@ -18,11 +40,16 @@ export interface AuthProviderProps {}
 export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ children }) => {
   const [authToken, setAuthToken] = useMMKVString("AuthProvider.authToken")
   const [authEmail, setAuthEmail] = useMMKVString("AuthProvider.authEmail")
+  const [isGoogleUser, setIsGoogleUser] = useMMKVString("AuthProvider.isGoogleUser")
+  const [user, setUser] = useMMKVObject<User>("AuthProvider.user")
 
   const logout = useCallback(() => {
     setAuthToken(undefined)
     setAuthEmail("")
-  }, [setAuthEmail, setAuthToken])
+    setIsGoogleUser("false")
+    setUser(undefined)
+    removeUserData()
+  }, [setAuthEmail, setAuthToken, setIsGoogleUser, setUser])
 
   const validationError = useMemo(() => {
     if (!authEmail || authEmail.length === 0) return "can't be blank"
@@ -31,14 +58,22 @@ export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ childre
     return ""
   }, [authEmail])
 
+  const setIsGoogleUserHelper = useCallback((isGoogle: boolean) => {
+    setIsGoogleUser(isGoogle ? "true" : "false")
+  }, [setIsGoogleUser])
+
   const value = {
     isAuthenticated: !!authToken,
     authToken,
     authEmail,
+    user,
     setAuthToken,
     setAuthEmail,
+    setUser,
     logout,
     validationError,
+    isGoogleUser: isGoogleUser === "true",
+    setIsGoogleUser: setIsGoogleUserHelper,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

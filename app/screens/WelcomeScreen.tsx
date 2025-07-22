@@ -28,10 +28,15 @@ export const WelcomeScreen: FC<WelcomeScreenProps> = function WelcomeScreen(_pro
     navigation.navigate("Demo", { screen: "DemoShowroom", params: {} })
   }
 
+  function handleLogout() {
+    logout()
+    // navigation.reset({ index: 0, routes: [{ name: 'Login' as never }] })
+  }
+
   useHeader(
     {
       rightTx: "common:logOut",
-      onRightPress: logout,
+      onRightPress: handleLogout,
     },
     [logout],
   )
@@ -41,7 +46,7 @@ export const WelcomeScreen: FC<WelcomeScreenProps> = function WelcomeScreen(_pro
   return (
     <Screen preset="fixed" contentContainerStyle={$styles.flex1}>
       <View style={themed($topContainer)}>
-        <Image style={themed($welcomeLogo)} source={welcomeLogo} resizeMode="contain" />
+        {/* <Image style={themed($welcomeLogo)} source={welcomeLogo} resizeMode="contain" /> */}
         <Text
           testID="welcome-heading"
           style={themed($welcomeHeading)}

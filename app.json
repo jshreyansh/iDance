@@ -36,6 +36,7 @@
   "plugins": [
     "expo-localization",
     "expo-font",
+    "expo-web-browser",
     [
       "expo-splash-screen",
       {
@@ -53,6 +54,12 @@
           "enforceNavigationBarContrast": false
         }
       }
+    ],
+    [
+      "expo-camera",
+      {
+        "cameraPermission": "We need camera access to let you record dance videos"
+      }
     ]
   ],
   "experiments": {
@@ -61,6 +68,11 @@
   "extra": {
     "ignite": {
       "version": "11.0.0"
+    },
+    "googleAuth": {
+      "iosClientId": "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
+      "androidClientId": "YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com", 
+      "webClientId": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
     }
   }
 }

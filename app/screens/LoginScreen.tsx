@@ -1,7 +1,5 @@
-import { ComponentType, FC, useEffect, useMemo, useRef, useState } from "react"
-// eslint-disable-next-line no-restricted-imports
-import { TextInput, TextStyle, ViewStyle } from "react-native"
-
+import { FC, useRef, useState, useMemo, ComponentType } from "react"
+import { TextInput, TextStyle, ViewStyle, Alert, View } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -11,63 +9,94 @@ import { useAuth } from "@/context/AuthContext"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
+import { loginUser } from "@/infra/api/endpoints/auth.api"
+import { saveToken } from '@/infra/storage/tokenStorage'
+import { getUserInfo } from "@/infra/api/endpoints/auth.api"
+import { saveUserData } from '@/infra/storage/tokenStorage'
+import { removeToken, removeUserData } from '@/infra/storage/tokenStorage'
+import { useGoogleAuth } from "@/utils/useGoogleAuth"
 
 interface LoginScreenProps extends AppStackScreenProps<"Login"> {}
 
-export const LoginScreen: FC<LoginScreenProps> = () => {
-  const authPasswordInput = useRef<TextInput>(null)
-
-  const [authPassword, setAuthPassword] = useState("")
-  const [isAuthPasswordHidden, setIsAuthPasswordHidden] = useState(true)
+export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
+  const passwordInput = useRef<TextInput>(null)
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [isPasswordHidden, setIsPasswordHidden] = useState(true)
   const [isSubmitted, setIsSubmitted] = useState(false)
-  const [attemptsCount, setAttemptsCount] = useState(0)
-  const { authEmail, setAuthEmail, setAuthToken, validationError } = useAuth()
+  const [response, setResponse] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { setAuthToken } = useAuth()
+  const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
 
   const {
     themed,
     theme: { colors },
   } = useAppTheme()
 
-  useEffect(() => {
-    // Here is where you could fetch credentials from keychain or storage
-    // and pre-fill the form fields.
-    setAuthEmail("ignite@infinite.red")
-    setAuthPassword("ign1teIsAwes0m3")
-  }, [setAuthEmail])
-
-  const error = isSubmitted ? validationError : ""
-
-  function login() {
-    setIsSubmitted(true)
-    setAttemptsCount(attemptsCount + 1)
-
-    if (validationError) return
-
-    // Make a request to your server to get an authentication token.
-    // If successful, reset the fields and set the token.
-    setIsSubmitted(false)
-    setAuthPassword("")
-    setAuthEmail("")
-
-    // We'll mock this with a fake token.
-    setAuthToken(String(Date.now()))
-  }
-
   const PasswordRightAccessory: ComponentType<TextFieldAccessoryProps> = useMemo(
     () =>
       function PasswordRightAccessory(props: TextFieldAccessoryProps) {
         return (
           <PressableIcon
-            icon={isAuthPasswordHidden ? "view" : "hidden"}
+            icon={isPasswordHidden ? "view" : "hidden"}
             color={colors.palette.neutral800}
             containerStyle={props.style}
             size={20}
-            onPress={() => setIsAuthPasswordHidden(!isAuthPasswordHidden)}
+            onPress={() => setIsPasswordHidden(!isPasswordHidden)}
           />
         )
       },
-    [isAuthPasswordHidden, colors.palette.neutral800],
+    [isPasswordHidden, colors.palette.neutral800],
   )
+
+  async function login() {
+    setIsSubmitted(true)
+    setError(null)
+    setResponse(null)
+    try {
+      const res = await loginUser({ email, password })
+      const token = res.data?.access_token
+      if (token) {
+        await saveToken(token)
+        setAuthToken(token)
+        try {
+          const userRes = await getUserInfo(token)
+          setResponse(JSON.stringify(userRes.data, null, 2))
+          await saveUserData(userRes.data)
+        } catch (userErr: any) {
+          Alert.alert("Error", "trouble loading user profile")
+        }
+        setEmail("")
+        setPassword("")
+        setIsSubmitted(false)
+        return
+      }
+      setResponse(JSON.stringify(res.data, null, 2))
+      setIsSubmitted(false)
+    } catch (e: any) {
+      if (e.response?.status === 401) {
+        Alert.alert("Invalid Credentials", "Invalid Credentials, Please Sign Up")
+      }
+      setError(JSON.stringify(e.response?.data || e.message, null, 2))
+      setIsSubmitted(false)
+    }
+  }
+
+  const onGooglePress = async () => {
+    try {
+      const result = await handleGoogleSignIn()
+      
+      if (result.success) {
+        console.log('Google Sign-In successful!', result.user)
+        // Navigation handled by AuthContext automatically
+      } else {
+        Alert.alert('Google Sign-In Failed', result.error || 'Unknown error occurred')
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to sign in with Google. Please try again.')
+    }
+  }
 
   return (
     <Screen
@@ -75,49 +104,76 @@ export const LoginScreen: FC<LoginScreenProps> = () => {
       contentContainerStyle={themed($screenContentContainer)}
       safeAreaEdges={["top", "bottom"]}
     >
-      <Text testID="login-heading" tx="loginScreen:logIn" preset="heading" style={themed($logIn)} />
-      <Text tx="loginScreen:enterDetails" preset="subheading" style={themed($enterDetails)} />
-      {attemptsCount > 2 && (
-        <Text tx="loginScreen:hint" size="sm" weight="light" style={themed($hint)} />
-      )}
+      <Text text="Login" preset="heading" style={themed($logIn)} />
+      <Text text="Enter your credentials to log in" preset="subheading" style={themed($enterDetails)} />
 
       <TextField
-        value={authEmail}
-        onChangeText={setAuthEmail}
+        value={email}
+        onChangeText={setEmail}
         containerStyle={themed($textField)}
         autoCapitalize="none"
         autoComplete="email"
         autoCorrect={false}
         keyboardType="email-address"
-        labelTx="loginScreen:emailFieldLabel"
-        placeholderTx="loginScreen:emailFieldPlaceholder"
-        helper={error}
-        status={error ? "error" : undefined}
-        onSubmitEditing={() => authPasswordInput.current?.focus()}
+        label="Email"
+        placeholder="Enter your email"
+        helper={isSubmitted && error ? error : undefined}
+        status={isSubmitted && error ? "error" : undefined}
+        onSubmitEditing={() => passwordInput.current?.focus()}
       />
 
       <TextField
-        ref={authPasswordInput}
-        value={authPassword}
-        onChangeText={setAuthPassword}
+        ref={passwordInput}
+        value={password}
+        onChangeText={setPassword}
         containerStyle={themed($textField)}
         autoCapitalize="none"
         autoComplete="password"
         autoCorrect={false}
-        secureTextEntry={isAuthPasswordHidden}
-        labelTx="loginScreen:passwordFieldLabel"
-        placeholderTx="loginScreen:passwordFieldPlaceholder"
+        secureTextEntry={isPasswordHidden}
+        label="Password"
+        placeholder="Enter your password"
         onSubmitEditing={login}
         RightAccessory={PasswordRightAccessory}
       />
 
       <Button
         testID="login-button"
-        tx="loginScreen:tapToLogIn"
+        text="Login"
         style={themed($tapButton)}
         preset="reversed"
         onPress={login}
       />
+
+      <View style={themed($dividerContainer)}>
+        <View style={themed($divider)} />
+        <Text text="OR" style={themed($dividerText)} />
+        <View style={themed($divider)} />
+      </View>
+
+      <Button
+        testID="google-signin-button"
+        text={googleLoading ? "Loading..." : "Continue with Google"}
+        style={themed($googleButton)}
+        textStyle={themed($googleButtonText)}
+        preset="default"
+        disabled={googleLoading}
+        onPress={onGooglePress}
+      />
+
+      <Button
+        testID="go-to-signup-button"
+        text="Don't have an account? Sign Up"
+        style={themed($signUpCtaButton)}
+        preset="default"
+        onPress={() => navigation.navigate('SignUp')}
+      />
+      {response && (
+        <Text text={`Response:\n${response}`} style={themed($responseText)} />
+      )}
+      {error && !isSubmitted && (
+        <Text text={`Error:\n${error}`} style={themed($errorText)} />
+      )}
     </Screen>
   )
 }
@@ -135,15 +191,55 @@ const $enterDetails: ThemedStyle<TextStyle> = ({ spacing }) => ({
   marginBottom: spacing.lg,
 })
 
-const $hint: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.tint,
-  marginBottom: spacing.md,
-})
-
 const $textField: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginBottom: spacing.lg,
 })
 
 const $tapButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginTop: spacing.xs,
+})
+
+const $signUpCtaButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginTop: spacing.md,
+})
+
+const $responseText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  marginTop: spacing.md,
+  fontSize: 12,
+})
+
+const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.error,
+  marginTop: spacing.md,
+  fontSize: 12,
+})
+
+const $dividerContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: "row",
+  alignItems: "center",
+  marginVertical: spacing.lg,
+})
+
+const $divider: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  flex: 1,
+  height: 1,
+  backgroundColor: colors.border,
+})
+
+const $dividerText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
+  marginHorizontal: spacing.md,
+  color: colors.textDim,
+  fontSize: 12,
+})
+
+const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  marginBottom: spacing.md,
+  backgroundColor: colors.palette.neutral100,
+  borderWidth: 1,
+  borderColor: colors.border,
+})
+
+const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
 })

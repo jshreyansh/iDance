@@ -13,6 +13,7 @@ export interface AutoImageProps extends ImageProps {
   headers?: {
     [key: string]: string
   }
+  fallbackSource?: ImageURISource
 }
 
 /**
@@ -33,6 +34,7 @@ export function useAutoImage(
     [key: string]: string
   },
   dimensions?: [maxWidth?: number, maxHeight?: number],
+  onError?: () => void,
 ): [width: number, height: number] {
   const [[remoteWidth, remoteHeight], setRemoteImageDimensions] = useState([0, 0])
   const remoteAspectRatio = remoteWidth / remoteHeight
@@ -41,10 +43,24 @@ export function useAutoImage(
   useLayoutEffect(() => {
     if (!remoteUri) return
 
+    const handleError = () => {
+      setRemoteImageDimensions([0, 0])
+      if (onError) onError()
+    }
+
     if (!headers) {
-      Image.getSize(remoteUri, (w, h) => setRemoteImageDimensions([w, h]))
+      Image.getSize(
+        remoteUri,
+        (w, h) => setRemoteImageDimensions([w, h]),
+        handleError
+      )
     } else {
-      Image.getSizeWithHeaders(remoteUri, headers, (w, h) => setRemoteImageDimensions([w, h]))
+      Image.getSizeWithHeaders(
+        remoteUri,
+        headers,
+        (w, h) => setRemoteImageDimensions([w, h]),
+        handleError
+      )
     }
   }, [remoteUri, headers])
 
@@ -72,9 +88,12 @@ export function useAutoImage(
  * @returns {JSX.Element} The rendered `AutoImage` component.
  */
 export function AutoImage(props: AutoImageProps) {
-  const { maxWidth, maxHeight, ...ImageProps } = props
+  const { maxWidth, maxHeight, fallbackSource, ...ImageProps } = props
   const source = props.source as ImageURISource
   const headers = source?.headers
+
+  const [error, setError] = useState(false)
+  const placeholder = fallbackSource || { uri: 'https://placehold.co/80x80?text=Avatar' }
 
   const [width, height] = useAutoImage(
     Platform.select({
@@ -83,7 +102,15 @@ export function AutoImage(props: AutoImageProps) {
     }),
     headers,
     [maxWidth, maxHeight],
+    () => setError(true)
   )
 
-  return <Image {...ImageProps} style={[{ width, height }, props.style]} />
+  return (
+    <Image
+      {...ImageProps}
+      source={error ? placeholder : source}
+      style={[{ width, height }, props.style]}
+      onError={() => setError(true)}
+    />
+  )
 }

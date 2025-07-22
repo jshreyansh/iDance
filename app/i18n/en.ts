@@ -9,9 +9,9 @@ const en = {
   },
   welcomeScreen: {
     postscript:
-      "psst  — This probably isn't what your app looks like. (Unless your designer handed you these screens, and in that case, ship it!)",
-    readyForLaunch: "Your app, almost ready for launch!",
-    exciting: "(ohh, this is exciting!)",
+      "psst- All concious being dance from animals to birds to human , From all age to nationality so have fun and enjoy your journey",
+    readyForLaunch: "Dance is a expression of freedom",
+    exciting: "(and we want to give you every aspect of that!)",
     letsGo: "Let's go!",
   },
   errorScreen: {
@@ -44,10 +44,10 @@ const en = {
     hint: "Hint: you can use any email address and your favorite password :)",
   },
   demoNavigator: {
-    componentsTab: "Components",
-    debugTab: "Debug",
-    communityTab: "Community",
-    podcastListTab: "Podcast",
+    componentsTab: "Home",
+    debugTab: "You",
+    communityTab: "Dance",
+    podcastListTab: "Library",
   },
   demoCommunityScreen: {
     title: "Connect with the community",

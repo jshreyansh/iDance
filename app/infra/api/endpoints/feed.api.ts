@@ -1,0 +1,66 @@
+import { api } from '../api'
+
+export const getFeed = async (token: string) => {
+  return api.get('/api/sessions/feed', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+export const getUserSessions = async (token: string) => {
+  return api.get('/api/sessions/me', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+// Like a session
+export const likeSession = async (sessionId: string, token: string) => {
+  try {
+    return await api.post(`/api/sessions/${sessionId}/like`, {}, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+  } catch (error: any) {
+    return { error: error?.response?.data?.message || error?.message || 'Unknown error' }
+  }
+}
+
+// Unlike a session
+export const unlikeSession = async (sessionId: string, token: string) => {
+  try {
+    return await api.post(`/api/sessions/${sessionId}/unlike`, {}, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+  } catch (error: any) {
+    return { error: error?.response?.data?.message || error?.message || 'Unknown error' }
+  }
+}
+
+// Get list of users who liked a session
+export const getSessionLikes = async (
+  sessionId: string,
+  token: string,
+  skip: number = 0,
+  limit: number = 20
+) => {
+  try {
+    return await api.get(`/api/sessions/${sessionId}/likes?skip=${skip}&limit=${limit}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+  } catch (error: any) {
+    return { error: error?.response?.data?.message || error?.message || 'Unknown error' }
+  }
+} 

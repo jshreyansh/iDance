@@ -4,7 +4,7 @@
  * Generally speaking, it will contain an auth flow (registration, login, forgot password)
  * and a "main" flow which the user will use once logged in.
  */
-import { ComponentProps } from "react"
+import { ComponentProps, useRef } from "react"
 import { NavigationContainer, NavigatorScreenParams } from "@react-navigation/native"
 import { createNativeStackNavigator, NativeStackScreenProps } from "@react-navigation/native-stack"
 
@@ -14,9 +14,15 @@ import { ErrorBoundary } from "@/screens/ErrorScreen/ErrorBoundary"
 import { LoginScreen } from "@/screens/LoginScreen"
 import { WelcomeScreen } from "@/screens/WelcomeScreen"
 import { useAppTheme } from "@/theme/context"
+import { SignUpScreen } from "@/screens/SignUpScreen"
+import { SettingsScreen } from "@/screens/SettingsScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
+import { GlobalBottomDrawer, GlobalBottomDrawerRef } from '@/components/GlobalBottomDrawer'
+import { GlobalBottomDrawerProvider, useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 /**
  * This type allows TypeScript to know what routes are defined in this navigator
@@ -30,7 +36,9 @@ import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
 export type AppStackParamList = {
   Welcome: undefined
   Login: undefined
+  SignUp: undefined // <-- Added SignUp screen
   Demo: NavigatorScreenParams<DemoTabParamList>
+  Settings: undefined // <-- Added Settings screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -72,10 +80,13 @@ const AppStack = () => {
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
 
           <Stack.Screen name="Demo" component={DemoNavigator} />
+          
+          <Stack.Screen name="Settings" component={SettingsScreen} />
         </>
       ) : (
         <>
           <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="SignUp" component={SignUpScreen} />
         </>
       )}
 
@@ -88,8 +99,9 @@ const AppStack = () => {
 export interface NavigationProps
   extends Partial<ComponentProps<typeof NavigationContainer<AppStackParamList>>> {}
 
-export const AppNavigator = (props: NavigationProps) => {
+const AppNavigatorContent = (props: NavigationProps) => {
   const { navigationTheme } = useAppTheme()
+  const { drawerRef } = useGlobalBottomDrawer()
 
   useBackButtonHandler((routeName) => exitRoutes.includes(routeName))
 
@@ -97,7 +109,27 @@ export const AppNavigator = (props: NavigationProps) => {
     <NavigationContainer ref={navigationRef} theme={navigationTheme} {...props}>
       <ErrorBoundary catchErrors={Config.catchErrors}>
         <AppStack />
+        {/* Global Bottom Drawer - appears above everything */}
+        <GlobalBottomDrawer
+          ref={drawerRef}
+          onFollowPress={(user) => {
+            // Handle follow functionality here
+            console.log('Following user:', user.displayName)
+          }}
+        />
       </ErrorBoundary>
     </NavigationContainer>
+  )
+}
+
+export const AppNavigator = (props: NavigationProps) => {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <BottomSheetModalProvider>
+        <GlobalBottomDrawerProvider>
+          <AppNavigatorContent {...props} />
+        </GlobalBottomDrawerProvider>
+      </BottomSheetModalProvider>
+    </GestureHandlerRootView>
   )
 }

@@ -3,6 +3,8 @@ import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigatio
 import { CompositeScreenProps } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
+import { MaterialIcons } from '@expo/vector-icons'
+import { BlurView } from 'expo-blur'
 import { Icon } from "@/components/Icon"
 import { EpisodeProvider } from "@/context/EpisodeContext"
 import { translate } from "@/i18n/translate"
@@ -12,14 +14,19 @@ import { DemoPodcastListScreen } from "@/screens/DemoPodcastListScreen"
 import { DemoShowroomScreen } from "@/screens/DemoShowroomScreen/DemoShowroomScreen"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
+import { RecordScreen } from "@/screens/RecordScreen"
+import { FeedScreen } from '@/screens/FeedScreen'
+import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
 export type DemoTabParamList = {
+  Home: undefined
   DemoCommunity: undefined
   DemoShowroom: { queryIndex?: string; itemIndex?: string }
   DemoDebug: undefined
   DemoPodcastList: undefined
+  Record: undefined
 }
 
 /**
@@ -54,24 +61,46 @@ export function DemoNavigator() {
         screenOptions={{
           headerShown: false,
           tabBarHideOnKeyboard: true,
-          tabBarStyle: themed([$tabBar, { height: bottom + 70 }]),
+          tabBarStyle: [
+            themed([$tabBar, { height: bottom + 70 }]),
+            {
+              backgroundColor: 'transparent',
+              borderTopWidth: 0.5,
+              borderTopColor: 'rgba(255,255,255,0.15)',
+              shadowColor: '#000',
+              shadowOpacity: 0.08,
+              shadowRadius: 10,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              overflow: 'hidden',
+            },
+          ],
           tabBarActiveTintColor: colors.text,
           tabBarInactiveTintColor: colors.text,
           tabBarLabelStyle: themed($tabBarLabel),
           tabBarItemStyle: themed($tabBarItem),
+          tabBarBackground: () => (
+            <BlurView
+              tint="dark"
+              intensity={10}
+              style={{
+                flex: 1,
+                backgroundColor: 'rgba(30,30,40,0.18)',
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                overflow: 'hidden',
+              }}
+            />
+          ),
         }}
       >
         <Tab.Screen
-          name="DemoShowroom"
-          component={DemoShowroomScreen}
+          name="Home"
+          component={FeedScreen}
           options={{
-            tabBarLabel: translate("demoNavigator:componentsTab"),
+            tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
-              <Icon
-                icon="components"
-                color={focused ? colors.tint : colors.tintInactive}
-                size={30}
-              />
+              <MaterialIcons name="home" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
           }}
         />
@@ -82,12 +111,20 @@ export function DemoNavigator() {
           options={{
             tabBarLabel: translate("demoNavigator:communityTab"),
             tabBarIcon: ({ focused }) => (
-              <Icon
-                icon="community"
-                color={focused ? colors.tint : colors.tintInactive}
-                size={30}
-              />
+              <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
+          }}
+        />
+
+        <Tab.Screen
+          name="Record"
+          component={RecordScreen}
+          options={{
+            tabBarLabel: 'Record',
+            tabBarIcon: ({ focused }) => (
+              <MaterialIcons name="videocam" color={focused ? colors.tint : colors.tintInactive} size={36} />
+            ),
+            tabBarStyle: { display: 'none' },
           }}
         />
 
@@ -98,18 +135,18 @@ export function DemoNavigator() {
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
-              <Icon icon="podcast" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="auto-stories" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
           }}
         />
 
         <Tab.Screen
           name="DemoDebug"
-          component={DemoDebugScreen}
+          component={ActivitiesScreen}
           options={{
             tabBarLabel: translate("demoNavigator:debugTab"),
             tabBarIcon: ({ focused }) => (
-              <Icon icon="debug" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="person" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
           }}
         />

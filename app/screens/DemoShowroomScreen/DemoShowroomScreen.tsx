@@ -235,25 +235,25 @@ export const DemoShowroomScreen: FC<DemoTabScreenProps<"DemoShowroom">> =
             }))}
             renderItem={({ item, index: sectionIndex }) => (
               <View>
-                {item.map((demo: ReactElement, demoIndex: number) => (
+                {/* {item.map((demo: ReactElement, demoIndex: number) => (
                   <View key={`${sectionIndex}-${demoIndex}`}>{demo}</View>
-                ))}
+                ))} */}
               </View>
             )}
             renderSectionFooter={() => <View style={themed($demoUseCasesSpacer)} />}
             ListHeaderComponent={
               <View style={themed($heading)}>
-                <Text preset="heading" tx="demoShowroomScreen:jumpStart" />
+                {/* <Text preset="heading" tx="demoShowroomScreen:jumpStart" /> */}
               </View>
             }
             onScrollToIndexFailed={scrollToIndexFailed}
             renderSectionHeader={({ section }) => {
               return (
                 <View>
-                  <Text preset="heading" style={themed($demoItemName)}>
+                  {/* <Text preset="heading" style={themed($demoItemName)}>
                     {section.name}
                   </Text>
-                  <Text style={themed($demoItemDescription)}>{translate(section.description)}</Text>
+                  <Text style={themed($demoItemDescription)}>{translate(section.description)}</Text> */}
                 </View>
               )
             }}
