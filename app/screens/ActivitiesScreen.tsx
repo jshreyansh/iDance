@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
 import { Tabs } from '@/components/Toggle/Tabs'
@@ -9,7 +10,7 @@ import { Text } from '@/components/Text'
 import { useAuth } from '@/context/AuthContext'
 import { useAppTheme } from '@/theme/context'
 import { getUserData, getToken } from '@/infra/storage/tokenStorage'
-import { getUserStats, getHeatmapData } from '@/infra/api/endpoints/auth.api'
+import { getUserStats, getHeatmapData, getUserInfo } from '@/infra/api/endpoints/auth.api'
 import { getUserSessions } from '@/infra/api/endpoints/feed.api'
 import { WeeklyActivityHeatmap } from '@/components/WeeklyActivityHeatmap'
 import * as Application from 'expo-application'
@@ -31,40 +32,82 @@ export const ActivitiesScreen = () => {
   const [heatmapData, setHeatmapData] = useState<any[]>([])
   const [heatmapLoading, setHeatmapLoading] = useState(false)
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
+  const [profileRefreshing, setProfileRefreshing] = useState(false)
   const { logout } = useAuth()
   const { theme } = useAppTheme()
   const navigation = useNavigation()
   const scrollY = useRef(new Animated.Value(0)).current
   const colorScheme = useColorScheme()
 
-  // Progress tab data
-  useEffect(() => {
-    (async () => {
-      const data = await getUserData()
-      setUserData(data)
-      const token = await getToken()
-      if (token) {
-        try {
-          const statsRes = await getUserStats(token)
-          setUserStats(statsRes.data)
-        } catch (err: any) {
-          setStatsError('Failed to load user stats')
-        }
-        
-        // Load heatmap data
-        try {
-          setHeatmapLoading(true)
-          setHeatmapError(null)
-          const heatmapRes = await getHeatmapData(token, 7)
-          setHeatmapData(heatmapRes.data)
-        } catch (err: any) {
-          setHeatmapError('Failed to load weekly activity')
-        } finally {
-          setHeatmapLoading(false)
-        }
+  // Function to load user profile data from API (fresh data)
+  const loadUserProfile = useCallback(async (showLoading = false) => {
+    if (showLoading) setProfileRefreshing(true)
+    
+    const token = await getToken()
+    if (token) {
+      try {
+        console.log('🔄 Activities: Fetching fresh user profile data...')
+        const userRes = await getUserInfo(token)
+        setUserData(userRes.data)
+        console.log('✅ Activities: Fresh user profile loaded')
+      } catch (err: any) {
+        console.error('❌ Activities: Failed to load fresh user profile:', err)
+        // Fallback to cached data if API fails
+        const cachedData = await getUserData()
+        setUserData(cachedData)
+      } finally {
+        if (showLoading) setProfileRefreshing(false)
       }
-    })()
+    }
   }, [])
+
+  // Function to load stats and heatmap data
+  const loadStatsData = useCallback(async () => {
+    const token = await getToken()
+    if (token) {
+      try {
+        const statsRes = await getUserStats(token)
+        setUserStats(statsRes.data)
+      } catch (err: any) {
+        setStatsError('Failed to load user stats')
+      }
+      
+      // Load heatmap data
+      try {
+        setHeatmapLoading(true)
+        setHeatmapError(null)
+        const heatmapRes = await getHeatmapData(token, 7)
+        setHeatmapData(heatmapRes.data)
+      } catch (err: any) {
+        setHeatmapError('Failed to load weekly activity')
+      } finally {
+        setHeatmapLoading(false)
+      }
+    }
+  }, [])
+
+  // Initial load - Progress tab data
+  useEffect(() => {
+    loadUserProfile()
+    loadStatsData()
+  }, [loadUserProfile, loadStatsData])
+
+  // Ref to track if this is the initial focus (to skip initial refresh)
+  const isInitialFocus = useRef(true)
+
+  // Refresh user profile when screen comes into focus (e.g., returning from Profile screen)
+  useFocusEffect(
+    useCallback(() => {
+      if (isInitialFocus.current) {
+        // Skip refresh on initial focus (initial load already handled by useEffect)
+        isInitialFocus.current = false
+        return
+      }
+      
+      console.log('🔄 Activities: Screen focused, refreshing user profile...')
+      loadUserProfile(false) // Silent refresh
+    }, [loadUserProfile])
+  )
 
   // Activities tab data
   useEffect(() => {
@@ -120,6 +163,12 @@ export const ActivitiesScreen = () => {
 
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('Profile' as never)}
+            style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 8, elevation: 2 }}
+          >
+            <MaterialIcons name="edit" size={24} color={theme.colors.text} />
+          </TouchableOpacity>
           <TouchableOpacity 
             onPress={navigateToSettings}
             style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 8, marginRight: 8, elevation: 2 }}

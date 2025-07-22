@@ -16,6 +16,7 @@ import { WelcomeScreen } from "@/screens/WelcomeScreen"
 import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
+import { ProfileScreen } from "@/screens/ProfileScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -39,6 +40,7 @@ export type AppStackParamList = {
   SignUp: undefined // <-- Added SignUp screen
   Demo: NavigatorScreenParams<DemoTabParamList>
   Settings: undefined // <-- Added Settings screen
+  Profile: undefined // <-- Added Profile screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -82,6 +84,12 @@ const AppStack = () => {
           <Stack.Screen name="Demo" component={DemoNavigator} />
           
           <Stack.Screen name="Settings" component={SettingsScreen} />
+          
+          <Stack.Screen 
+            name="Profile" 
+            component={ProfileScreen}
+            options={{ presentation: 'modal' }}
+          />
         </>
       ) : (
         <>
