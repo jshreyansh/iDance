@@ -1,11 +1,18 @@
 import React from 'react'
-import { View, Text, StyleSheet, Platform } from 'react-native'
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/context'
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
+import MaterialIcons from '@expo/vector-icons/MaterialIcons'
+import { useNavigation } from '@react-navigation/native'
+import { AppStackParamList } from '@/navigators/AppNavigator'
+import { NativeStackNavigationProp } from '@react-navigation/native-stack'
+
+type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 
 export const FeedHeader: React.FC = () => {
   const { theme } = useAppTheme()
+  const navigation = useNavigation<NavigationProp>()
   const primary = theme.colors.tint
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
@@ -33,8 +40,14 @@ export const FeedHeader: React.FC = () => {
           fill="url(#headerGradient)" 
         />
       </Svg>
-      <View style={[styles.headerContainer, { paddingTop: topPadding }]}>
+      <View style={[styles.headerContainer, { paddingTop: topPadding }]}> 
         <Text style={[styles.title, { color: theme.colors.text }]}>iMove</Text>
+        <TouchableOpacity 
+          style={styles.iconButton}
+          onPress={() => navigation.navigate('NewPost')}
+        >
+          <MaterialIcons name="add" size={32} color={theme.colors.tint} />
+        </TouchableOpacity>
       </View>
     </View>
   )
@@ -43,7 +56,9 @@ export const FeedHeader: React.FC = () => {
 const styles = StyleSheet.create({
   headerContainer: {
     width: '100%',
-    justifyContent: 'flex-end',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingBottom: 16,
     paddingHorizontal: 20,
     position: 'relative',
@@ -55,5 +70,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     position: 'relative',
     zIndex: 2,
+  },
+  iconButton: {
+    padding: 4,
+    borderRadius: 20,
   },
 }) 

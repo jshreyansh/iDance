@@ -1,6 +1,7 @@
-import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo } from "react"
+import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo, useEffect } from "react"
 import { useMMKVString, useMMKVObject } from "react-native-mmkv"
 import { removeUserData } from '@/infra/storage/tokenStorage'
+import { authEventEmitter } from '@/infra/api/api'
 
 // Enhanced user interface matching backend
 export interface User {
@@ -49,7 +50,18 @@ export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ childre
     setIsGoogleUser("false")
     setUser(undefined)
     removeUserData()
-  }, [setAuthEmail, setAuthToken, setIsGoogleUser, setUser])
+    // Note: Navigation will be handled automatically by the Stack Navigator
+    // based on the isAuthenticated value changing to false
+  }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+
+  // Listen for global logout event
+  useEffect(() => {
+    const handler = () => logout()
+    authEventEmitter.on('logout', handler)
+    return () => {
+      authEventEmitter.off('logout', handler)
+    }
+  }, [logout])
 
   const validationError = useMemo(() => {
     if (!authEmail || authEmail.length === 0) return "can't be blank"

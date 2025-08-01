@@ -24,7 +24,7 @@ import * as Linking from "expo-linking"
 import { KeyboardProvider } from "react-native-keyboard-controller"
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context"
 
-import { AuthProvider } from "./context/AuthContext"
+import { AuthProvider, useAuth } from "./context/AuthContext"
 import { initI18n } from "./i18n"
 import { AppNavigator } from "./navigators/AppNavigator"
 import { useNavigationPersistence } from "./navigators/navigationUtilities"
@@ -32,6 +32,7 @@ import { ThemeProvider } from "./theme/context"
 import { customFontsToLoad } from "./theme/typography"
 import { loadDateFnsLocale } from "./utils/formatDate"
 import * as storage from "./utils/storage"
+import { getCurrentUser } from "./infra/api/endpoints/user.api"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -54,6 +55,37 @@ const config = {
       },
     },
   },
+}
+
+// Token validation component
+const TokenValidator = ({ children }: { children: React.ReactNode }) => {
+  const { authToken, isAuthenticated } = useAuth()
+  const [isValidated, setIsValidated] = useState(false)
+
+  useEffect(() => {
+    const validateToken = async () => {
+      if (isAuthenticated && authToken) {
+        try {
+          // Try to fetch user data to validate token
+          await getCurrentUser(authToken)
+          console.log('✅ Token validation: Valid')
+        } catch (error: any) {
+          console.log('❌ Token validation: Invalid or expired')
+          // The 401 interceptor will handle the logout automatically
+        }
+      }
+      setIsValidated(true)
+    }
+
+    validateToken()
+  }, [authToken, isAuthenticated])
+
+  // Show loading until validation is complete
+  if (!isValidated) {
+    return null
+  }
+
+  return <>{children}</>
 }
 
 /**
@@ -97,13 +129,15 @@ export function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <KeyboardProvider>
         <AuthProvider>
-          <ThemeProvider>
-            <AppNavigator
-              linking={linking}
-              initialState={initialNavigationState}
-              onStateChange={onNavigationStateChange}
-            />
-          </ThemeProvider>
+          <TokenValidator>
+            <ThemeProvider>
+              <AppNavigator
+                linking={linking}
+                initialState={initialNavigationState}
+                onStateChange={onNavigationStateChange}
+              />
+            </ThemeProvider>
+          </TokenValidator>
         </AuthProvider>
       </KeyboardProvider>
     </SafeAreaProvider>

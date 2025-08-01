@@ -45,15 +45,16 @@ export const FeedScreen = () => {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.globalBackground }}>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, opacity: headerOpacity }}>
         <FeedHeader />
       </Animated.View>
       <Animated.FlatList
         data={feed}
+        ItemSeparatorComponent={() => <View style={{ height: 40 }} />}
         keyExtractor={item => item._id}
         renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
-        contentContainerStyle={{ paddingTop: headerHeight + headerMargin, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingTop: headerHeight + headerMargin + 30, paddingBottom: 32 }}
         style={{ backgroundColor: theme.colors.background }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],

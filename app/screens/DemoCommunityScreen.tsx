@@ -1,139 +1,232 @@
-import { FC } from "react"
-import { Image, ImageStyle, TextStyle, View, ViewStyle } from "react-native"
-
-import { ListItem } from "@/components/ListItem"
+import { FC, useState, useEffect } from "react"
+import { View, ViewStyle, ActivityIndicator, FlatList, RefreshControl, TextStyle, Alert, Platform, ToastAndroid, TouchableOpacity } from "react-native"
 import { Screen } from "@/components/Screen"
+import { Header } from "@/components/Header"
 import { Text } from "@/components/Text"
-import { isRTL } from "@/i18n"
-import { DemoTabScreenProps } from "@/navigators/DemoNavigator"
+import { EmptyState } from "@/components/EmptyState"
+import { ChallengeCard } from "@/components/ChallengeCard"
 import { useAppTheme } from "@/theme/context"
-import { $styles } from "@/theme/styles"
 import type { ThemedStyle } from "@/theme/types"
-import { openLinkInBrowser } from "@/utils/openLinkInBrowser"
+import { Challenge } from "@/types/challenge.types"
+import { DemoTabScreenProps } from "@/navigators/DemoNavigator"
+import { challengeAPI } from "@/infra/api/endpoints/challenge.api"
+import { getToken } from "@/infra/storage/tokenStorage"
+import { useNavigation } from "@react-navigation/native"
+import { Camera } from 'expo-camera'
+import * as MediaLibrary from 'expo-media-library'
 
-const chainReactLogo = require("@assets/images/demo/cr-logo.png")
-const reactNativeLiveLogo = require("@assets/images/demo/rnl-logo.png")
-const reactNativeNewsletterLogo = require("@assets/images/demo/rnn-logo.png")
-const reactNativeRadioLogo = require("@assets/images/demo/rnr-logo.png")
 
-export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> =
-  function DemoCommunityScreen(_props) {
-    const { themed } = useAppTheme()
+
+export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = function DemoCommunityScreen(_props) {
+  const { themed, theme } = useAppTheme()
+  const navigation = useNavigation()
+  const [challenges, setChallenges] = useState<Challenge[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [permissionsRequested, setPermissionsRequested] = useState(false)
+
+  // Helper function to show toast/alert
+  const showToast = (message: string) => {
+    if (Platform.OS === 'android') {
+      ToastAndroid.show(message, ToastAndroid.SHORT)
+    } else {
+      Alert.alert('Info', message)
+    }
+  }
+
+  // Load challenges from API
+  const loadChallenges = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const token = await getToken()
+      if (!token) {
+        setError('Please login to view challenges')
+        setLoading(false)
+        return
+      }
+
+      console.log('🔄 Loading challenges from API...')
+      const response = await challengeAPI.getChallenges(token, 1, 10, true)
+      console.log('✅ Challenges loaded:', response.challenges.length)
+      
+      setChallenges(response.challenges)
+    } catch (err: any) {
+      console.error('❌ Error loading challenges:', err)
+      
+      let errorMessage = 'Failed to load challenges'
+      if (err.response) {
+        const status = err.response.status
+        if (status === 401) {
+          errorMessage = 'Please login again'
+        } else if (status >= 500) {
+          errorMessage = 'Server error. Please try again later'
+        } else {
+          errorMessage = err.response.data?.message || errorMessage
+        }
+      } else if (err.request) {
+        errorMessage = 'Network error. Please check your connection'
+      }
+      
+      setError(errorMessage)
+      showToast(errorMessage)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Request permissions and load challenges on component mount
+  useEffect(() => {
+    const requestPermissions = async () => {
+      if (!permissionsRequested) {
+        try {
+          console.log('🔐 Requesting camera and media permissions...')
+          const { status: cameraStatus } = await Camera.requestCameraPermissionsAsync()
+          const { status: mediaStatus } = await MediaLibrary.requestPermissionsAsync()
+          
+          console.log('📷 Camera permission:', cameraStatus)
+          console.log('📁 Media permission:', mediaStatus)
+          
+          if (cameraStatus === 'granted' && mediaStatus === 'granted') {
+            console.log('✅ All permissions granted')
+          } else {
+            console.log('⚠️ Some permissions denied')
+          }
+          
+          setPermissionsRequested(true)
+        } catch (error) {
+          console.error('❌ Permission request error:', error)
+          setPermissionsRequested(true)
+        }
+      }
+    }
+
+    requestPermissions()
+    loadChallenges()
+  }, [permissionsRequested])
+
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    await loadChallenges()
+    setRefreshing(false)
+  }
+
+  const handleChallengePress = (challenge: Challenge) => {
+    console.log('Challenge pressed:', challenge.title)
+    // TODO: Navigate to challenge details or recording screen
+  }
+
+
+
+  const handleTryChallenge = (challenge: Challenge) => {
+    console.log('Try challenge pressed:', challenge.title)
+    // Navigate to challenge record screen
+    ;(navigation as any).navigate('ChallengeRecord', { challenge })
+  }
+
+  const renderChallengeItem = ({ item }: { item: Challenge }) => (
+    <ChallengeCard 
+      challenge={item} 
+      onPress={handleChallengePress}
+      onTryChallenge={handleTryChallenge}
+    />
+  )
+
+  const renderEmptyState = () => (
+    <EmptyState 
+      preset="generic"
+      heading="No Challenges Available"
+      content="Check back later for new dance challenges!"
+    />
+  )
+
+  if (loading) {
     return (
-      <Screen preset="scroll" contentContainerStyle={$styles.container} safeAreaEdges={["top"]}>
-        <Text preset="heading" tx="demoCommunityScreen:title" style={themed($title)} />
-        <Text tx="demoCommunityScreen:tagLine" style={themed($tagline)} />
-
-        <Text preset="subheading" tx="demoCommunityScreen:joinUsOnSlackTitle" />
-        <Text tx="demoCommunityScreen:joinUsOnSlack" style={themed($description)} />
-        <ListItem
-          tx="demoCommunityScreen:joinSlackLink"
-          leftIcon="slack"
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          onPress={() => openLinkInBrowser("https://community.infinite.red/")}
-        />
-        <Text
-          preset="subheading"
-          tx="demoCommunityScreen:makeIgniteEvenBetterTitle"
-          style={themed($sectionTitle)}
-        />
-        <Text tx="demoCommunityScreen:makeIgniteEvenBetter" style={themed($description)} />
-        <ListItem
-          tx="demoCommunityScreen:contributeToIgniteLink"
-          leftIcon="github"
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          onPress={() => openLinkInBrowser("https://github.com/infinitered/ignite")}
-        />
-
-        <Text
-          preset="subheading"
-          tx="demoCommunityScreen:theLatestInReactNativeTitle"
-          style={themed($sectionTitle)}
-        />
-        <Text tx="demoCommunityScreen:theLatestInReactNative" style={themed($description)} />
-        <ListItem
-          tx="demoCommunityScreen:reactNativeRadioLink"
-          bottomSeparator
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          LeftComponent={
-            <View style={[$styles.row, themed($logoContainer)]}>
-              <Image source={reactNativeRadioLogo} style={$logo} />
-            </View>
-          }
-          onPress={() => openLinkInBrowser("https://reactnativeradio.com/")}
-        />
-        <ListItem
-          tx="demoCommunityScreen:reactNativeNewsletterLink"
-          bottomSeparator
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          LeftComponent={
-            <View style={[$styles.row, themed($logoContainer)]}>
-              <Image source={reactNativeNewsletterLogo} style={$logo} />
-            </View>
-          }
-          onPress={() => openLinkInBrowser("https://reactnativenewsletter.com/")}
-        />
-        <ListItem
-          tx="demoCommunityScreen:reactNativeLiveLink"
-          bottomSeparator
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          LeftComponent={
-            <View style={[$styles.row, themed($logoContainer)]}>
-              <Image source={reactNativeLiveLogo} style={$logo} />
-            </View>
-          }
-          onPress={() => openLinkInBrowser("https://rn.live/")}
-        />
-        <ListItem
-          tx="demoCommunityScreen:chainReactConferenceLink"
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          LeftComponent={
-            <View style={[$styles.row, themed($logoContainer)]}>
-              <Image source={chainReactLogo} style={$logo} />
-            </View>
-          }
-          onPress={() => openLinkInBrowser("https://cr.infinite.red/")}
-        />
-        <Text
-          preset="subheading"
-          tx="demoCommunityScreen:hireUsTitle"
-          style={themed($sectionTitle)}
-        />
-        <Text tx="demoCommunityScreen:hireUs" style={themed($description)} />
-        <ListItem
-          tx="demoCommunityScreen:hireUsLink"
-          leftIcon="clap"
-          rightIcon={isRTL ? "caretLeft" : "caretRight"}
-          onPress={() => openLinkInBrowser("https://infinite.red/contact")}
-        />
+      <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+        <Header title="Daily Challenges" />
+        <View style={$centerContainer}>
+          <ActivityIndicator size="large" color={theme.colors.tint} />
+          <Text text="Loading challenges..." style={$loadingText} />
+        </View>
       </Screen>
     )
   }
 
-const $title: ThemedStyle<TextStyle> = ({ spacing }) => ({
-  marginBottom: spacing.sm,
-})
+  if (error) {
+    return (
+      <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+        <Header title="Daily Challenges" />
+        <View style={$centerContainer}>
+          <Text text={error} style={[{ color: theme.colors.error, textAlign: 'center' }]} />
+          <TouchableOpacity 
+            style={[{ marginTop: 16, padding: 12, backgroundColor: theme.colors.tint, borderRadius: 8 }]}
+            onPress={loadChallenges}
+          >
+            <Text text="Retry" style={[{ color: theme.colors.palette.neutral100, textAlign: 'center', fontWeight: 'bold' }]} />
+          </TouchableOpacity>
+        </View>
+      </Screen>
+    )
+  }
 
-const $tagline: ThemedStyle<TextStyle> = ({ spacing }) => ({
-  marginBottom: spacing.xxl,
-})
+  return (
+    <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+      
+      <FlatList
+        data={challenges}
+        renderItem={renderChallengeItem}
+        keyExtractor={(item) => item._id}
+        contentContainerStyle={$listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.colors.tint}
+          />
+        }
+        ListEmptyComponent={renderEmptyState}
+        ListHeaderComponent={
+          <View style={themed($headerContent)}>
+            <Text preset="heading" text="Show Your Moves!" style={themed($headerTitle)} />
+            <Text text="Complete challenges to earn badges and climb the leaderboard" style={themed($headerSubtitle)} />
+          </View>
+        }
+      />
+    </Screen>
+  )
+}
 
-const $description: ThemedStyle<TextStyle> = ({ spacing }) => ({
+const $container: ViewStyle = {
+  flexGrow: 1,
+}
+
+const $centerContainer: ViewStyle = {
+  flex: 1,
+  justifyContent: 'center',
+  alignItems: 'center',
+  padding: 20,
+}
+
+const $loadingText: TextStyle = {
+  marginTop: 16,
+}
+
+const $listContent: ViewStyle = {
+  padding: 16,
+  paddingBottom: 32,
+}
+
+const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginBottom: spacing.lg,
 })
 
-const $sectionTitle: ThemedStyle<TextStyle> = ({ spacing }) => ({
-  marginTop: spacing.xxl,
+const $headerTitle: ThemedStyle<TextStyle> = ({ spacing }) => ({
+  marginBottom: spacing.xs,
 })
 
-const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginEnd: spacing.md,
-  flexWrap: "wrap",
-  alignContent: "center",
-  alignSelf: "stretch",
+const $headerSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
 })
-
-const $logo: ImageStyle = {
-  height: 38,
-  width: 38,
-}

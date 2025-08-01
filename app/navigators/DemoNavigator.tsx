@@ -1,10 +1,11 @@
-import { TextStyle, ViewStyle } from "react-native"
+import { TextStyle, ViewStyle, Platform } from "react-native"
 import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CompositeScreenProps } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
+import { View } from 'react-native'
 import { Icon } from "@/components/Icon"
 import { EpisodeProvider } from "@/context/EpisodeContext"
 import { translate } from "@/i18n/translate"
@@ -52,8 +53,40 @@ export function DemoNavigator() {
   const { bottom } = useSafeAreaInsets()
   const {
     themed,
-    theme: { colors },
+    theme: { colors, isDark },
   } = useAppTheme()
+
+  // Platform-specific tab bar background component
+  const TabBarBackground = () => {
+    if (Platform.OS === 'ios') {
+      return (
+        <BlurView
+          tint={isDark ? "dark" : "light"}
+          intensity={isDark ? 20 : 30}
+          style={{
+            flex: 1,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            overflow: 'hidden',
+          }}
+        />
+      )
+    } else {
+      // Android - use themed background color
+      return (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: colors.background,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            overflow: 'hidden',
+            opacity: 0.95,
+          }}
+        />
+      )
+    }
+  }
 
   return (
     <EpisodeProvider>
@@ -66,32 +99,22 @@ export function DemoNavigator() {
             {
               backgroundColor: 'transparent',
               borderTopWidth: 0.5,
-              borderTopColor: 'rgba(255,255,255,0.15)',
-              shadowColor: '#000',
-              shadowOpacity: 0.08,
+              borderTopColor: colors.separator,
+              shadowColor: colors.text,
+              shadowOpacity: isDark ? 0.3 : 0.08,
               shadowRadius: 10,
+              shadowOffset: { width: 0, height: -2 },
+              elevation: 8, // Android shadow
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               overflow: 'hidden',
             },
           ],
-          tabBarActiveTintColor: colors.text,
-          tabBarInactiveTintColor: colors.text,
+          tabBarActiveTintColor: colors.tint,
+          tabBarInactiveTintColor: colors.tintInactive,
           tabBarLabelStyle: themed($tabBarLabel),
           tabBarItemStyle: themed($tabBarItem),
-          tabBarBackground: () => (
-            <BlurView
-              tint="dark"
-              intensity={10}
-              style={{
-                flex: 1,
-                backgroundColor: 'rgba(30,30,40,0.18)',
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                overflow: 'hidden',
-              }}
-            />
-          ),
+          tabBarBackground: TabBarBackground,
         }}
       >
         <Tab.Screen
@@ -156,8 +179,7 @@ export function DemoNavigator() {
 }
 
 const $tabBar: ThemedStyle<ViewStyle> = ({ colors }) => ({
-  backgroundColor: colors.background,
-  borderTopColor: colors.transparent,
+  backgroundColor: colors.transparent,
 })
 
 const $tabBarItem: ThemedStyle<ViewStyle> = ({ spacing }) => ({

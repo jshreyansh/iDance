@@ -1,0 +1,32 @@
+export interface Challenge {
+  _id: string
+  title: string
+  description: string
+  type: 'freestyle' | 'static' | 'spin' | 'choreography'
+  difficulty: 'beginner' | 'intermediate' | 'advanced'
+  startTime: string
+  endTime: string
+  demoVideoURL: string
+  demoVideoFileKey: string
+  thumbnailURL: string | null
+  points: number
+  badgeName: string
+  badgeIconURL: string
+  scoringCriteria: {
+    balance: number
+    rhythm: number
+    smoothness: number
+    creativity: number
+  }
+  isActive: boolean
+  totalSubmissions: number
+  averageScore: number
+  topScore: number
+}
+
+export interface ChallengesResponse {
+  challenges: Challenge[]
+  total: number
+  page: number
+  limit: number
+} 

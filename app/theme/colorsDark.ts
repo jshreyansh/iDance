@@ -47,4 +47,5 @@ export const colors = {
   separator: palette.neutral300,
   error: palette.angry500,
   errorBackground: palette.angry100,
+  globalBackground: palette.neutral100,
 } as const

@@ -75,3 +75,28 @@ Read our [Upgrade Guide](https://ignitecookbook.com/docs/recipes/UpdatingIgnite)
 💬 Join us on [Slack](https://join.slack.com/t/infiniteredcommunity/shared_invite/zt-1f137np4h-zPTq_CbaRFUOR_glUFs2UA) to discuss.
 
 📰 Make our Editor-in-chief happy by [reading the React Native Newsletter](https://reactnativenewsletter.com/).
+
+---
+
+## Java Version Management for Android Builds
+
+**Android builds require Java 11 or Java 17.**
+
+- This project provides a helper script to switch to Java 17 for Android builds:
+
+```sh
+source ./set-java17.sh
+```
+
+- This sets `JAVA_HOME` and updates your `PATH` for the current terminal session.
+- You can always check your Java version with:
+
+```sh
+java -version
+```
+
+- If you need to switch back to your default Java version, open a new terminal or set JAVA_HOME accordingly.
+
+**iOS builds are not affected by your Java version.**
+
+---

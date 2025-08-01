@@ -1,12 +1,15 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react'
-import { View, Text, Image, TouchableOpacity, StyleSheet, ToastAndroid, Platform, Alert, TextInput, Modal, ActivityIndicator, ScrollView } from 'react-native'
+import { View, Text, Image, TouchableOpacity, StyleSheet, ToastAndroid, Platform, Alert, TextInput, Modal, ActivityIndicator, ScrollView, Dimensions } from 'react-native'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
-import { Video } from 'expo-av'
+import { Video, ResizeMode } from 'expo-av'
 import { likeSession, unlikeSession, getSessionLikes } from '@/infra/api/endpoints/feed.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { AutoImage } from './AutoImage'
 import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
 
 export interface FeedCardProps {
   post: {
@@ -133,69 +136,119 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   return (
     <View style={[
       styles.card,
-      edgeToEdge && { borderRadius: 0, marginHorizontal: 0 },
       { backgroundColor: theme.colors.background },
     ]}> 
-      {/* User Info Row */}
-      <View style={styles.row}>
-        <AutoImage 
-          source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
-          fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
-          style={[styles.avatar, { borderColor: theme.colors.tint }]} 
-        />
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
-            {post.userProfile.isPro && (
-              <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
-            )}
-          </View>
-          <Text style={[styles.meta, { color: theme.colors.textDim }]}> {post.userProfile.location} • {timeAgo} </Text>
-        </View>
-        <TouchableOpacity>
-          <Icon icon="more" size={20} color={theme.colors.textDim} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Highlight Text */}
-      <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
-
-      {/* Session Info Row */}
-      <View style={[styles.row, { marginVertical: 8 }]}> 
-        <View style={styles.infoBlock}>
-          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Style</Text>
-          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.style}</Text>
-        </View>
-        <View style={styles.infoBlock}>
-          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Duration</Text>
-          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.durationMinutes} min</Text>
-        </View>
-        <View style={styles.infoBlock}>
-          <Text style={[styles.infoLabel, { color: theme.colors.textDim }]}>Calories</Text>
-          <Text style={[styles.infoValue, { color: theme.colors.text }]}>{post.caloriesBurned}</Text>
-        </View>
-      </View>
-
-      {/* Media Row */}
-      <View style={styles.mediaRow}>
-        {/* Video thumbnail with auto-play preview */}
-        <TouchableOpacity style={styles.videoThumbContainer} onPress={() => { setShowVideo(true); setPaused(false); setMuted(false); setVideoError(false); setVideoLoading(true); }}>
-          <Video
-            source={{ uri: post.videoURL }}
-            style={styles.videoThumb}
-            resizeMode={undefined}
-            shouldPlay={true}
-            isLooping={true}
-            isMuted={true}
-            useNativeControls={false}
+      {/* Top Content with Padding */}
+      <View style={styles.topContent}>
+        {/* User Info Row */}
+        <View style={styles.row}>
+          <AutoImage 
+            source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
+            fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+            style={[styles.avatar, { borderColor: theme.colors.tint }]} 
           />
-
-          {post.videoDuration > 0 && (
-            <View style={styles.durationOverlay}>
-              <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
+          <View style={{ flex: 1, marginLeft: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
+              {post.userProfile.isPro && (
+                <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
+              )}
             </View>
-          )}
-        </TouchableOpacity>
+            <Text style={[styles.meta, { color: theme.colors.textDim }]}> {post.userProfile.location} • {timeAgo} </Text>
+          </View>
+          <TouchableOpacity>
+            <Icon icon="more" size={20} color={theme.colors.textDim} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Highlight Text */}
+        <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
+      </View>
+
+      {/* Edge-to-Edge Video Container */}
+      {post.videoURL && (
+        <View style={styles.edgeToEdgeMedia}>
+          <TouchableOpacity style={styles.videoThumbContainer} onPress={() => { setShowVideo(true); setPaused(false); setMuted(false); setVideoError(false); setVideoLoading(true); }}>
+            <Video
+              source={{ uri: post.videoURL }}
+              style={styles.videoThumb}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={true}
+              isLooping={true}
+              isMuted={true}
+              useNativeControls={false}
+            />
+
+            {/* Gradient Overlay for Stats */}
+            <View style={styles.statsOverlay}>
+              <Svg 
+                height={100} 
+                width="100%" 
+                style={styles.gradientSvg}
+              >
+                <Defs>
+                  <LinearGradient id="statsGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <Stop offset="0%" stopColor="transparent" stopOpacity="0" />
+                    <Stop offset="50%" stopColor="rgba(0,0,0,0.3)" stopOpacity="1" />
+                    <Stop offset="100%" stopColor="rgba(0,0,0,0.8)" stopOpacity="1" />
+                  </LinearGradient>
+                </Defs>
+                <Rect 
+                  x="0"
+                  y="0"
+                  width="100%" 
+                  height="100" 
+                  fill="url(#statsGradient)" 
+                />
+              </Svg>
+              
+              {/* Stats Content */}
+              <View style={styles.statsContent}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statLabel}>Style</Text>
+                  <Text style={styles.statValue}>{post.style}</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statLabel}>Kcal</Text>
+                  <Text style={styles.statValue}>{post.caloriesBurned}</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statLabel}>Time</Text>
+                  <Text style={styles.statValue}>{post.durationMinutes} Min</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Video Duration Badge */}
+            {post.videoDuration > 0 && (
+              <View style={styles.durationOverlay}>
+                <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Bottom Content with Padding */}
+      <View style={styles.bottomContent}>
+        {/* Tags */}
+        <View style={styles.tagsRow}>
+          {post.tags.map(tag => (
+            <View key={tag} style={[styles.tagChip, { backgroundColor: theme.colors.tint + '80' }]}>
+              <Text style={styles.tagText}>#{tag}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Actions Row with Like Button and Count */}
+        <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
+          <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
+            <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleLikeCountPress}>
+            <Text style={[styles.statsText, { color: theme.colors.textDim }]}>{likeCount} likes</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Video Modal */}
@@ -240,24 +293,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
       </Modal>
 
-      {/* Tags */}
-      <View style={styles.tagsRow}>
-        {post.tags.map(tag => (
-          <View key={tag} style={[styles.tagChip, { backgroundColor: theme.colors.tint + '80' }]}>
-            <Text style={styles.tagText}>#{tag}</Text>
-          </View>
-        ))}
-      </View>
 
-      {/* Actions Row with Like Button and Count */}
-      <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
-        <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
-          <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleLikeCountPress}>
-          <Text style={[styles.statsText, { color: theme.colors.textDim }]}>{likeCount} likes</Text>
-        </TouchableOpacity>
-      </View>
 
       {/* Comment Drawer (simple modal for now) */}
       {showCommentBox && (
@@ -290,13 +326,8 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    padding: 16,
-    margin: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
+    backgroundColor: 'transparent',
+    marginBottom: 24,
   },
   row: {
     flexDirection: 'row',
@@ -346,31 +377,28 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
-  mediaRow: {
-    flexDirection: 'row',
-    marginVertical: 8,
-  },
-
   videoThumbContainer: {
     width: '100%',
-    height: 250,
-    borderRadius: 8,
+    height: Platform.OS === 'ios' ? 400 : 380,
+    borderRadius: 0,
     overflow: 'hidden',
     position: 'relative',
+    backgroundColor: '#000',
   },
   videoThumb: {
     width: '100%',
     height: '100%',
-    borderRadius: 8,
+    borderRadius: 0,
   },
   durationOverlay: {
     position: 'absolute',
-    bottom: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    top: 12,
+    right: 12,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    zIndex: 3,
   },
   durationText: {
     color: '#fff',
@@ -471,5 +499,66 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.7)',
     borderRadius: 12,
     padding: 24,
+  },
+  statsOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 100,
+    justifyContent: 'flex-end',
+    zIndex: 1,
+  },
+  gradientSvg: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  statsContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
+  },
+  statItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  statLabel: {
+    color: '#fff',
+    fontSize: 13,
+    opacity: 0.9,
+    marginBottom: 4,
+    fontWeight: '500',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  statValue: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  topContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  edgeToEdgeMedia: {
+    width: '100%',
+    marginVertical: 0,
+  },
+  bottomContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
 }) 

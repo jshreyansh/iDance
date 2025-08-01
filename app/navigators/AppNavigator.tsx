@@ -17,6 +17,9 @@ import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
 import { ProfileScreen } from "@/screens/ProfileScreen"
+import { NewPostScreen } from "@/screens/NewPostScreen"
+import { VideoUploadScreen } from "@/screens/VideoUploadScreen"
+import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -41,6 +44,9 @@ export type AppStackParamList = {
   Demo: NavigatorScreenParams<DemoTabParamList>
   Settings: undefined // <-- Added Settings screen
   Profile: undefined // <-- Added Profile screen
+  NewPost: undefined // <-- Added NewPost screen
+  VideoUpload: { sessionId: string; sessionData: any } // <-- Added VideoUpload screen with sessionId and sessionData
+  ChallengeRecord: { challenge: any } // <-- Added ChallengeRecord screen with challenge data
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -70,7 +76,6 @@ const AppStack = () => {
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        navigationBarColor: colors.background,
         contentStyle: {
           backgroundColor: colors.background,
         },
@@ -89,6 +94,21 @@ const AppStack = () => {
             name="Profile" 
             component={ProfileScreen}
             options={{ presentation: 'modal' }}
+          />
+          
+          <Stack.Screen 
+            name="NewPost" 
+            component={NewPostScreen}
+          />
+          
+          <Stack.Screen 
+            name="VideoUpload" 
+            component={VideoUploadScreen}
+          />
+          
+          <Stack.Screen 
+            name="ChallengeRecord" 
+            component={ChallengeRecordScreen}
           />
         </>
       ) : (

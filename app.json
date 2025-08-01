@@ -58,7 +58,15 @@
     [
       "expo-camera",
       {
-        "cameraPermission": "We need camera access to let you record dance videos"
+        "cameraPermission": "We need camera access to let you record dance videos",
+        "microphonePermission": "We need microphone access to record audio with your dance videos"
+      }
+    ],
+    [
+      "expo-media-library",
+      {
+        "photosPermission": "We need access to your photo library to save your recorded dance videos",
+        "savePhotosPermission": "We need permission to save your recorded dance videos to your photo library"
       }
     ]
   ],
@@ -71,8 +79,11 @@
     },
     "googleAuth": {
       "iosClientId": "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
-      "androidClientId": "YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com", 
+      "androidClientId": "YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com",
       "webClientId": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
+    },
+    "eas": {
+      "projectId": "1083480f-edbe-49e4-97ba-b5dd0b7d698d"
     }
   }
 }

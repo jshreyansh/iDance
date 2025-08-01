@@ -1,7 +1,7 @@
 const palette = {
   neutral100: "#FFFFFF",
   neutral200: "#FAFAFA",
-  neutral300: "#ffffff",
+  neutral300: "#C0C0C0",
   neutral400: "#B6ACA6",
   neutral500: "#978F8A",
   neutral600: "#564E4A",
@@ -82,4 +82,5 @@ export const colors = {
    * Error Background.
    */
   errorBackground: palette.angry100,
+  globalBackground: palette.neutral100,
 } as const

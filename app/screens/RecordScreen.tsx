@@ -1,98 +1,85 @@
-import React, { useEffect, useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native'
+import React from 'react'
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
-import { Icon } from '@/components/Icon'
-import { CameraView, useCameraPermissions, CameraType } from 'expo-camera'
+import { useAppTheme } from '@/theme/context'
+import { MaterialIcons } from '@expo/vector-icons'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export const RecordScreen = () => {
   const navigation = useNavigation()
-  const [permission, requestPermission] = useCameraPermissions()
-  const [facing, setFacing] = useState<CameraType>('back')
-
-  // Optionally request permission on mount
-  useEffect(() => {
-    if (!permission) requestPermission()
-  }, [])
-
-  if (!permission) {
-    // Permission is loading
-    return <View style={styles.center}><Text>Loading...</Text></View>
-  }
-
-  if (!permission.granted) {
-    // Permission not granted yet
-    return (
-      <View style={styles.center}>
-        <Text style={{ color: '#fff', marginBottom: 16 }}>We need your permission to show the camera</Text>
-        <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
-          <Text style={{ color: '#fff', fontWeight: 'bold' }}>Grant Permission</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Close"
-        >
-          <Icon icon="x" size={32} color="#ffffff" />
-        </TouchableOpacity>
-      </View>
-    )
-  }
+  const { theme } = useAppTheme()
+  const insets = useSafeAreaInsets()
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {/* Top right cross button */}
-      <TouchableOpacity
-        style={styles.closeButton}
-        onPress={() => navigation.goBack()}
-        accessibilityLabel="Close"
-      >
-        <Icon icon="x" size={32} color="#ffffff" />
-      </TouchableOpacity>
-      {/* Camera Feed */}
-      <CameraView
-        style={StyleSheet.absoluteFill}
-        facing={facing}
-      />
-      {/* Flip camera button */}
-      <TouchableOpacity
-        style={styles.flipButton}
-        onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
-      >
-        <Text style={{ color: '#fff', fontWeight: 'bold' }}>Flip</Text>
-      </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}> 
+      {/* Header with Back Button */}
+      <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: theme.colors.separator }]}> 
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <MaterialIcons name="arrow-back" size={28} color={theme.colors.text} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.colors.text }]}>Record</Text>
+        <View style={{ width: 28 }} />
+      </View>
+      <View style={styles.content}>
+        <MaterialIcons 
+          name="videocam" 
+          size={80} 
+          color={theme.colors.textDim} 
+        />
+        <Text style={[styles.title, { color: theme.colors.text }]}>
+          Record Screen
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.colors.textDim }]}> 
+          Camera recording functionality coming soon
+        </Text>
+        <Text style={[styles.description, { color: theme.colors.textDim }]}> 
+          This screen will be used for recording dance sessions.
+          Native camera modules are temporarily disabled for Android compatibility.
+        </Text>
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  closeButton: {
-    position: 'absolute',
-    top: Platform.select({ ios: 50, android: 30 }),
-    right: 20,
-    zIndex: 10,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    borderRadius: 20,
-    padding: 4,
-  },
-  flipButton: {
-    position: 'absolute',
-    bottom: 40,
-    alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 24,
-  },
-  center: {
+  container: {
     flex: 1,
-    backgroundColor: '#000',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+  },
+  backButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  content: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 40,
   },
-  permissionButton: {
-    backgroundColor: '#333',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  subtitle: {
+    fontSize: 16,
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  description: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
 }) 
