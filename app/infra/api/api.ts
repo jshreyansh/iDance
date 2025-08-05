@@ -5,28 +5,32 @@ import { EventEmitter } from 'events'
 // Global event emitter for auth events
 export const authEventEmitter = new EventEmitter()
 
-// Get API URL from environment variable or use default
-const getApiUrlFromEnv = () => {
-  // Check for environment variable first
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    console.log('🔗 Using environment variable API URL:', process.env.EXPO_PUBLIC_API_URL)
-    return process.env.EXPO_PUBLIC_API_URL
+// ===== CONFIGURATION =====
+const IS_LIVE = true  // Change this to switch between live and test
+
+// URLs
+const LIVE_URL = 'https://movesai.club'
+const TEST_URL = 'http://localhost:8000'  // Your localhost test URL
+
+// Get API URL based on config
+const getApiUrl = () => {
+  if (IS_LIVE) {
+    console.log('🔗 Using LIVE URL:', LIVE_URL)
+    return LIVE_URL
+  } else {
+    console.log('🔗 Using TEST URL:', TEST_URL)
+    return TEST_URL
   }
-  
-  // Default to live URL
-  console.log('🔗 Using default API URL: https://movesai.club')
-  return 'https://movesai.club'
 }
 
-
-
-// Get the base URL (prioritizes environment variable, then defaults to live URL)
-const BASE_URL = getApiUrlFromEnv()
+// Get the base URL
+const BASE_URL = getApiUrl()
 
 console.log('🚀 API Configuration:', {
   baseURL: BASE_URL,
   platform: Platform.OS,
-  env: process.env.NODE_ENV
+  env: process.env.NODE_ENV,
+  isLive: IS_LIVE
 })
 
 export const api = axios.create({
@@ -35,7 +39,6 @@ export const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
     ...(Platform.OS === 'web' && {
-      // Additional headers for web requests
       'Accept': 'application/json',
     }),
   },
@@ -76,7 +79,6 @@ api.interceptors.response.use(
     })
     
     if (error.response?.status === 401) {
-      // Emit a global logout event
       authEventEmitter.emit('logout')
     }
     return Promise.reject(error)
