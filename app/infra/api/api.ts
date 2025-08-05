@@ -12,39 +12,17 @@ const getApiUrlFromEnv = () => {
     return process.env.EXPO_PUBLIC_API_URL
   }
   
-  // Fallback to hardcoded URL
+  // Default to live URL
   return 'https://movesai.club'
 }
 
-// Dynamic base URL for different platforms
-const getBaseURL = () => {
-  // Use environment variable if available
-  const envUrl = getApiUrlFromEnv()
-  if (envUrl && envUrl !== 'https://your-api-domain.com') {
-    return envUrl
-  }
-  
-  if (Platform.OS === 'web') {
-    // For web development, use localhost to avoid CORS issues
-    return 'http://localhost:8000'
-  }
-  
-  return Platform.OS === 'android'
-    ? 'http://10.0.2.2:8000' // Android emulator
-    : 'http://127.0.0.1:8000' // iOS simulator
-}
 
-// Define base URLs for test and live environments
-const BASE_URLS = {
-  test: getBaseURL(),
-  live: 'https://movesai.club', // Live backend URL
-}
 
-// Set the current environment ('test' or 'live')
-const ENV = 'live' // Changed to 'live' for production
+// Get the base URL (prioritizes environment variable, then defaults to live URL)
+const BASE_URL = getApiUrlFromEnv()
 
 export const api = axios.create({
-  baseURL: BASE_URLS[ENV],
+  baseURL: BASE_URL,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
