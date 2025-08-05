@@ -5,8 +5,25 @@ import { EventEmitter } from 'events'
 // Global event emitter for auth events
 export const authEventEmitter = new EventEmitter()
 
+// Get API URL from environment variable or use default
+const getApiUrlFromEnv = () => {
+  // Check for environment variable first
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL
+  }
+  
+  // Fallback to hardcoded URL
+  return 'https://movesai.club'
+}
+
 // Dynamic base URL for different platforms
 const getBaseURL = () => {
+  // Use environment variable if available
+  const envUrl = getApiUrlFromEnv()
+  if (envUrl && envUrl !== 'https://your-api-domain.com') {
+    return envUrl
+  }
+  
   if (Platform.OS === 'web') {
     // For web development, use localhost to avoid CORS issues
     return 'http://localhost:8000'
@@ -20,11 +37,11 @@ const getBaseURL = () => {
 // Define base URLs for test and live environments
 const BASE_URLS = {
   test: getBaseURL(),
-  live: 'https://your-live-api-url.com', // Replace with your live URL
+  live: 'https://movesai.club', // Live backend URL
 }
 
 // Set the current environment ('test' or 'live')
-const ENV = 'test'
+const ENV = 'live' // Changed to 'live' for production
 
 export const api = axios.create({
   baseURL: BASE_URLS[ENV],

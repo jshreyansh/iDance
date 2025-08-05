@@ -99,4 +99,54 @@ java -version
 
 **iOS builds are not affected by your Java version.**
 
+## 🚀 AWS Amplify Deployment
+
+### Prerequisites
+- AWS Account
+- GitHub/GitLab/Bitbucket repository connected to AWS Amplify
+
+### Deployment Steps
+
+1. **Connect Repository to AWS Amplify:**
+   - Go to [AWS Amplify Console](https://console.aws.amazon.com/amplify/)
+   - Click "New app" → "Host web app"
+   - Connect your repository
+   - Select your `iDance` repository
+
+2. **Configure Build Settings:**
+   - **Frontend build command:** `npx expo export --platform web`
+   - **Build output directory:** `dist`
+   - Click "Save and deploy"
+
+3. **Environment Variables (Optional):**
+   Add these in Amplify Console → App settings → Environment variables:
+   ```
+   EXPO_PUBLIC_API_URL=https://movesai.club
+   NODE_ENV=production
+   ```
+
+4. **Custom Domain (Optional):**
+   - Go to Amplify Console → Domain management
+   - Add your custom domain
+   - Configure DNS settings
+
+### Local Web Development
+
+```bash
+# Start web development server
+npm run web
+
+# Build for web
+npm run build:web
+
+# Serve built web files locally
+npm run serve:web
+```
+
+### Build Configuration Files
+
+- `amplify.yml` - AWS Amplify build configuration
+- `webpack.config.js` - Custom webpack configuration for web optimization
+- `app.json` - Expo configuration with web platform settings
+
 ---
