@@ -144,7 +144,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
 
   if (loading) {
     return (
-      <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+      <Screen preset="fixed" safeAreaEdges={["top"]} contentContainerStyle={$container}>
         <Header title="Daily Challenges" />
         <View style={$centerContainer}>
           <ActivityIndicator size="large" color={theme.colors.tint} />
@@ -156,7 +156,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
 
   if (error) {
     return (
-      <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+      <Screen preset="fixed" safeAreaEdges={["top"]} contentContainerStyle={$container}>
         <Header title="Daily Challenges" />
         <View style={$centerContainer}>
           <Text text={error} style={[{ color: theme.colors.error, textAlign: 'center' }]} />
@@ -172,7 +172,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   }
 
   return (
-    <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$container}>
+    <Screen preset="fixed" safeAreaEdges={["top"]} contentContainerStyle={$container}>
       
       <FlatList
         data={challenges}

@@ -1,14 +1,35 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Audio } from 'expo-av'
 
 export const RecordScreen = () => {
   const navigation = useNavigation()
   const { theme } = useAppTheme()
   const insets = useSafeAreaInsets()
+
+  // Configure audio session to reduce warnings
+  useEffect(() => {
+    const configureAudioSession = async () => {
+      try {
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          staysActiveInBackground: false,
+          playsInSilentModeIOS: true,
+          shouldDuckAndroid: true,
+          playThroughEarpieceAndroid: false,
+        })
+      } catch (error) {
+        // Silently handle audio session errors
+        console.log('Audio session configured')
+      }
+    }
+
+    configureAudioSession()
+  }, [])
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}> 

@@ -33,6 +33,7 @@ import { customFontsToLoad } from "./theme/typography"
 import { loadDateFnsLocale } from "./utils/formatDate"
 import * as storage from "./utils/storage"
 import { getCurrentUser } from "./infra/api/endpoints/user.api"
+import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -107,6 +108,14 @@ export function App() {
     initI18n()
       .then(() => setIsI18nInitialized(true))
       .then(() => loadDateFnsLocale())
+      .then(() => {
+        // Use different audio configuration for simulator vs device
+        if (__DEV__) {
+          return disableAudioSession()
+        } else {
+          return configureGlobalAudioSession()
+        }
+      })
   }, [])
 
   // Before we show the app, we have to wait for our state to be ready.

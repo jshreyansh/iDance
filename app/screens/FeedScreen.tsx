@@ -5,6 +5,7 @@ import { getToken } from '@/infra/storage/tokenStorage'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
 import { useAppTheme } from '@/theme/context'
+import { Screen } from '@/components/Screen'
 
 export const FeedScreen = () => {
   const [feed, setFeed] = useState<any[]>([])
@@ -38,14 +39,16 @@ export const FeedScreen = () => {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background }}>
-        <ActivityIndicator size="large" color={theme.colors.tint} />
-      </View>
+      <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={theme.colors.tint} />
+        </View>
+      </Screen>
     )
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.globalBackground }}>
+    <Screen preset="fixed" style={{ backgroundColor: theme.colors.globalBackground }}>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, opacity: headerOpacity }}>
         <FeedHeader />
       </Animated.View>
@@ -62,6 +65,6 @@ export const FeedScreen = () => {
         )}
         scrollEventThrottle={16}
       />
-    </View>
+    </Screen>
   )
 } 

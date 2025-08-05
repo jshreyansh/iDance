@@ -46,8 +46,8 @@ const en = {
   demoNavigator: {
     componentsTab: "Home",
     debugTab: "You",
-    communityTab: "Dance",
-    podcastListTab: "Library",
+    communityTab: "Move",
+    podcastListTab: "Learn",
   },
   demoCommunityScreen: {
     title: "Connect with the community",

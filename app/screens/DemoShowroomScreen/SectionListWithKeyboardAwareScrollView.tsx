@@ -30,22 +30,13 @@ function SectionListWithKeyboardAwareScrollView<ItemType = any>(
   }: SectionListWithKeyboardAwareScrollViewProps<ItemType>,
   ref: React.Ref<SectionList<ItemType>>,
 ): ReactElement {
-  const defaultRenderScrollComponent = useCallback(
-    (props: ScrollViewProps) => (
-      <KeyboardAwareScrollView
-        contentContainerStyle={contentContainerStyle}
-        bottomOffset={bottomOffset}
-        {...props}
-      />
-    ),
-    [contentContainerStyle, bottomOffset],
-  )
-
+  // Use default SectionList scroll component to avoid VirtualizedLists nesting
   return (
     <SectionList
       {...props}
       ref={ref}
-      renderScrollComponent={renderScrollComponent ?? defaultRenderScrollComponent}
+      contentContainerStyle={contentContainerStyle}
+      // Remove custom scroll component to prevent nesting issues
     />
   )
 }
