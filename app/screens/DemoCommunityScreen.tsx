@@ -179,7 +179,10 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
         renderItem={renderChallengeItem}
         keyExtractor={(item) => item._id}
         contentContainerStyle={$listContent}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        bounces={true}
+        overScrollMode="always"
+        style={{ flex: 1 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

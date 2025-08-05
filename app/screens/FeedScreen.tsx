@@ -58,12 +58,15 @@ export const FeedScreen = () => {
         keyExtractor={item => item._id}
         renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
         contentContainerStyle={{ paddingTop: headerHeight + headerMargin + 30, paddingBottom: 32 }}
-        style={{ backgroundColor: theme.colors.background }}
+        style={{ backgroundColor: theme.colors.background, flex: 1 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: true }
         )}
         scrollEventThrottle={16}
+        showsVerticalScrollIndicator={true}
+        bounces={true}
+        overScrollMode="always"
       />
     </Screen>
   )
