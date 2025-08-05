@@ -9,10 +9,12 @@ export const authEventEmitter = new EventEmitter()
 const getApiUrlFromEnv = () => {
   // Check for environment variable first
   if (process.env.EXPO_PUBLIC_API_URL) {
+    console.log('🔗 Using environment variable API URL:', process.env.EXPO_PUBLIC_API_URL)
     return process.env.EXPO_PUBLIC_API_URL
   }
   
   // Default to live URL
+  console.log('🔗 Using default API URL: https://movesai.club')
   return 'https://movesai.club'
 }
 
@@ -20,6 +22,12 @@ const getApiUrlFromEnv = () => {
 
 // Get the base URL (prioritizes environment variable, then defaults to live URL)
 const BASE_URL = getApiUrlFromEnv()
+
+console.log('🚀 API Configuration:', {
+  baseURL: BASE_URL,
+  platform: Platform.OS,
+  env: process.env.NODE_ENV
+})
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -33,10 +41,40 @@ export const api = axios.create({
   },
 })
 
-// Axios interceptor for 401 errors
-api.interceptors.response.use(
-  response => response,
+// Axios interceptor for logging and 401 errors
+api.interceptors.request.use(
+  config => {
+    console.log('📤 API Request:', {
+      method: config.method?.toUpperCase(),
+      url: config.url,
+      baseURL: config.baseURL,
+      fullURL: `${config.baseURL}${config.url}`
+    })
+    return config
+  },
   error => {
+    console.error('❌ API Request Error:', error)
+    return Promise.reject(error)
+  }
+)
+
+api.interceptors.response.use(
+  response => {
+    console.log('📥 API Response:', {
+      status: response.status,
+      url: response.config.url,
+      data: response.data
+    })
+    return response
+  },
+  error => {
+    console.error('❌ API Response Error:', {
+      status: error.response?.status,
+      url: error.config?.url,
+      message: error.message,
+      data: error.response?.data
+    })
+    
     if (error.response?.status === 401) {
       // Emit a global logout event
       authEventEmitter.emit('logout')

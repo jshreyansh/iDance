@@ -33,6 +33,7 @@
     "favicon": "./assets/images/app-icon-web-favicon.png",
     "bundler": "metro"
   },
+
   "plugins": [
     "expo-localization",
     "expo-font",
