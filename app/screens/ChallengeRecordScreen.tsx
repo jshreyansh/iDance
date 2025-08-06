@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal } from 'react-native'
+import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal, ToastAndroid } from 'react-native'
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
 import { useAppTheme } from '@/theme/context'
 import { Icon } from '@/components/Icon'
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
 import { Video, ResizeMode } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
 import { Button } from '@/components/Button'
@@ -100,6 +100,15 @@ const getTimeRemaining = (endTime: string) => {
   }
 }
 
+// Toast function
+const showToast = (message: string) => {
+  if (Platform.OS === 'android') {
+    ToastAndroid.show(message, ToastAndroid.SHORT)
+  } else {
+    Alert.alert('Info', message)
+  }
+}
+
 export const ChallengeRecordScreen = () => {
   const { theme, themed } = useAppTheme()
   const navigation = useNavigation()
@@ -126,6 +135,7 @@ export const ChallengeRecordScreen = () => {
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const previewVideoRef = useRef<any>(null)
+  const [showAlreadySubmittedModal, setShowAlreadySubmittedModal] = useState(false)
 
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
@@ -292,6 +302,12 @@ export const ChallengeRecordScreen = () => {
     } catch (error: any) {
       console.error('Submit challenge error:', error)
       
+      // Handle 400 response - already submitted
+      if (error.response?.status === 400) {
+        setShowAlreadySubmittedModal(true)
+        throw new Error('Already submitted the entry')
+      }
+      
       // Handle specific timeout errors
       if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
         throw new Error('Analysis is taking longer than expected. Please check back later.')
@@ -368,6 +384,14 @@ export const ChallengeRecordScreen = () => {
       
       let errorMessage = 'Failed to upload or analyze video'
       
+      // Handle already submitted case
+      if (error.message?.includes('Already submitted the entry')) {
+        // Don't show alert for this case, modal is already shown
+        setUploading(false)
+        setAnalyzing(false)
+        return
+      }
+      
       if (error.message?.includes('timeout') || error.message?.includes('longer than expected')) {
         errorMessage = 'Analysis is taking longer than expected. Your video has been uploaded and is being processed. You can check back later for results.'
       } else if (error.message?.includes('Network')) {
@@ -430,14 +454,23 @@ export const ChallengeRecordScreen = () => {
   const shareResults = () => {
     if (!analysisResult) return
     
-    Alert.alert(
-      'Share Results',
-      `Score: ${analysisResult.score}/100\nBalance: ${analysisResult.breakdown.balance}%\nRhythm: ${analysisResult.breakdown.rhythm}%\nSmoothness: ${analysisResult.breakdown.smoothness}%\nCreativity: ${analysisResult.breakdown.creativity}%`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Share', onPress: () => Alert.alert('Shared!', 'Results shared successfully') }
-      ]
-    )
+    console.log('🔍 ShareResults - Data being passed:', {
+      challengeData: transformedChallengeData,
+      analysisResult,
+      score: analysisResult.score,
+      breakdown: analysisResult.breakdown
+    })
+    
+    // Close the results modal first
+    setShowResults(false)
+    
+    // Navigate to AddChallengeDetails screen
+    setTimeout(() => {
+      (navigation as any).navigate('AddChallengeDetails', {
+        challengeData: transformedChallengeData,
+        analysisResult
+      })
+    }, 100)
   }
 
   const handleCloseResults = () => {
@@ -768,6 +801,29 @@ export const ChallengeRecordScreen = () => {
         onShare={shareResults}
         onNewChallenge={resetChallenge}
       />
+
+      {/* Already Submitted Modal */}
+      <Modal visible={showAlreadySubmittedModal} animationType="fade" transparent={true} onRequestClose={() => setShowAlreadySubmittedModal(false)}>
+        <View style={styles.alreadySubmittedModalOverlay}>
+          <View style={styles.alreadySubmittedModalContent}>
+            <View style={styles.alreadySubmittedIconContainer}>
+              <Icon icon="check" size={32} color={theme.colors.tint} />
+            </View>
+            <Text style={[styles.alreadySubmittedTitle, { color: theme.colors.text }]}>
+              Already Submitted
+            </Text>
+            <Text style={[styles.alreadySubmittedMessage, { color: theme.colors.textDim }]}>
+              You have already submitted an entry for this challenge.
+            </Text>
+            <TouchableOpacity 
+              style={[styles.alreadySubmittedButton, { backgroundColor: theme.colors.tint }]}
+              onPress={() => setShowAlreadySubmittedModal(false)}
+            >
+              <Text style={styles.alreadySubmittedButtonText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   )
 }
@@ -1153,5 +1209,53 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  // Already submitted modal styles
+  alreadySubmittedModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  alreadySubmittedModalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    margin: 20,
+    alignItems: 'center',
+    maxWidth: 300,
+  },
+  alreadySubmittedIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(0, 122, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  alreadySubmittedTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  alreadySubmittedMessage: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  alreadySubmittedButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    minWidth: 80,
+  },
+  alreadySubmittedButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+    textAlign: 'center',
   },
 }) 

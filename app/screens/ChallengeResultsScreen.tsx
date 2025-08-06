@@ -50,8 +50,6 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
 
   const handleShare = () => {
     onShare()
-    // Navigate to home after sharing
-    navigation.navigate('Welcome')
   }
 
   const handleNewChallenge = () => {

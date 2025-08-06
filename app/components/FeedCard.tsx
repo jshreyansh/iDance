@@ -179,45 +179,47 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               useNativeControls={false}
             />
 
-            {/* Gradient Overlay for Stats */}
-            <View style={styles.statsOverlay}>
-              <Svg 
-                height={100} 
-                width="100%" 
-                style={styles.gradientSvg}
-              >
-                <Defs>
-                  <LinearGradient id="statsGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <Stop offset="0%" stopColor="transparent" stopOpacity="0" />
-                    <Stop offset="50%" stopColor="rgba(0,0,0,0.3)" stopOpacity="1" />
-                    <Stop offset="100%" stopColor="rgba(0,0,0,0.8)" stopOpacity="1" />
-                  </LinearGradient>
-                </Defs>
-                <Rect 
-                  x="0"
-                  y="0"
+            {/* Gradient Overlay for Stats - Only show if calories > 0 */}
+            {post.caloriesBurned > 0 && (
+              <View style={styles.statsOverlay}>
+                <Svg 
+                  height={100} 
                   width="100%" 
-                  height="100" 
-                  fill="url(#statsGradient)" 
-                />
-              </Svg>
-              
-              {/* Stats Content */}
-              <View style={styles.statsContent}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Style</Text>
-                  <Text style={styles.statValue}>{post.style}</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Kcal</Text>
-                  <Text style={styles.statValue}>{post.caloriesBurned}</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Time</Text>
-                  <Text style={styles.statValue}>{post.durationMinutes} Min</Text>
+                  style={styles.gradientSvg}
+                >
+                  <Defs>
+                    <LinearGradient id="statsGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <Stop offset="0%" stopColor="transparent" stopOpacity="0" />
+                      <Stop offset="50%" stopColor="rgba(0,0,0,0.3)" stopOpacity="1" />
+                      <Stop offset="100%" stopColor="rgba(0,0,0,0.8)" stopOpacity="1" />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect 
+                    x="0"
+                    y="0"
+                    width="100%" 
+                    height="100" 
+                    fill="url(#statsGradient)" 
+                  />
+                </Svg>
+                
+                {/* Stats Content */}
+                <View style={styles.statsContent}>
+                  <View style={styles.statItem}>
+                    <Text style={styles.statLabel}>Style</Text>
+                    <Text style={styles.statValue}>{post.style}</Text>
+                  </View>
+                  <View style={styles.statItem}>
+                    <Text style={styles.statLabel}>Kcal</Text>
+                    <Text style={styles.statValue}>{post.caloriesBurned}</Text>
+                  </View>
+                  <View style={styles.statItem}>
+                    <Text style={styles.statLabel}>Time</Text>
+                    <Text style={styles.statValue}>{post.durationMinutes} Min</Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            )}
 
             {/* Video Duration Badge */}
             {post.videoDuration > 0 && (
