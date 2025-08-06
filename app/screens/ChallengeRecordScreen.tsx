@@ -1,5 +1,5 @@
-import React, { useState, useRef } from 'react'
-import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView } from 'react-native'
+import React, { useState, useRef, useEffect } from 'react'
+import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal } from 'react-native'
 import { Screen } from '@/components/Screen'
 import { useAppTheme } from '@/theme/context'
 import { Icon } from '@/components/Icon'
@@ -9,11 +9,13 @@ import * as ImagePicker from 'expo-image-picker'
 import { Button } from '@/components/Button'
 import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
+import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 
 interface Challenge {
   _id: string
   title: string
   description: string
+  demoVideoURL?: string
   totalSubmissions?: number
   averageScore?: number
   endTime?: string
@@ -22,6 +24,56 @@ interface Challenge {
     averageScore: number
     timeRemaining: string
   }
+}
+
+interface Submission {
+  _id: string
+  userId: string
+  userProfile: {
+    displayName: string
+    avatarUrl: string | null
+    level: number
+  }
+  video: {
+    url: string
+    file_key: string
+    duration: number
+    size_mb: number
+  }
+  analysis: {
+    status: string
+    score: number
+    breakdown: {
+      balance: number
+      rhythm: number
+      smoothness: number
+      creativity: number
+    }
+    feedback: string
+    pose_data_url: string
+    confidence: number
+  }
+  metadata: {
+    caption: string
+    tags: string[]
+    location: string
+    isPublic: boolean
+    sharedToFeed: boolean
+    highlightText: string
+  }
+  submittedAt: string
+  likes: any[]
+  comments: any[]
+  shares: number
+}
+
+interface SubmissionsResponse {
+  challengeId: string
+  challengeTitle: string
+  submissions: Submission[]
+  total: number
+  page: number
+  limit: number
 }
 
 type ChallengeRecordRouteProp = RouteProp<{
@@ -56,7 +108,24 @@ export const ChallengeRecordScreen = () => {
   const [uploading, setUploading] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [analysisResult, setAnalysisResult] = useState<any>(null)
+  const [showResults, setShowResults] = useState(false)
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null)
   const videoRef = useRef<Video>(null)
+
+  // Submissions state
+  const [submissions, setSubmissions] = useState<Submission[]>([])
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false)
+  const [submissionsError, setSubmissionsError] = useState<string | null>(null)
+
+  // Video preview modal state
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null)
+  const [previewVideoTitle, setPreviewVideoTitle] = useState<string>('')
+  const [videoPaused, setVideoPaused] = useState(false)
+  const [videoMuted, setVideoMuted] = useState(false)
+  const [videoError, setVideoError] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  const previewVideoRef = useRef<any>(null)
 
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
@@ -81,6 +150,52 @@ export const ChallengeRecordScreen = () => {
       timeRemaining: challengeData.endTime ? getTimeRemaining(challengeData.endTime) : "Unknown"
     }
   }
+
+  // Fetch public submissions
+  const fetchSubmissions = async () => {
+    try {
+      setLoadingSubmissions(true)
+      setSubmissionsError(null)
+      
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        throw new Error('No authentication token found')
+      }
+
+      console.log('🔍 Fetching submissions for challenge:', challengeData._id)
+      console.log('🔍 Using API base URL:', api.defaults.baseURL)
+      
+      const response = await api.get(`/api/challenges/${challengeData._id}/public-submissions`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      console.log('✅ Submissions response:', response.data)
+
+      if (response.status === 200 && response.data) {
+        setSubmissions(response.data.submissions || [])
+      } else {
+        throw new Error('Failed to fetch submissions')
+      }
+    } catch (error: any) {
+      console.error('❌ Error fetching submissions:', error)
+      console.error('❌ Error details:', {
+        message: error.message,
+        status: error.response?.status,
+        data: error.response?.data,
+        url: error.config?.url
+      })
+      setSubmissionsError(error.message || 'Failed to load submissions')
+    } finally {
+      setLoadingSubmissions(false)
+    }
+  }
+
+  // Load submissions on component mount
+  useEffect(() => {
+    fetchSubmissions()
+  }, [challengeData._id])
 
   // Step 1: Get upload URL
   const getUploadUrl = async () => {
@@ -156,8 +271,8 @@ export const ChallengeRecordScreen = () => {
           caption: "My dance challenge attempt!",
           tags: ["freestyle", "challenge", "dance"],
           location: "Unknown",
-          isPublic: true,
-          sharedToFeed: true,
+          isPublic: false,
+          sharedToFeed: false,
           highlightText: "Check out my moves!"
         }
       }, {
@@ -212,6 +327,9 @@ export const ChallengeRecordScreen = () => {
       console.log('Step 2: Uploading video to S3...')
       await uploadVideoToS3(uploadData.upload_url)
       console.log('Video uploaded successfully')
+      
+      // Store the uploaded video URL for display in results
+      setUploadedVideoUrl(uploadData.file_url)
 
       setUploading(false)
       setAnalyzing(true)
@@ -242,7 +360,8 @@ export const ChallengeRecordScreen = () => {
       setAnalysisResult(formattedResult)
       setAnalyzing(false)
       
-      Alert.alert('Success', 'Video analysis completed!')
+      // Show results screen instead of alert
+      setShowResults(true)
       
     } catch (error: any) {
       console.error('Upload/Analysis error:', error)
@@ -303,6 +422,8 @@ export const ChallengeRecordScreen = () => {
   const resetChallenge = () => {
     setSelectedVideo(null)
     setAnalysisResult(null)
+    setShowResults(false)
+    setUploadedVideoUrl(null)
   }
 
   // Share results
@@ -316,6 +437,144 @@ export const ChallengeRecordScreen = () => {
         { text: 'Cancel', style: 'cancel' },
         { text: 'Share', onPress: () => Alert.alert('Shared!', 'Results shared successfully') }
       ]
+    )
+  }
+
+  const handleCloseResults = () => {
+    setShowResults(false)
+    setAnalysisResult(null)
+    setUploadedVideoUrl(null)
+  }
+
+  const handleVideoPreview = (videoUrl: string, title: string) => {
+    setPreviewVideoUrl(videoUrl)
+    setPreviewVideoTitle(title)
+    setShowVideoModal(true)
+    setVideoPaused(false)
+    setVideoMuted(false)
+    setVideoError(false)
+    setVideoLoading(true)
+  }
+
+  const closeVideoModal = () => {
+    setShowVideoModal(false)
+    setPreviewVideoUrl(null)
+    setPreviewVideoTitle('')
+  }
+
+  // Render submission card
+  const renderSubmissionCard = ({ item }: { item: Submission }) => (
+    <View style={[styles.submissionCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+      <TouchableOpacity 
+        style={styles.submissionVideoContainer}
+        onPress={() => handleVideoPreview(item.video.url, `${item.userProfile.displayName}'s Submission`)}
+      >
+        <Video
+          source={{ uri: item.video.url }}
+          style={styles.submissionVideo}
+          resizeMode={ResizeMode.COVER}
+          shouldPlay={false}
+          useNativeControls={false}
+        />
+        <View style={styles.submissionVideoOverlay}>
+          <Icon icon="view" size={20} color="#fff" />
+        </View>
+      </TouchableOpacity>
+      
+      <View style={styles.submissionInfo}>
+        <View style={styles.submissionHeader}>
+          <Text style={[styles.submissionUserName, { color: theme.colors.text }]}>
+            {item.userProfile.displayName}
+          </Text>
+          <Text style={[styles.submissionScore, { color: theme.colors.tint }]}>
+            {item.analysis.score}/100
+          </Text>
+        </View>
+        
+        <View style={styles.submissionStats}>
+          <View style={styles.submissionStat}>
+            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Balance</Text>
+            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+              {item.analysis.breakdown.balance}%
+            </Text>
+          </View>
+          <View style={styles.submissionStat}>
+            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Rhythm</Text>
+            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+              {item.analysis.breakdown.rhythm}%
+            </Text>
+          </View>
+          <View style={styles.submissionStat}>
+            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Smooth</Text>
+            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+              {item.analysis.breakdown.smoothness}%
+            </Text>
+          </View>
+        </View>
+      </View>
+    </View>
+  )
+
+  // Render submissions section
+  const renderSubmissionsSection = () => {
+    if (loadingSubmissions) {
+      return (
+        <View style={styles.submissionsLoading}>
+          <ActivityIndicator size="large" color={theme.colors.tint} />
+          <Text style={[styles.submissionsLoadingText, { color: theme.colors.textDim }]}>
+            Loading submissions...
+          </Text>
+        </View>
+      )
+    }
+
+    if (submissionsError) {
+      return (
+        <View style={styles.submissionsError}>
+          <Text style={[styles.submissionsErrorText, { color: theme.colors.error }]}>
+            {submissionsError}
+          </Text>
+          <TouchableOpacity 
+            style={[styles.retryButton, { backgroundColor: theme.colors.tint }]}
+            onPress={fetchSubmissions}
+          >
+            <Text style={[styles.retryButtonText, { color: theme.colors.palette.neutral100 }]}>
+              Retry
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )
+    }
+
+    if (submissions.length === 0) {
+      return (
+        <View style={styles.submissionsEmpty}>
+          <Icon icon="view" size={48} color={theme.colors.textDim} />
+          <Text style={[styles.submissionsEmptyText, { color: theme.colors.textDim }]}>
+            No submissions yet
+          </Text>
+          <Text style={[styles.submissionsEmptySubtext, { color: theme.colors.textDim }]}>
+            Be the first to submit your dance!
+          </Text>
+        </View>
+      )
+    }
+
+    return (
+      <View style={styles.submissionsSection}>
+        <Text style={[styles.submissionsTitle, { color: theme.colors.text }]}>
+          Other Participants ({submissions.length})
+        </Text>
+        <FlatList
+          data={submissions}
+          renderItem={renderSubmissionCard}
+          keyExtractor={(item) => item._id}
+          numColumns={2}
+          columnWrapperStyle={styles.submissionsRow}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={false}
+        />
+      </View>
     )
   }
 
@@ -423,95 +682,18 @@ export const ChallengeRecordScreen = () => {
           )}
         </View>
 
-        {/* Analysis Results Section */}
-        {analysisResult && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Analysis Results
-            </Text>
-            
-            <View style={[styles.scoreCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-              <Text style={[styles.scoreTitle, { color: theme.colors.text }]}>
-                Overall Score
-              </Text>
-              <Text style={[styles.scoreValue, { color: theme.colors.tint }]}>
-                {analysisResult.score}/100
-              </Text>
-            </View>
-            
-            <View style={styles.metricsGrid}>
-              <View style={[styles.metricCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.metricLabel, { color: theme.colors.textDim }]}>Balance</Text>
-                <Text style={[styles.metricValue, { color: theme.colors.text }]}>{analysisResult.breakdown.balance}%</Text>
-              </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.metricLabel, { color: theme.colors.textDim }]}>Rhythm</Text>
-                <Text style={[styles.metricValue, { color: theme.colors.text }]}>{analysisResult.breakdown.rhythm}%</Text>
-              </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.metricLabel, { color: theme.colors.textDim }]}>Smoothness</Text>
-                <Text style={[styles.metricValue, { color: theme.colors.text }]}>{analysisResult.breakdown.smoothness}%</Text>
-              </View>
-              <View style={[styles.metricCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.metricLabel, { color: theme.colors.textDim }]}>Creativity</Text>
-                <Text style={[styles.metricValue, { color: theme.colors.text }]}>{analysisResult.breakdown.creativity}%</Text>
-              </View>
-            </View>
-            
-            <View style={styles.feedbackSection}>
-              <Text style={[styles.feedbackTitle, { color: theme.colors.text }]}>
-                Feedback
-              </Text>
-              {analysisResult.feedback.map((item: string, index: number) => (
-                <View key={index} style={styles.feedbackItem}>
-                  <Icon icon="check" size={16} color={theme.colors.tint} />
-                  <Text style={[styles.feedbackText, { color: theme.colors.text }]}>{item}</Text>
-                </View>
-              ))}
-            </View>
-            
-            <View style={styles.badgesSection}>
-              <Text style={[styles.badgesTitle, { color: theme.colors.text }]}>
-                Badges Earned
-              </Text>
-              <View style={styles.badgesContainer}>
-                {analysisResult.badges.map((badge: string, index: number) => (
-                  <View key={index} style={[styles.badge, { backgroundColor: theme.colors.tint }]}>
-                    <Text style={[styles.badgeText, { color: theme.colors.palette.neutral100 }]}>
-                      {badge}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Action Buttons */}
+        {/* Submit Button */}
         <View style={styles.actionButtons}>
-          {!analysisResult ? (
-            <Button
-              text={uploading ? "Getting Upload URL..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
-              onPress={uploadVideoForAnalysis}
-              disabled={!selectedVideo || uploading || analyzing}
-              style={styles.submitButton}
-            />
-          ) : (
-            <View style={styles.resultActions}>
-              <Button
-                text="Share Results"
-                onPress={shareResults}
-                style={[styles.actionButton, { backgroundColor: theme.colors.tint }]}
-              />
-              <Button
-                text="New Challenge"
-                onPress={resetChallenge}
-                style={[styles.actionButton, { backgroundColor: theme.colors.palette.neutral300 }]}
-                textStyle={{ color: theme.colors.text }}
-              />
-            </View>
-          )}
+          <Button
+            text={uploading ? "Getting Upload URL..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
+            onPress={uploadVideoForAnalysis}
+            disabled={!selectedVideo || uploading || analyzing}
+            style={styles.submitButton}
+          />
         </View>
+
+        {/* Submissions Section */}
+        {renderSubmissionsSection()}
 
         {/* Loading Overlay */}
         {(uploading || analyzing) && (
@@ -531,6 +713,61 @@ export const ChallengeRecordScreen = () => {
           </View>
         )}
       </ScrollView>
+
+      {/* Video Preview Modal */}
+      <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
+        <View style={styles.videoModalOverlay}>
+          <View style={styles.videoModalContent}>
+            <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
+              <Icon icon="x" size={28} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.videoModalTitle}>{previewVideoTitle}</Text>
+            {videoError ? (
+              <View style={styles.videoErrorBox}>
+                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 18 }}>Video not available</Text>
+              </View>
+            ) : (
+              <>
+                <Video
+                  ref={previewVideoRef}
+                  source={{ uri: previewVideoUrl || '' }}
+                  style={styles.videoPlayer}
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={!videoPaused}
+                  isMuted={videoMuted}
+                  onError={() => setVideoError(true)}
+                  onLoadStart={() => setVideoLoading(true)}
+                  onLoad={() => setVideoLoading(false)}
+                  useNativeControls={false}
+                />
+                {videoLoading && (
+                  <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
+                )}
+                <View style={styles.videoControls}>
+                  <TouchableOpacity onPress={() => setVideoPaused(p => !p)}>
+                    <Icon icon={videoPaused ? 'view' : 'hidden'} size={28} color="#fff" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setVideoMuted(m => !m)}>
+                    <Icon icon={videoMuted ? 'hidden' : 'view'} size={28} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Results Screen Modal */}
+      <ChallengeResultsScreen
+        visible={showResults && !!analysisResult}
+        analysisResult={analysisResult}
+        challengeData={transformedChallengeData}
+        userVideo={uploadedVideoUrl}
+        challengeVideo={challengeData.demoVideoURL}
+        onClose={handleCloseResults}
+        onShare={shareResults}
+        onNewChallenge={resetChallenge}
+      />
     </Screen>
   )
 }
@@ -726,14 +963,6 @@ const styles = StyleSheet.create({
   submitButton: {
     marginBottom: 12,
   },
-  resultActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  actionButton: {
-    flex: 1,
-    marginHorizontal: 4,
-  },
   loadingOverlay: {
     position: 'absolute',
     top: 0,
@@ -758,5 +987,171 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 12,
     textAlign: 'center',
+  },
+  // Submissions styles
+  submissionsSection: {
+    marginTop: 24,
+  },
+  submissionsTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  submissionsRow: {
+    justifyContent: 'space-between',
+  },
+  submissionCard: {
+    width: '48%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
+  submissionVideoContainer: {
+    position: 'relative',
+    height: 120,
+  },
+  submissionVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  submissionVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  submissionInfo: {
+    padding: 12,
+  },
+  submissionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  submissionUserName: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    flex: 1,
+  },
+  submissionScore: {
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  submissionStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  submissionStat: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  submissionStatLabel: {
+    fontSize: 10,
+    marginBottom: 2,
+  },
+  submissionStatValue: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  submissionsLoading: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  submissionsLoadingText: {
+    fontSize: 14,
+    marginTop: 12,
+  },
+  submissionsError: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  submissionsErrorText: {
+    fontSize: 14,
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  submissionsEmpty: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  submissionsEmptyText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  submissionsEmptySubtext: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  // Video preview modal styles
+  videoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoModalContent: {
+    width: '90%',
+    height: '80%',
+    backgroundColor: '#000',
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  videoModalClose: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
+    zIndex: 10,
+    padding: 8,
+  },
+  videoModalTitle: {
+    position: 'absolute',
+    top: 20,
+    left: 20,
+    zIndex: 10,
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  videoPlayer: {
+    width: '100%',
+    height: '100%',
+  },
+  videoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -20,
+    marginTop: -20,
+  },
+  videoControls: {
+    position: 'absolute',
+    bottom: 20,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 20,
+  },
+  videoErrorBox: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 }) 
