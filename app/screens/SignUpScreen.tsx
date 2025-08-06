@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, View } from "react-native"
+import { TextInput, TextStyle, ViewStyle, View, Dimensions } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -14,6 +14,7 @@ import { useAuth } from "@/context/AuthContext"
 import { getUserInfo } from "@/infra/api/endpoints/auth.api"
 import { Alert } from "react-native"
 import { useGoogleAuth } from "@/utils/useGoogleAuth"
+import { MaterialIcons } from '@expo/vector-icons'
 
 export const SignUpScreen: FC = () => {
   const passwordInput = useRef<TextInput>(null)
@@ -93,76 +94,99 @@ export const SignUpScreen: FC = () => {
     }
   }
 
+  const screenHeight = Dimensions.get('window').height
+
   return (
     <Screen
       preset="auto"
       contentContainerStyle={themed($screenContentContainer)}
       safeAreaEdges={["top", "bottom"]}
     >
-      <Text text="Sign Up" preset="heading" style={themed($logIn)} />
-      <Text text="Enter your details to create an account" preset="subheading" style={themed($enterDetails)} />
-
-      <TextField
-        value={email}
-        onChangeText={setEmail}
-        containerStyle={themed($textField)}
-        autoCapitalize="none"
-        autoComplete="email"
-        autoCorrect={false}
-        keyboardType="email-address"
-        label="Email"
-        placeholder="Enter your email"
-        helper={isSubmitted && error ? error : undefined}
-        status={isSubmitted && error ? "error" : undefined}
-        onSubmitEditing={() => passwordInput.current?.focus()}
-      />
-
-      <TextField
-        ref={passwordInput}
-        value={password}
-        onChangeText={setPassword}
-        containerStyle={themed($textField)}
-        autoCapitalize="none"
-        autoComplete="password"
-        autoCorrect={false}
-        secureTextEntry={isPasswordHidden}
-        label="Password"
-        placeholder="Enter your password"
-        onSubmitEditing={signUp}
-        RightAccessory={PasswordRightAccessory}
-      />
-
-      <Button
-        testID="signup-button"
-        text="Sign Up"
-        style={themed($tapButton)}
-        preset="reversed"
-        onPress={signUp}
-      />
-
-      <View style={themed($dividerContainer)}>
-        <View style={themed($divider)} />
-        <Text text="OR" style={themed($dividerText)} />
-        <View style={themed($divider)} />
+      {/* Header Section */}
+      <View style={themed($headerSection)}>
+        <View style={themed($logoContainer)}>
+          <MaterialIcons name="person-add" size={48} color={colors.tint} />
+        </View>
+        <Text text="Join the Dance Community!" preset="heading" style={themed($welcomeTitle)} />
+        <Text text="Create your account to start your dance journey" preset="subheading" style={themed($welcomeSubtitle)} />
       </View>
 
-      <Button
-        testID="google-signin-button"
-        text={googleLoading ? "Loading..." : "Continue with Google"}
-        style={themed($googleButton)}
-        textStyle={themed($googleButtonText)}
-        preset="default"
-        disabled={googleLoading}
-        onPress={onGooglePress}
-      />
+      {/* Form Section */}
+      <View style={themed($formSection)}>
+        <View style={themed($inputContainer)}>
+          <View style={themed($inputWrapper)}>
+            <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
+            <TextField
+              value={email}
+              onChangeText={setEmail}
+              containerStyle={themed($textField)}
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              keyboardType="email-address"
+              label="Email"
+              placeholder="Enter your email"
+              helper={isSubmitted && error ? error : undefined}
+              status={isSubmitted && error ? "error" : undefined}
+              onSubmitEditing={() => passwordInput.current?.focus()}
+            />
+          </View>
 
-      <Button
-        testID="go-to-login-button"
-        text="Already have an account? Login"
-        style={themed($loginCtaButton)}
-        preset="default"
-        onPress={() => navigation.goBack()}
-      />
+          <View style={themed($inputWrapper)}>
+            <MaterialIcons name="lock" size={20} color={colors.textDim} style={themed($inputIcon)} />
+            <TextField
+              ref={passwordInput}
+              value={password}
+              onChangeText={setPassword}
+              containerStyle={themed($textField)}
+              autoCapitalize="none"
+              autoComplete="password"
+              autoCorrect={false}
+              secureTextEntry={isPasswordHidden}
+              label="Password"
+              placeholder="Enter your password"
+              onSubmitEditing={signUp}
+              RightAccessory={PasswordRightAccessory}
+            />
+          </View>
+        </View>
+
+        <Button
+          testID="signup-button"
+          text="Create Account"
+          style={themed($primaryButton)}
+          preset="reversed"
+          onPress={signUp}
+        />
+
+        <View style={themed($dividerContainer)}>
+          <View style={themed($divider)} />
+          <Text text="or continue with" style={themed($dividerText)} />
+          <View style={themed($divider)} />
+        </View>
+
+        <Button
+          testID="google-signin-button"
+          text={googleLoading ? "Loading..." : "Continue with Google"}
+          style={themed($googleButton)}
+          textStyle={themed($googleButtonText)}
+          preset="default"
+          disabled={googleLoading}
+          onPress={onGooglePress}
+        />
+
+        <View style={themed($loginContainer)}>
+          <Text text="Already have an account? " style={themed($loginText)} />
+          <Button
+            testID="go-to-login-button"
+            text="Sign In"
+            style={themed($loginButton)}
+            textStyle={themed($loginButtonText)}
+            preset="default"
+            onPress={() => navigation.goBack()}
+          />
+        </View>
+      </View>
 
       {response && (
         <Text text={`Response:\n${response}`} style={themed($responseText)} />
@@ -175,36 +199,77 @@ export const SignUpScreen: FC = () => {
 }
 
 const $screenContentContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingVertical: spacing.xxl,
+  flex: 1,
   paddingHorizontal: spacing.lg,
 })
 
-const $logIn: ThemedStyle<TextStyle> = ({ spacing }) => ({
-  marginBottom: spacing.sm,
+// Header Section
+const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  paddingTop: spacing.xxl,
+  paddingBottom: spacing.xl,
 })
 
-const $enterDetails: ThemedStyle<TextStyle> = ({ spacing }) => ({
+const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: 80,
+  height: 80,
+  borderRadius: 40,
+  backgroundColor: 'rgba(244, 63, 94, 0.1)',
+  justifyContent: 'center',
+  alignItems: 'center',
   marginBottom: spacing.lg,
 })
+
+const $welcomeTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  fontSize: 28,
+  fontWeight: 'bold',
+  textAlign: 'center',
+  marginBottom: spacing.xs,
+})
+
+const $welcomeSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.textDim,
+  textAlign: 'center',
+  fontSize: 16,
+})
+
+// Form Section
+const $formSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+  paddingTop: spacing.lg,
+})
+
+const $inputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.xl,
+})
+
+const $inputWrapper: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.lg,
+  position: 'relative',
+})
+
+const $inputIcon: ViewStyle = {
+  position: 'absolute',
+  left: 12,
+  top: 45,
+  zIndex: 1,
+}
 
 const $textField: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingLeft: 40,
+})
+
+const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.lg,
-})
-
-const $tapButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginTop: spacing.xs,
-})
-
-const $responseText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.text,
-  marginTop: spacing.md,
-  fontSize: 12,
-})
-
-const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.error,
-  marginTop: spacing.md,
-  fontSize: 12,
+  paddingVertical: spacing.md,
+  borderRadius: 12,
+  backgroundColor: colors.tint,
+  shadowColor: colors.tint,
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 8,
 })
 
 const $dividerContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -222,20 +287,56 @@ const $divider: ThemedStyle<ViewStyle> = ({ colors }) => ({
 const $dividerText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginHorizontal: spacing.md,
   color: colors.textDim,
-  fontSize: 12,
+  fontSize: 14,
+  fontWeight: '500',
 })
 
 const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.md,
-  backgroundColor: colors.palette.neutral100,
-  borderWidth: 1,
+  marginBottom: spacing.lg,
+  backgroundColor: colors.background,
+  borderWidth: 2,
   borderColor: colors.border,
+  paddingVertical: spacing.md,
+  borderRadius: 12,
 })
 
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.text,
+  fontWeight: '600',
 })
 
-const $loginCtaButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $loginContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  justifyContent: 'center',
+  alignItems: 'center',
   marginTop: spacing.md,
+})
+
+const $loginText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 16,
+})
+
+const $loginButton: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  backgroundColor: 'transparent',
+  paddingHorizontal: 0,
+  paddingVertical: 0,
+})
+
+const $loginButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.tint,
+  fontSize: 16,
+  fontWeight: 'bold',
+})
+
+const $responseText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  marginTop: spacing.md,
+  fontSize: 12,
+})
+
+const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.error,
+  marginTop: spacing.md,
+  fontSize: 12,
 }) 

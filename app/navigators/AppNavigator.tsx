@@ -21,6 +21,7 @@ import { NewPostScreen } from "@/screens/NewPostScreen"
 import { VideoUploadScreen } from "@/screens/VideoUploadScreen"
 import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
 import { AddChallengeDetailsScreen } from "@/screens/AddChallengeDetailsScreen"
+import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -49,6 +50,7 @@ export type AppStackParamList = {
   VideoUpload: { sessionId: string; sessionData: any } // <-- Added VideoUpload screen with sessionId and sessionData
   ChallengeRecord: { challenge: any } // <-- Added ChallengeRecord screen with challenge data
   AddChallengeDetails: { challengeData?: any; analysisResult?: any } // <-- Added AddChallengeDetails screen
+  LearningPlayground: { breakdownData?: any } // <-- Added LearningPlayground screen with breakdown data
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -116,6 +118,11 @@ const AppStack = () => {
           <Stack.Screen 
             name="AddChallengeDetails" 
             component={AddChallengeDetailsScreen}
+          />
+          
+          <Stack.Screen 
+            name="LearningPlayground" 
+            component={LearningPlaygroundScreen}
           />
         </>
       ) : (

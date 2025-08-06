@@ -6,7 +6,7 @@ import { EventEmitter } from 'events'
 export const authEventEmitter = new EventEmitter()
 
 // ===== CONFIGURATION =====
-const IS_LIVE = true  // Change this to switch between live and test
+const IS_LIVE = false  // Change this to switch between live and test
 
 // URLs
 const LIVE_URL = 'https://movesai.club'
@@ -35,7 +35,7 @@ console.log('🚀 API Configuration:', {
 
 export const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 10000,
+  timeout: 120000, // 2 minutes timeout for dance breakdown API
   headers: {
     'Content-Type': 'application/json',
     ...(Platform.OS === 'web' && {

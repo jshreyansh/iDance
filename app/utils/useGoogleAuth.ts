@@ -1,41 +1,46 @@
-import { useCallback, useRef } from "react"
+import { useCallback, useRef, useState, useEffect } from "react"
 import * as Google from "expo-auth-session/providers/google"
 import * as WebBrowser from "expo-web-browser"
-import * as Crypto from "expo-crypto"
 import { Platform, Alert } from "react-native"
 import Config from "@/config"
 import { googleLogin } from "@/infra/api/endpoints/auth.api"
 import { useAuth } from "@/context/AuthContext"
 import { saveToken, saveUserData } from "@/infra/storage/tokenStorage"
 
+// For web, we'll use Google Identity Services
+declare global {
+  interface Window {
+    google?: any
+  }
+}
+
 // This is required for web
 if (Platform.OS === "web") {
   WebBrowser.maybeCompleteAuthSession()
 }
 
-// PKCE helper functions
-const generateRandomString = (length: number): string => {
-  const array = new Uint8Array(length)
-  const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'
-  for (let i = 0; i < length; i++) {
-    array[i] = Math.floor(Math.random() * charset.length)
-  }
-  return Array.from(array, byte => charset[byte]).join('')
+// Load Google Identity Services for web
+const loadGoogleIdentityServices = () => {
+  if (Platform.OS !== 'web' || window.google) return Promise.resolve()
+  
+  return new Promise<void>((resolve) => {
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = () => {
+      console.log('✅ Google Identity Services loaded')
+      resolve()
+    }
+    script.onerror = () => {
+      console.error('❌ Failed to load Google Identity Services')
+      resolve()
+    }
+    document.head.appendChild(script)
+  })
 }
 
-const base64URLEncode = (str: string): string => {
-  return str.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
-}
 
-const generateCodeChallenge = async (codeVerifier: string): Promise<string> => {
-  const digest = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    codeVerifier,
-    { encoding: Crypto.CryptoEncoding.BASE64 }
-  )
-  // Convert base64 to base64URL (replace + with -, / with _, remove =)
-  return digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
-}
 
 // Enhanced user interface matching backend response
 export interface GoogleUser {
@@ -62,21 +67,9 @@ export interface GoogleAuthResponse {
 
 export const useGoogleAuth = () => {
   const { setAuthToken, setAuthEmail, setIsGoogleUser, setUser } = useAuth()
-  const codeVerifierRef = useRef<string>('')
-  const codeChallengeRef = useRef<string>('')
+  const [isLoading, setIsLoading] = useState(false)
 
-  // Generate PKCE parameters once when hook initializes
-  const initializePKCE = useCallback(async () => {
-    if (!codeVerifierRef.current) {
-      const codeVerifier = generateRandomString(128)
-      const codeChallenge = await generateCodeChallenge(codeVerifier)
-      codeVerifierRef.current = codeVerifier
-      codeChallengeRef.current = codeChallenge
-      console.log('🔐 Initialized PKCE parameters')
-    }
-  }, [])
-
-  // Use custom PKCE configuration
+  // Use standard Google auth configuration
   const [request, response, promptAsync] = Google.useAuthRequest({
     iosClientId: Config.googleAuth.iosClientId,
     androidClientId: Config.googleAuth.androidClientId,
@@ -86,106 +79,176 @@ export const useGoogleAuth = () => {
       "profile", 
       "email",
     ],
-    // Disable automatic PKCE to use our own
-    additionalParameters: {
-      code_challenge_method: 'S256',
-    },
     // Extended scopes (add back after adding test users):
     // "https://www.googleapis.com/auth/user.birthday.read",
     // "https://www.googleapis.com/auth/user.gender.read", 
     // "https://www.googleapis.com/auth/user.phonenumbers.read",
   })
 
+  // Debug: Log configuration
+  useEffect(() => {
+    console.log('🔧 Google Auth Config:', {
+      iosClientId: Config.googleAuth.iosClientId,
+      androidClientId: Config.googleAuth.androidClientId,
+      webClientId: Config.googleAuth.webClientId,
+      platform: Platform.OS,
+    })
+  }, [])
+
+  // Log when request is ready
+  useEffect(() => {
+    if (request) {
+      console.log('✅ Google auth request is ready')
+      console.log('🔍 Request object:', {
+        type: typeof request,
+        hasPromptAsync: typeof request.promptAsync === 'function',
+      })
+    } else {
+      console.log('⏳ Google auth request is loading...')
+    }
+  }, [request])
+
   const handleGoogleSignIn = useCallback(async (): Promise<GoogleAuthResponse> => {
+    setIsLoading(true)
     try {
       console.log('🚀 Starting Google Sign-In...')
       
-      // Initialize PKCE parameters
-      await initializePKCE()
+      // Skip request validation for now and try direct approach
+      console.log('🔍 Attempting Google auth without request validation...')
       
-      // Create custom auth request with our PKCE params
-      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-        client_id: Config.googleAuth.webClientId,
-        redirect_uri: 'com.idance:/oauthredirect',
-        response_type: 'code',
-        scope: 'openid profile email',
-        code_challenge: codeChallengeRef.current,
-        code_challenge_method: 'S256',
-        state: Math.random().toString(36).substring(7),
-      }).toString()}`
+      console.log('🔍 Request is ready, proceeding with auth...')
       
-      console.log('🔐 Using custom PKCE flow with generated code_challenge')
-      
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, 'com.idance:/oauthredirect')
-      
-      console.log('🔍 Auth session result:', JSON.stringify(result, null, 2))
-      
-      if (result.type === 'success' && result.url) {
-        const urlParams = new URLSearchParams(result.url.split('?')[1])
-        const code = urlParams.get('code')
-        
-        if (!code) {
-          return { 
-            success: false, 
-            error: 'No authorization code received' 
-          }
-        }
-        
-        console.log('🔄 Got authorization code, exchanging with matching PKCE verifier...')
-        
+      if (Platform.OS === 'web') {
+        // Use Google Identity Services for web
+        console.log('🌐 Using Google Identity Services for web')
         try {
-          // Token exchange with our matching code_verifier
-          const tokenExchangeResponse = await fetch('https://oauth2.googleapis.com/token', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
+          // Load Google Identity Services
+          await loadGoogleIdentityServices()
+          
+          if (!window.google) {
+            return { success: false, error: 'Google Identity Services not available' }
+          }
+          
+          // Use OAuth2 with ID token request
+          const client = window.google.accounts.oauth2.initTokenClient({
+            client_id: Config.googleAuth.webClientId,
+            scope: 'openid profile email',
+            response_type: 'token id_token',
+            callback: async (response: any) => {
+              console.log('✅ Google Identity Services callback:', response)
+              console.log('🔍 Token types:', {
+                hasIdToken: !!response.id_token,
+                hasAccessToken: !!response.access_token,
+                idTokenStarts: response.id_token?.substring(0, 20),
+                accessTokenStarts: response.access_token?.substring(0, 20),
+              })
+              
+              if (response.id_token) {
+                try {
+                  // ✅ CORRECT: Send the ID token
+                  const backendResponse = await googleLogin({
+                    idToken: response.id_token,        // ✅ ID token (JWT)
+                    accessToken: response.access_token || response.id_token,
+                  })
+                  
+                  if (backendResponse.access_token) {
+                    await saveToken(backendResponse.access_token)
+                    setAuthToken(backendResponse.access_token)
+                    setIsGoogleUser(true)
+                    
+                    const userData = {
+                      id: backendResponse.user_id,
+                      email: backendResponse.user.email,
+                      name: backendResponse.user.name,
+                      picture: backendResponse.user.picture,
+                      email_verified: backendResponse.user.email_verified,
+                      gender: backendResponse.user.gender,
+                      birthYear: backendResponse.user.birthYear,
+                      phone: backendResponse.user.phone,
+                      location: backendResponse.user.location,
+                    }
+                    
+                    await saveUserData(userData)
+                    setAuthEmail(backendResponse.user.email)
+                    setUser(userData)
+                    
+                    // Resolve the promise with success
+                    if ((window as any).googleAuthResolve) {
+                      (window as any).googleAuthResolve({ success: true, user: userData })
+                    }
+                  } else {
+                    if ((window as any).googleAuthResolve) {
+                      (window as any).googleAuthResolve({ success: false, error: 'Backend authentication failed' })
+                    }
+                  }
+                } catch (error: any) {
+                  console.error('❌ Backend auth error:', error)
+                  if ((window as any).googleAuthResolve) {
+                    (window as any).googleAuthResolve({ success: false, error: `Backend auth failed: ${error.message}` })
+                  }
+                }
+                              } else {
+                  console.error('❌ Missing ID token:', {
+                    hasIdToken: !!response.id_token,
+                    hasAccessToken: !!response.access_token,
+                  })
+                  if ((window as any).googleAuthResolve) {
+                    (window as any).googleAuthResolve({ 
+                      success: false, 
+                      error: 'Missing ID token. Please try again.' 
+                    })
+                  }
+                }
             },
-            body: new URLSearchParams({
-              client_id: Config.googleAuth.webClientId,
-              code: code,
-              grant_type: 'authorization_code',
-              redirect_uri: 'com.idance:/oauthredirect',
-              code_verifier: codeVerifierRef.current, // Matching code_verifier
-            }).toString(),
           })
           
-          const tokenData = await tokenExchangeResponse.json()
-          console.log('🔍 Token exchange response:', JSON.stringify(tokenData, null, 2))
+          // Request tokens
+          client.requestAccessToken()
           
-          if (tokenData.access_token) {
-            const access_token = tokenData.access_token
-            const id_token = tokenData.id_token
-            console.log('✅ Successfully exchanged authorization code with matching PKCE')
+          // Return a promise that will be resolved by the callback
+          return new Promise<GoogleAuthResponse>((resolve) => {
+            // Store the resolve function to be called by the callback
+            ;(window as any).googleAuthResolve = resolve
+          })
+        } catch (error: any) {
+          console.error('❌ Google Identity Services error:', error)
+          return { success: false, error: `Google Identity Services failed: ${error.message}` }
+        }
+      } else {
+        // Mobile flow (use standard Expo Google auth)
+        console.log('📱 Using Expo Google auth for mobile')
+        try {
+          const result = await promptAsync()
+          console.log('🔍 Mobile auth result:', result)
+          
+          if (result.type === 'success' && result.authentication) {
+            const { authentication } = result
+            console.log('✅ Mobile Google Sign-In successful!')
             
-            console.log('🔥 Sending tokens to backend...')
-            console.log('🔍 Tokens being sent:', {
-              hasIdToken: !!id_token,
-              hasAccessToken: !!access_token
+            // Send tokens to backend
+            console.log('🔍 Mobile tokens:', {
+              hasIdToken: !!authentication.idToken,
+              hasAccessToken: !!authentication.accessToken,
+              idTokenStarts: authentication.idToken?.substring(0, 20),
+              accessTokenStarts: authentication.accessToken?.substring(0, 20),
             })
-
-            // 🔥 Send to backend matching new API structure
+            
             const response = await googleLogin({
-              idToken: id_token || access_token,
-              accessToken: access_token || "",
+              idToken: authentication.idToken || authentication.accessToken,
+              accessToken: authentication.accessToken || "",
             })
             
-            console.log('🔍 Backend response:', JSON.stringify(response, null, 2))
-            
-            // 🔥 Handle new backend response structure
             if (response.access_token) {
-              // Save the JWT token from backend
               await saveToken(response.access_token)
               setAuthToken(response.access_token)
               setIsGoogleUser(true)
               
-              // Save enhanced user data from backend response
               const userData = {
                 id: response.user_id,
                 email: response.user.email,
                 name: response.user.name,
                 picture: response.user.picture,
                 email_verified: response.user.email_verified,
-                // Extended data
                 gender: response.user.gender,
                 birthYear: response.user.birthYear,
                 phone: response.user.phone,
@@ -196,42 +259,17 @@ export const useGoogleAuth = () => {
               setAuthEmail(response.user.email)
               setUser(userData)
               
-              console.log('✅ Google Sign-In successful!')
-              return { 
-                success: true, 
-                user: userData 
-              }
-            }
-            
-            return { 
-              success: false, 
-              error: 'Invalid response from server' 
+              return { success: true, user: userData }
+            } else {
+              return { success: false, error: 'Backend authentication failed' }
             }
           } else {
-            console.error('❌ Token exchange failed:', tokenData)
-            return { 
-              success: false, 
-              error: `Token exchange failed: ${tokenData.error_description || tokenData.error || 'Unknown error'}` 
-            }
+            return { success: false, error: 'Google Sign-In cancelled or failed' }
           }
-        } catch (exchangeError: any) {
-          console.error('❌ Token exchange error:', exchangeError)
-          return { 
-            success: false, 
-            error: `Token exchange failed: ${exchangeError.message || 'Unknown error'}` 
-          }
+        } catch (error: any) {
+          console.error('❌ Mobile Google auth error:', error)
+          return { success: false, error: `Google auth failed: ${error.message}` }
         }
-        
-      } else if (result.type === 'cancel') {
-        return { 
-          success: false, 
-          error: 'User cancelled sign-in' 
-        }
-      }
-      
-      return { 
-        success: false, 
-        error: 'Unknown error occurred' 
       }
       
     } catch (error: any) {
@@ -254,11 +292,13 @@ export const useGoogleAuth = () => {
         success: false, 
         error: errorMessage 
       }
+    } finally {
+      setIsLoading(false)
     }
-  }, [initializePKCE, setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+      }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
 
   return {
     handleGoogleSignIn,
-    isLoading: !request,
+    isLoading: isLoading || !request,
   }
 } 

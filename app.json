@@ -16,7 +16,7 @@
   ],
   "android": {
     "icon": "./assets/images/app-icon-android-legacy.png",
-    "package": "com.idance",
+    "package": "com.shreyansh.imove",
     "adaptiveIcon": {
       "foregroundImage": "./assets/images/app-icon-android-adaptive-foreground.png",
       "backgroundImage": "./assets/images/app-icon-android-adaptive-background.png"
@@ -27,7 +27,7 @@
   "ios": {
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": true,
-    "bundleIdentifier": "com.idance"
+    "bundleIdentifier": "com.shreyansh.imove"
   },
   "web": {
     "favicon": "./assets/images/app-icon-web-favicon.png",
@@ -80,8 +80,8 @@
     },
     "googleAuth": {
       "iosClientId": "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
-      "androidClientId": "YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com",
-      "webClientId": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
+      "androidClientId": "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
+      "webClientId": "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com"
     },
     "eas": {
       "projectId": "1083480f-edbe-49e4-97ba-b5dd0b7d698d"

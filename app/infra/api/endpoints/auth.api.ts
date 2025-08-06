@@ -55,4 +55,29 @@ export const getHeatmapData = async (token: string, days: number = 7) => {
       'Content-Type': 'application/json',
     },
   })
+}
+
+export const getDanceBreakdown = async (
+  token: string,
+  payload: {
+    video_url: string;
+    mode?: string;
+    target_difficulty?: string
+  }
+) => {
+  return api.post('/api/ai/dance-breakdown', payload, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+export const getDanceBreakdowns = async (token: string) => {
+  return api.get('/api/ai/dance-breakdowns/videos', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
 } 

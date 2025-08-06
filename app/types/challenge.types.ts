@@ -22,6 +22,7 @@ export interface Challenge {
   totalSubmissions: number
   averageScore: number
   topScore: number
+  categories?: string[]
 }
 
 export interface ChallengesResponse {

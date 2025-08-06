@@ -1,5 +1,5 @@
 import { FC, useState, useEffect } from "react"
-import { View, ViewStyle, ActivityIndicator, FlatList, RefreshControl, TextStyle, Alert, Platform, ToastAndroid, TouchableOpacity } from "react-native"
+import { View, ViewStyle, ActivityIndicator, FlatList, RefreshControl, TextStyle, Alert, Platform, ToastAndroid, TouchableOpacity, ScrollView } from "react-native"
 import { Screen } from "@/components/Screen"
 import { Header } from "@/components/Header"
 import { Text } from "@/components/Text"
@@ -21,10 +21,13 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   const { themed, theme } = useAppTheme()
   const navigation = useNavigation()
   const [challenges, setChallenges] = useState<Challenge[]>([])
+  const [allChallenges, setAllChallenges] = useState<Challenge[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [permissionsRequested, setPermissionsRequested] = useState(false)
+  const [selectedCategory, setSelectedCategory] = useState<string>("All")
+  const [categories, setCategories] = useState<string[]>([])
 
   // Helper function to show toast/alert
   const showToast = (message: string) => {
@@ -52,7 +55,20 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
       const response = await challengeAPI.getChallenges(token, 1, 10, true)
       console.log('✅ Challenges loaded:', response.challenges.length)
       
-      setChallenges(response.challenges)
+      // Extract unique categories from all challenges
+      const allCategories = new Set<string>()
+      response.challenges.forEach(challenge => {
+        if (challenge.categories && Array.isArray(challenge.categories)) {
+          challenge.categories.forEach(category => {
+            allCategories.add(category)
+          })
+        }
+      })
+      
+      const categoryList = Array.from(allCategories).sort()
+      setCategories(categoryList)
+      setAllChallenges(response.challenges)
+      setChallenges(response.challenges) // Initially show all challenges
     } catch (err: any) {
       console.error('❌ Error loading challenges:', err)
       
@@ -126,6 +142,33 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
     ;(navigation as any).navigate('ChallengeRecord', { challenge })
   }
 
+  // Filter challenges by selected category
+  const filterChallengesByCategory = (category: string) => {
+    if (category === "All") {
+      setChallenges(allChallenges)
+    } else {
+      const filtered = allChallenges.filter(challenge => 
+        challenge.categories && challenge.categories.includes(category)
+      )
+      setChallenges(filtered)
+    }
+    setSelectedCategory(category)
+  }
+
+  // Render category tab
+  const renderCategoryTab = (category: string) => (
+    <TouchableOpacity
+      key={category}
+      style={themed(selectedCategory === category ? $categoryTabActive : $categoryTab)}
+      onPress={() => filterChallengesByCategory(category)}
+    >
+      <Text 
+        text={category} 
+        style={themed(selectedCategory === category ? $categoryTabTextActive : $categoryTabText)} 
+      />
+    </TouchableOpacity>
+  )
+
   const renderChallengeItem = ({ item }: { item: Challenge }) => (
     <ChallengeCard 
       challenge={item} 
@@ -195,6 +238,20 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
           <View style={themed($headerContent)}>
             <Text preset="heading" text="Show Your Moves!" style={themed($headerTitle)} />
             <Text text="Complete challenges to earn badges and climb the leaderboard" style={themed($headerSubtitle)} />
+            
+            {/* Category Tabs */}
+            {categories.length > 0 && (
+              <View style={themed($categoryTabsContainer)}>
+                <ScrollView 
+                  horizontal 
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={themed($categoryTabsContent)}
+                >
+                  {renderCategoryTab("All")}
+                  {categories.map(renderCategoryTab)}
+                </ScrollView>
+              </View>
+            )}
           </View>
         }
       />
@@ -232,4 +289,46 @@ const $headerTitle: ThemedStyle<TextStyle> = ({ spacing }) => ({
 
 const $headerSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.textDim,
+})
+
+// Category Tab Styles
+const $categoryTab: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.sm,
+  marginRight: spacing.sm,
+  borderRadius: 20,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
+})
+
+const $categoryTabActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.sm,
+  marginRight: spacing.sm,
+  borderRadius: 20,
+  borderWidth: 1,
+  borderColor: colors.tint,
+  backgroundColor: colors.tint,
+})
+
+const $categoryTabText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontSize: 14,
+  fontWeight: '500',
+})
+
+const $categoryTabTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontSize: 14,
+  fontWeight: '600',
+})
+
+const $categoryTabsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginTop: spacing.md,
+  marginBottom: spacing.sm,
+})
+
+const $categoryTabsContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.sm,
 })
