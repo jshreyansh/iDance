@@ -127,12 +127,12 @@ export const AddChallengeDetailsScreen: React.FC = () => {
         try {
           // Try multiple navigation approaches
           try {
-            (navigation as any).navigate('Welcome')
+            (navigation as any).navigate('Demo')
           } catch (navError) {
             // Alternative: try to go back to root
             (navigation as any).reset({
               index: 0,
-              routes: [{ name: 'Welcome' }],
+              routes: [{ name: 'Demo' }],
             })
           }
         } catch (navigationError) {

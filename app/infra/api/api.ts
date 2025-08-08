@@ -6,7 +6,7 @@ import { EventEmitter } from 'events'
 export const authEventEmitter = new EventEmitter()
 
 // ===== CONFIGURATION =====
-const IS_LIVE = true  // Change this to switch between live and test
+const IS_LIVE = false  // Change this to switch between live and test
 
 // URLs
 const LIVE_URL = 'https://movesai.club'
@@ -40,18 +40,31 @@ export const api = axios.create({
     'Content-Type': 'application/json',
     ...(Platform.OS === 'web' && {
       'Accept': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     }),
   },
+  // Enable credentials for CORS
+  withCredentials: Platform.OS === 'web',
 })
 
 // Axios interceptor for logging and 401 errors
 api.interceptors.request.use(
   config => {
+    // Add CORS headers for web platform
+    if (Platform.OS === 'web') {
+      config.headers.set('Access-Control-Allow-Origin', '*')
+      config.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+      config.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+    }
+    
     console.log('📤 API Request:', {
       method: config.method?.toUpperCase(),
       url: config.url,
       baseURL: config.baseURL,
-      fullURL: `${config.baseURL}${config.url}`
+      fullURL: `${config.baseURL}${config.url}`,
+      headers: config.headers
     })
     return config
   },

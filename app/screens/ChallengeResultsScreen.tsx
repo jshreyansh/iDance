@@ -45,7 +45,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
   const handleClose = () => {
     onClose()
     // Navigate to home
-    navigation.navigate('Welcome')
+    navigation.navigate('Demo')
   }
 
   const handleShare = () => {
@@ -55,7 +55,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
   const handleNewChallenge = () => {
     onNewChallenge()
     // Navigate to home
-    navigation.navigate('Welcome')
+    navigation.navigate('Demo')
   }
 
   const handleVideoPreview = (videoUrl: string, title: string) => {

@@ -259,8 +259,8 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       console.log('About to show success alert and navigate to home...')
       
       // Navigate immediately to home
-      console.log('Navigating to Welcome screen...')
-      navigation.navigate('Welcome')
+      console.log('Navigating to Demo screen...')
+      navigation.navigate('Demo')
       
       // Also show success message (optional, since user is already navigated)
       setTimeout(() => {

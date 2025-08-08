@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, Alert, View, Dimensions, Image } from "react-native"
+import { TextInput, TextStyle, ViewStyle, Alert, View, Dimensions, Image, TouchableOpacity } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -109,6 +109,12 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
     >
       {/* Header Section */}
       <View style={themed($headerSection)}>
+        <TouchableOpacity 
+          style={themed($backButton)}
+          onPress={() => navigation.navigate('Landing')}
+        >
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
         <View style={themed($logoContainer)}>
           <MaterialIcons name="music-note" size={48} color={colors.tint} />
         </View>
@@ -213,6 +219,14 @@ const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
   paddingTop: spacing.xxl,
   paddingBottom: spacing.xl,
+  position: 'relative',
+})
+
+const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  position: 'absolute',
+  top: spacing.xl,
+  left: spacing.lg,
+  zIndex: 1,
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({

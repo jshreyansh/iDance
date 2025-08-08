@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, View, Dimensions } from "react-native"
+import { TextInput, TextStyle, ViewStyle, View, Dimensions, TouchableOpacity } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -104,6 +104,12 @@ export const SignUpScreen: FC = () => {
     >
       {/* Header Section */}
       <View style={themed($headerSection)}>
+        <TouchableOpacity 
+          style={themed($backButton)}
+          onPress={() => navigation.navigate('Landing')}
+        >
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
         <View style={themed($logoContainer)}>
           <MaterialIcons name="person-add" size={48} color={colors.tint} />
         </View>
@@ -183,7 +189,7 @@ export const SignUpScreen: FC = () => {
             style={themed($loginButton)}
             textStyle={themed($loginButtonText)}
             preset="default"
-            onPress={() => navigation.goBack()}
+            onPress={() => navigation.navigate('Login')}
           />
         </View>
       </View>
@@ -208,6 +214,14 @@ const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
   paddingTop: spacing.xxl,
   paddingBottom: spacing.xl,
+  position: 'relative',
+})
+
+const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  position: 'absolute',
+  top: spacing.xl,
+  left: spacing.lg,
+  zIndex: 1,
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({

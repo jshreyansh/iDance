@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme } from 'react-native'
+import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -7,11 +7,14 @@ import { Tabs } from '@/components/Toggle/Tabs'
 import { Button } from '@/components/Button'
 import { ListItem } from '@/components/ListItem'
 import { Text } from '@/components/Text'
+import { SessionActivityCard } from '@/components/SessionActivityCard'
+import { BreakdownActivityCard } from '@/components/BreakdownActivityCard'
+import { ChallengeActivityCard } from '@/components/ChallengeActivityCard'
 import { useAuth } from '@/context/AuthContext'
 import { useAppTheme } from '@/theme/context'
 import { getUserData, getToken } from '@/infra/storage/tokenStorage'
 import { getUserStats, getHeatmapData, getUserInfo } from '@/infra/api/endpoints/auth.api'
-import { getUserSessions } from '@/infra/api/endpoints/feed.api'
+import { getUserHistory } from '@/infra/api/endpoints/feed.api'
 import { WeeklyActivityHeatmap } from '@/components/WeeklyActivityHeatmap'
 import * as Application from 'expo-application'
 import { $styles } from '@/theme/styles'
@@ -26,9 +29,13 @@ export const ActivitiesScreen = () => {
   const [userData, setUserData] = useState<any | null>(null)
   const [userStats, setUserStats] = useState<any | null>(null)
   const [statsError, setStatsError] = useState<string | null>(null)
-  const [sessions, setSessions] = useState<any[]>([])
-  const [sessionsLoading, setSessionsLoading] = useState(false)
-  const [sessionsError, setSessionsError] = useState<string | null>(null)
+  const [historyData, setHistoryData] = useState<any | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [hasMore, setHasMore] = useState(true)
+  const [selectedActivityType, setSelectedActivityType] = useState<'all' | 'session' | 'breakdown' | 'challenge'>('all')
+  const [refreshing, setRefreshing] = useState(false)
   const [heatmapData, setHeatmapData] = useState<any[]>([])
   const [heatmapLoading, setHeatmapLoading] = useState(false)
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
@@ -113,25 +120,87 @@ export const ActivitiesScreen = () => {
   useEffect(() => {
     if (tab !== 1) return undefined
     let isMounted = true
-    setSessionsLoading(true)
-    setSessionsError(null)
-    setSessions([])
+    setHistoryLoading(true)
+    setHistoryError(null)
+    setHistoryData(null)
+    setCurrentPage(1)
+    setHasMore(true)
+    setSelectedActivityType('all')
     ;(async () => {
       try {
         const token = await getToken()
         if (!token) throw new Error('No auth token')
-        const res = await getUserSessions(token)
+        const res = await getUserHistory(token, 1, 20)
         if (isMounted) {
-          setSessions(res.data)
+          setHistoryData(res.data)
+          setHasMore(res.data.hasMore)
         }
       } catch (err: any) {
-        if (isMounted) setSessionsError('Failed to load activities')
+        if (isMounted) setHistoryError('Failed to load activities')
       } finally {
-        if (isMounted) setSessionsLoading(false)
+        if (isMounted) setHistoryLoading(false)
       }
     })()
     return () => { isMounted = false }
   }, [tab])
+
+  // Load more activities
+  const loadMoreActivities = useCallback(async () => {
+    if (!hasMore || historyLoading) return
+    
+    try {
+      const token = await getToken()
+      if (!token) throw new Error('No auth token')
+      
+      const nextPage = currentPage + 1
+      const res = await getUserHistory(token, nextPage, 20)
+      
+      if (res.data.activities.length > 0) {
+        setHistoryData((prev: any) => prev ? {
+          ...res.data,
+          activities: [...prev.activities, ...res.data.activities]
+        } : res.data)
+        setCurrentPage(nextPage)
+        setHasMore(res.data.hasMore)
+      } else {
+        setHasMore(false)
+      }
+    } catch (err: any) {
+      console.error('Failed to load more activities:', err)
+    }
+  }, [hasMore, historyLoading, currentPage])
+
+  // Filter activities by type
+  const filteredActivities = useMemo(() => {
+    if (!historyData?.activities) return []
+    
+    if (selectedActivityType === 'all') {
+      return historyData.activities
+    }
+    
+    return historyData.activities.filter((activity: any) => 
+      activity.activityType === selectedActivityType
+    )
+  }, [historyData?.activities, selectedActivityType])
+
+  // Refresh activities
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true)
+    try {
+      const token = await getToken()
+      if (!token) throw new Error('No auth token')
+      
+      const res = await getUserHistory(token, 1, 20)
+      setHistoryData(res.data)
+      setHasMore(res.data.hasMore)
+      setCurrentPage(1)
+      setSelectedActivityType('all')
+    } catch (err: any) {
+      console.error('Failed to refresh activities:', err)
+    } finally {
+      setRefreshing(false)
+    }
+  }, [])
 
   // Navigation to settings
   const navigateToSettings = useCallback(() => {
@@ -148,35 +217,85 @@ export const ActivitiesScreen = () => {
   })
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {/* Custom Profile Header */}
-      <View style={[$styles.container, { flexDirection: 'row', alignItems: 'center', marginTop: 18, marginBottom: 6 }]}>
-        <AutoImage
-          source={{ uri: userData?.profile?.avatarUrl || userData?.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
-          fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
-          style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: theme.colors.tint, marginRight: 16 }}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.colors.text,fontSize: 18, fontWeight: 'bold' }}>{userData?.profile?.displayName || userData?.name || 'You'}</Text>
-          <Text style={{ color: theme.colors.textDim, fontSize: 16 }}>@{userData?.profile?.username || userData?.username || 'username'}</Text>
-          <Text style={{ color: theme.colors.textDim, fontSize: 10 }}>{userData?.profile?.bio || 'Add Bio'}</Text>
-
+          <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        {/* Custom Profile Header */}
+        <View style={[
+          $styles.container, 
+          { 
+            flexDirection: 'row', 
+            alignItems: 'center', 
+            marginTop: Platform.OS === 'web' ? 0 : 8, 
+            marginBottom: Platform.OS === 'web' ? 0 : 6,
+            paddingVertical: Platform.OS === 'web' ? 0 : 0
+          }
+        ]}>
+          <AutoImage
+            source={{ uri: userData?.profile?.avatarUrl || userData?.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+            fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+            style={{ 
+              width: Platform.OS === 'web' ? 48 : 64, 
+              height: Platform.OS === 'web' ? 48 : 64, 
+              borderRadius: Platform.OS === 'web' ? 24 : 32, 
+              borderWidth: 3, 
+              borderColor: theme.colors.tint, 
+              marginRight: 16 
+            }}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={{ 
+              color: theme.colors.text,
+              fontSize: Platform.OS === 'web' ? 16 : 18, 
+              fontWeight: 'bold' 
+            }}>
+              {userData?.profile?.displayName || userData?.name || 'You'}
+            </Text>
+            <Text style={{ 
+              color: theme.colors.textDim, 
+              fontSize: Platform.OS === 'web' ? 14 : 16 
+            }}>
+              @{userData?.profile?.username || userData?.username || 'username'}
+            </Text>
+            <Text style={{ 
+              color: theme.colors.textDim, 
+              fontSize: Platform.OS === 'web' ? 9 : 10 
+            }}>
+              {userData?.profile?.bio || 'Add Bio'}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: Platform.OS === 'web' ? 8 : 12 }}>
+            <TouchableOpacity 
+              onPress={() => navigation.navigate('Profile' as never)}
+              style={{ 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                padding: Platform.OS === 'web' ? 6 : 8, 
+                elevation: 2 
+              }}
+            >
+              <MaterialIcons 
+                name="edit" 
+                size={Platform.OS === 'web' ? 20 : 24} 
+                color={theme.colors.text} 
+              />
+            </TouchableOpacity>
+            <TouchableOpacity 
+              onPress={navigateToSettings}
+              style={{ 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                padding: Platform.OS === 'web' ? 6 : 8, 
+                marginRight: Platform.OS === 'web' ? 4 : 8, 
+                elevation: 2 
+              }}
+            >
+              <MaterialIcons 
+                name="settings" 
+                size={Platform.OS === 'web' ? 20 : 24} 
+                color={theme.colors.text} 
+              />
+            </TouchableOpacity>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <TouchableOpacity 
-            onPress={() => navigation.navigate('Profile' as never)}
-            style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 8, elevation: 2 }}
-          >
-            <MaterialIcons name="edit" size={24} color={theme.colors.text} />
-          </TouchableOpacity>
-          <TouchableOpacity 
-            onPress={navigateToSettings}
-            style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 8, marginRight: 8, elevation: 2 }}
-          >
-            <MaterialIcons name="settings" size={24} color={theme.colors.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
       <Animated.ScrollView
         style={{ backgroundColor: theme.colors.background }}
         contentContainerStyle={{ paddingTop:12, paddingBottom: 32 }}
@@ -309,19 +428,264 @@ export const ActivitiesScreen = () => {
             </View>
           </View>
         ) : (
-          <View style={{ minHeight: 200 }}>
-            {sessionsLoading && (
+          <View style={{ flex: 1, paddingHorizontal: 10 }}>
+            {/* Activity Summary - Clickable Tabs */}
+            {historyData?.summary && (
+              <View style={{ 
+                flexDirection: 'row', 
+                justifyContent: 'space-between', 
+                marginBottom: 20,
+                paddingHorizontal: 8
+              }}>
+                <TouchableOpacity 
+                  style={{ 
+                    alignItems: 'center', 
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                    backgroundColor: selectedActivityType === 'all' ? theme.colors.tint + '20' : 'transparent'
+                  }}
+                  onPress={() => setSelectedActivityType('all')}
+                >
+                  <MaterialIcons 
+                    name="list" 
+                    size={24} 
+                    color={selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim} 
+                  />
+                  <Text style={{ 
+                    color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.text, 
+                    fontWeight: 'bold', 
+                    fontSize: 16, 
+                    marginTop: 4 
+                  }}>
+                    {historyData.summary.total}
+                  </Text>
+                  <Text style={{ 
+                    color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim, 
+                    fontSize: 12 
+                  }}>
+                    All
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={{ 
+                    alignItems: 'center', 
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                    backgroundColor: selectedActivityType === 'session' ? theme.colors.tint + '20' : 'transparent'
+                  }}
+                  onPress={() => setSelectedActivityType('session')}
+                >
+                  <MaterialIcons 
+                    name="emoji-people" 
+                    size={24} 
+                    color={selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim} 
+                  />
+                  <Text style={{ 
+                    color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.text, 
+                    fontWeight: 'bold', 
+                    fontSize: 16, 
+                    marginTop: 4 
+                  }}>
+                    {historyData.summary.sessions}
+                  </Text>
+                  <Text style={{ 
+                    color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim, 
+                    fontSize: 12 
+                  }}>
+                    Sessions
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={{ 
+                    alignItems: 'center', 
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                    backgroundColor: selectedActivityType === 'breakdown' ? theme.colors.tint + '20' : 'transparent'
+                  }}
+                  onPress={() => setSelectedActivityType('breakdown')}
+                >
+                  <MaterialIcons 
+                    name="video-library" 
+                    size={24} 
+                    color={selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim} 
+                  />
+                  <Text style={{ 
+                    color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.text, 
+                    fontWeight: 'bold', 
+                    fontSize: 16, 
+                    marginTop: 4 
+                  }}>
+                    {historyData.summary.breakdowns}
+                  </Text>
+                  <Text style={{ 
+                    color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim, 
+                    fontSize: 12 
+                  }}>
+                    Breakdowns
+                  </Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={{ 
+                    alignItems: 'center', 
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                    backgroundColor: selectedActivityType === 'challenge' ? theme.colors.tint + '20' : 'transparent'
+                  }}
+                  onPress={() => setSelectedActivityType('challenge')}
+                >
+                  <MaterialIcons 
+                    name="emoji-events" 
+                    size={24} 
+                    color={selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.textDim} 
+                  />
+                  <Text style={{ 
+                    color: selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.text, 
+                    fontWeight: 'bold', 
+                    fontSize: 16, 
+                    marginTop: 4 
+                  }}>
+                    {historyData.summary.challenges}
+                  </Text>
+                  <Text style={{ 
+                    color: selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.textDim, 
+                    fontSize: 12 
+                  }}>
+                    Challenges
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            
+            {/* Header with Filter Info */}
+            {filteredActivities.length > 0 && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.text }}>
+                  {selectedActivityType === 'all' ? 'All Activities' : 
+                   selectedActivityType === 'session' ? 'Dance Sessions' :
+                   selectedActivityType === 'breakdown' ? 'Video Breakdowns' : 'Challenges'}
+                </Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
+                  {filteredActivities.length} {filteredActivities.length === 1 ? 'item' : 'items'}
+                </Text>
+              </View>
+            )}
+            
+            {historyLoading && (
               <Text preset="subheading">Loading activities...</Text>
             )}
-            {sessionsError && (
-              <Text style={{ color: 'red', marginBottom: 16 }}>{sessionsError}</Text>
+            {historyError && (
+              <Text style={{ color: 'red', marginBottom: 16 }}>{historyError}</Text>
             )}
-            {!sessionsLoading && !sessionsError && sessions.length === 0 && (
-              <Text preset="subheading">No activities to show yet.</Text>
+            {!historyLoading && !historyError && filteredActivities.length === 0 && (
+              <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+                <MaterialIcons name="inbox" size={48} color={theme.colors.textDim} />
+                <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: 'bold', marginTop: 16 }}>
+                  No {selectedActivityType === 'all' ? 'activities' : 
+                       selectedActivityType === 'session' ? 'sessions' :
+                       selectedActivityType === 'breakdown' ? 'breakdowns' : 'challenges'} yet
+                </Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 }}>
+                  {selectedActivityType === 'all' ? 'Start dancing to see your activities here' :
+                   selectedActivityType === 'session' ? 'Complete a dance session to see it here' :
+                   selectedActivityType === 'breakdown' ? 'Analyze a video to see breakdowns here' : 
+                   'Join a challenge to see it here'}
+                </Text>
+              </View>
             )}
-            {sessions.map((session) => (
-              <FeedCard key={session._id} post={session} />
-            ))}
+            
+            {/* Activities List with ScrollView for Pagination */}
+            <View style={{ flex: 1 }}>
+              <ScrollView 
+                style={{ flex: 1 }}
+                contentContainerStyle={{ paddingBottom: 20 }}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    colors={[theme.colors.tint]}
+                    tintColor={theme.colors.tint}
+                  />
+                }
+                onScroll={({ nativeEvent }: any) => {
+                  const { layoutMeasurement, contentOffset, contentSize } = nativeEvent
+                  const paddingToBottom = 20
+                  if (layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom) {
+                    loadMoreActivities()
+                  }
+                }}
+                scrollEventThrottle={400}
+              >
+                {filteredActivities.map((activity: any) => {
+                  switch (activity.activityType) {
+                    case 'session':
+                      return (
+                        <SessionActivityCard
+                          key={activity._id}
+                          activity={activity}
+                          onPress={() => console.log('Session pressed:', activity)}
+                        />
+                      )
+                    case 'breakdown':
+                      return (
+                        <BreakdownActivityCard
+                          key={activity._id}
+                          activity={activity}
+                          onPress={() => console.log('Breakdown pressed:', activity)}
+                        />
+                      )
+                    case 'challenge':
+                      return (
+                        <ChallengeActivityCard
+                          key={activity._id}
+                          activity={activity}
+                          onPress={() => console.log('Challenge pressed:', activity)}
+                        />
+                      )
+                    default:
+                      return null
+                  }
+                })}
+                
+                {/* Loading More Indicator */}
+                {hasMore && filteredActivities.length > 0 && (
+                  <View style={{ 
+                    alignItems: 'center', 
+                    paddingVertical: 16,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 8
+                  }}>
+                    <ActivityIndicator size="small" color={theme.colors.tint} />
+                    <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
+                      Loading more...
+                    </Text>
+                  </View>
+                )}
+                
+                {/* End of List Indicator */}
+                {!hasMore && filteredActivities.length > 0 && (
+                  <View style={{ 
+                    alignItems: 'center', 
+                    paddingVertical: 16,
+                    borderTopWidth: 1,
+                    borderTopColor: theme.colors.border,
+                    marginTop: 8
+                  }}>
+                    <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
+                      You've reached the end
+                    </Text>
+                  </View>
+                )}
+              </ScrollView>
+            </View>
           </View>
         )}
 
