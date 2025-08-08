@@ -51,9 +51,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
         return
       }
 
-      console.log('🔄 Loading challenges from API...')
       const response = await challengeAPI.getChallenges(token, 1, 10, true)
-      console.log('✅ Challenges loaded:', response.challenges.length)
       
       // Extract unique categories from all challenges
       const allCategories = new Set<string>()
@@ -98,22 +96,11 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
     const requestPermissions = async () => {
       if (!permissionsRequested) {
         try {
-          console.log('🔐 Requesting camera and media permissions...')
           const { status: cameraStatus } = await Camera.requestCameraPermissionsAsync()
           const { status: mediaStatus } = await MediaLibrary.requestPermissionsAsync()
           
-          console.log('📷 Camera permission:', cameraStatus)
-          console.log('📁 Media permission:', mediaStatus)
-          
-          if (cameraStatus === 'granted' && mediaStatus === 'granted') {
-            console.log('✅ All permissions granted')
-          } else {
-            console.log('⚠️ Some permissions denied')
-          }
-          
           setPermissionsRequested(true)
         } catch (error) {
-          console.error('❌ Permission request error:', error)
           setPermissionsRequested(true)
         }
       }
@@ -130,20 +117,15 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   }
 
   const handleChallengePress = (challenge: Challenge) => {
-    console.log('Challenge pressed:', challenge.title)
     // TODO: Navigate to challenge details or recording screen
   }
 
-
-
   const handleTryChallenge = (challenge: Challenge) => {
-    console.log('Try challenge pressed:', challenge.title)
     // Navigate to challenge record screen
     ;(navigation as any).navigate('ChallengeRecord', { challenge })
   }
 
   const handleRecordChallenge = (challenge: Challenge) => {
-    console.log('Record challenge pressed:', challenge.title)
     // Navigate to challenge recording screen
     ;(navigation as any).navigate('ChallengeRecording', { challenge })
   }

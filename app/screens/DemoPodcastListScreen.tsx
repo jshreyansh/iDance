@@ -326,13 +326,11 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         {/* Header */}
         <View style={themed($header)}>
           <Text preset="heading" text="Learn Dance from Videos" style={themed($headerTitle)} />
-          <Text preset="subheading" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($headerSubtitle)} />
+          <Text  preset="formLabel" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($headerSubtitle)} />
         </View>
 
         {/* Upload Section */}
         <View style={themed($uploadSection)}>
-          <Text preset="heading" text="Upload Your Video" style={themed($uploadSectionTitle)} />
-          <Text preset="subheading" text="Choose how you want to upload your dance video" style={themed($uploadSectionSubtitle)} />
           
           {/* Upload Mode Toggle */}
           <View style={themed($uploadModeToggle)}>
@@ -370,7 +368,6 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           {/* URL Input */}
           {uploadMode === 'url' && (
             <View style={themed($urlInputContainer)}>
-              <Text preset="subheading" text="Video URL" style={themed($inputLabel)} />
               <TextField
                 placeholder="Enter YouTube or Instagram video URL"
                 value={videoUrl}
@@ -388,7 +385,6 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           {/* File Upload */}
           {uploadMode === 'file' && (
             <View style={themed($fileUploadContainer)}>
-              <Text preset="subheading" text="Upload Video File" style={themed($inputLabel)} />
               <TouchableOpacity
                 style={themed($fileUploadButton)}
                 onPress={handleVideoPicker}
@@ -468,7 +464,6 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         {/* Dance Breakdowns Section */}
         <View style={themed($trendyVideosSection)}>
           <Text preset="heading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} />
-          <Text preset="subheading" text="Learn from these analyzed videos" style={themed($trendyVideosSubtitle)} />
           
           {breakdownsLoading ? (
             <View style={{ paddingVertical: 20, alignItems: 'center' }}>
@@ -593,8 +588,8 @@ const $difficultyOptions: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $difficultyChip: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  paddingHorizontal: spacing.lg,
-  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.xs,
+  paddingVertical: spacing.xxs,
   borderRadius: 20,
   borderWidth: 2,
   borderColor: colors.border,
@@ -602,8 +597,8 @@ const $difficultyChip: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
 })
 
 const $difficultyChipSelected: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  paddingHorizontal: spacing.lg,
-  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.xs,
+  paddingVertical: spacing.xxs,
   borderRadius: 20,
   borderWidth: 2,
   borderColor: colors.tint,
@@ -648,6 +643,7 @@ const $trendyVideosSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $trendyVideosTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   color: colors.text,
+  marginTop: spacing.lg,
   marginBottom: spacing.xs,
   textAlign: 'center',
 })
@@ -783,7 +779,7 @@ const $gridLearnButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
 
 // Upload Section Styles
 const $uploadSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.xl,
+  marginBottom: spacing.xxs,
   paddingHorizontal: Platform.OS === 'web' ? spacing.xl : spacing.lg,
 })
 

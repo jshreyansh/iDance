@@ -14,7 +14,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useAppTheme } from '@/theme/context'
 import { getUserData, getToken } from '@/infra/storage/tokenStorage'
 import { getUserStats, getHeatmapData, getUserInfo } from '@/infra/api/endpoints/auth.api'
-import { getUserHistory } from '@/infra/api/endpoints/feed.api'
+import { getUserHistory, getActivityCounts } from '@/infra/api/endpoints/feed.api'
 import { WeeklyActivityHeatmap } from '@/components/WeeklyActivityHeatmap'
 import * as Application from 'expo-application'
 import { $styles } from '@/theme/styles'
@@ -35,6 +35,8 @@ export const ActivitiesScreen = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
   const [selectedActivityType, setSelectedActivityType] = useState<'all' | 'session' | 'breakdown' | 'challenge'>('all')
+  const [activityCounts, setActivityCounts] = useState<any | null>(null)
+  const [countsLoading, setCountsLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [heatmapData, setHeatmapData] = useState<any[]>([])
   const [heatmapLoading, setHeatmapLoading] = useState(false)
@@ -53,12 +55,9 @@ export const ActivitiesScreen = () => {
     const token = await getToken()
     if (token) {
       try {
-        console.log('🔄 Activities: Fetching fresh user profile data...')
         const userRes = await getUserInfo(token)
         setUserData(userRes.data)
-        console.log('✅ Activities: Fresh user profile loaded')
       } catch (err: any) {
-        console.error('❌ Activities: Failed to load fresh user profile:', err)
         // Fallback to cached data if API fails
         const cachedData = await getUserData()
         setUserData(cachedData)
@@ -93,11 +92,68 @@ export const ActivitiesScreen = () => {
     }
   }, [])
 
+  // Load activity counts for summary cards
+  const loadActivityCounts = useCallback(async () => {
+    const token = await getToken()
+    if (token) {
+      try {
+        setCountsLoading(true)
+        const countsRes = await getActivityCounts(token)
+        setActivityCounts(countsRes.data)
+      } catch (err: any) {
+        // Failed to load activity counts
+      } finally {
+        setCountsLoading(false)
+      }
+    }
+  }, [])
+
+  // Load section-specific history data
+  const loadSectionHistory = useCallback(async (
+    activityType: 'all' | 'session' | 'breakdown' | 'challenge',
+    page: number = 1,
+    isRefresh: boolean = false
+  ) => {
+    const token = await getToken()
+    if (!token) return
+
+    try {
+      setHistoryLoading(true)
+      setHistoryError(null)
+      
+      if (isRefresh) {
+        setHistoryData(null)
+        setCurrentPage(1)
+        setHasMore(true)
+      }
+
+      const res = await getUserHistory(token, page, 20, activityType)
+      
+      if (isRefresh || page === 1) {
+        setHistoryData(res.data)
+      } else {
+        // Append to existing data for pagination
+        setHistoryData((prev: any) => prev ? {
+          ...res.data,
+          activities: [...prev.activities, ...res.data.activities]
+        } : res.data)
+      }
+      
+      setCurrentPage(page)
+      setHasMore(res.data.hasMore)
+    } catch (err: any) {
+      setHistoryError(`Failed to load ${activityType} activities`)
+    } finally {
+      setHistoryLoading(false)
+    }
+  }, [])
+
   // Initial load - Progress tab data
   useEffect(() => {
     loadUserProfile()
     loadStatsData()
-  }, [loadUserProfile, loadStatsData])
+    loadActivityCounts()
+  }, [loadUserProfile, loadStatsData, loadActivityCounts])
 
   // Ref to track if this is the initial focus (to skip initial refresh)
   const isInitialFocus = useRef(true)
@@ -117,90 +173,42 @@ export const ActivitiesScreen = () => {
   )
 
   // Activities tab data
+  // Load activities when tab changes to Activities tab
   useEffect(() => {
     if (tab !== 1) return undefined
-    let isMounted = true
-    setHistoryLoading(true)
-    setHistoryError(null)
-    setHistoryData(null)
-    setCurrentPage(1)
-    setHasMore(true)
-    setSelectedActivityType('all')
-    ;(async () => {
-      try {
-        const token = await getToken()
-        if (!token) throw new Error('No auth token')
-        const res = await getUserHistory(token, 1, 20)
-        if (isMounted) {
-          setHistoryData(res.data)
-          setHasMore(res.data.hasMore)
-        }
-      } catch (err: any) {
-        if (isMounted) setHistoryError('Failed to load activities')
-      } finally {
-        if (isMounted) setHistoryLoading(false)
-      }
-    })()
-    return () => { isMounted = false }
-  }, [tab])
+    loadSectionHistory('all', 1, true)
+  }, [tab, loadSectionHistory])
 
-  // Load more activities
+  // Load more activities for current section
   const loadMoreActivities = useCallback(async () => {
     if (!hasMore || historyLoading) return
-    
-    try {
-      const token = await getToken()
-      if (!token) throw new Error('No auth token')
-      
-      const nextPage = currentPage + 1
-      const res = await getUserHistory(token, nextPage, 20)
-      
-      if (res.data.activities.length > 0) {
-        setHistoryData((prev: any) => prev ? {
-          ...res.data,
-          activities: [...prev.activities, ...res.data.activities]
-        } : res.data)
-        setCurrentPage(nextPage)
-        setHasMore(res.data.hasMore)
-      } else {
-        setHasMore(false)
-      }
-    } catch (err: any) {
-      console.error('Failed to load more activities:', err)
-    }
-  }, [hasMore, historyLoading, currentPage])
+    await loadSectionHistory(selectedActivityType, currentPage + 1, false)
+  }, [hasMore, historyLoading, currentPage, selectedActivityType, loadSectionHistory])
 
-  // Filter activities by type
+  // Handle section type change
+  const handleSectionChange = useCallback((sectionType: 'all' | 'session' | 'breakdown' | 'challenge') => {
+    setSelectedActivityType(sectionType)
+    loadSectionHistory(sectionType, 1, true)
+  }, [loadSectionHistory])
+
+  // Get activities for current section (no filtering needed since API returns section-specific data)
   const filteredActivities = useMemo(() => {
     if (!historyData?.activities) return []
-    
-    if (selectedActivityType === 'all') {
-      return historyData.activities
-    }
-    
-    return historyData.activities.filter((activity: any) => 
-      activity.activityType === selectedActivityType
-    )
-  }, [historyData?.activities, selectedActivityType])
+    return historyData.activities
+  }, [historyData?.activities])
 
-  // Refresh activities
+  // Refresh activities for current section
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
     try {
-      const token = await getToken()
-      if (!token) throw new Error('No auth token')
-      
-      const res = await getUserHistory(token, 1, 20)
-      setHistoryData(res.data)
-      setHasMore(res.data.hasMore)
-      setCurrentPage(1)
-      setSelectedActivityType('all')
+      await loadSectionHistory(selectedActivityType, 1, true)
+      await loadActivityCounts() // Refresh counts too
     } catch (err: any) {
       console.error('Failed to refresh activities:', err)
     } finally {
       setRefreshing(false)
     }
-  }, [])
+  }, [selectedActivityType, loadSectionHistory, loadActivityCounts])
 
   // Navigation to settings
   const navigateToSettings = useCallback(() => {
@@ -317,13 +325,13 @@ export const ActivitiesScreen = () => {
               <Text style={{ color: 'red', marginBottom: 16, textAlign: 'center' }}>{heatmapError}</Text>
             )}
             
-            {/* Stat Cards Row (Single Row, 4 Cards) */}
+            {/* Stat Cards Row (Single Row, 3 Cards) */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 24 }}>
-              {/* Sessions Card */}
+              {/* Activities Card */}
               <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, paddingVertical: 8, paddingHorizontal: 8 }}>
                 <MaterialIcons name="emoji-people" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalSessions ?? 0}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Sessions</Text>
+                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalActivities ?? 0}</Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Activities</Text>
               </View>
               {/* Calories Card */}
               <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, paddingVertical: 8, paddingHorizontal: 8 }}>
@@ -332,16 +340,10 @@ export const ActivitiesScreen = () => {
                 <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>kcal</Text>
               </View>
               {/* Time Card */}
-              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, paddingVertical: 8, paddingHorizontal: 8 }}>
+              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8 }}>
                 <MaterialIcons name="access-time" size={28} color={theme.colors.tint} />
                 <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalTimeMinutes ? `${Math.floor(userStats.totalTimeMinutes / 60)}h ${userStats.totalTimeMinutes % 60}m` : '0h 0m'}</Text>
                 <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Minutes</Text>
-              </View>
-              {/* Steps Card */}
-              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8 }}>
-                <MaterialIcons name="directions-run" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalSteps ?? 0}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Steps</Text>
               </View>
             </View>
             {/* Streak Cards */}
@@ -357,24 +359,7 @@ export const ActivitiesScreen = () => {
                 <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Longest Streak</Text>
               </View>
             </View>
-            {/* Most Loved Style */}
-            <View style={{ backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.tint, alignItems: 'center', padding: 16, marginBottom: 12 }}>
-              <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18 }}>{userStats?.mostPlayedStyle || 'N/A'}</Text>
-              <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Most Loved Style</Text>
-            </View>
-            {/* Trophies Case */}
-            <View style={{ backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.tint, alignItems: 'center', padding: 16, marginBottom: 12 }}>
-              <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18 }}>{userStats?.trophies?.length ?? 0}</Text>
-              <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Trophies</Text>
-              {userStats?.trophies?.length === 0 && (
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 4 }}>No trophies yet</Text>
-              )}
-            </View>
-            {/* Level Card */}
-            <View style={{ backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.tint, alignItems: 'center', padding: 16, marginBottom: 12 }}>
-              <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18 }}>{userStats?.level ?? 0}</Text>
-              <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Level</Text>
-            </View>
+
             {/* User Info Below Stats */}
             {/* {userData && (
               <View style={{ marginBottom: 16 }}>
@@ -430,7 +415,7 @@ export const ActivitiesScreen = () => {
         ) : (
           <View style={{ flex: 1, paddingHorizontal: 10 }}>
             {/* Activity Summary - Clickable Tabs */}
-            {historyData?.summary && (
+            {activityCounts && (
               <View style={{ 
                 flexDirection: 'row', 
                 justifyContent: 'space-between', 
@@ -445,7 +430,7 @@ export const ActivitiesScreen = () => {
                     borderRadius: 8,
                     backgroundColor: selectedActivityType === 'all' ? theme.colors.tint + '20' : 'transparent'
                   }}
-                  onPress={() => setSelectedActivityType('all')}
+                  onPress={() => handleSectionChange('all')}
                 >
                   <MaterialIcons 
                     name="list" 
@@ -458,7 +443,7 @@ export const ActivitiesScreen = () => {
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
-                    {historyData.summary.total}
+                    {activityCounts.all}
                   </Text>
                   <Text style={{ 
                     color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim, 
@@ -476,7 +461,7 @@ export const ActivitiesScreen = () => {
                     borderRadius: 8,
                     backgroundColor: selectedActivityType === 'session' ? theme.colors.tint + '20' : 'transparent'
                   }}
-                  onPress={() => setSelectedActivityType('session')}
+                  onPress={() => handleSectionChange('session')}
                 >
                   <MaterialIcons 
                     name="emoji-people" 
@@ -489,13 +474,13 @@ export const ActivitiesScreen = () => {
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
-                    {historyData.summary.sessions}
+                    {activityCounts.activities}
                   </Text>
                   <Text style={{ 
                     color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim, 
                     fontSize: 12 
                   }}>
-                    Sessions
+                    Activities
                   </Text>
                 </TouchableOpacity>
                 
@@ -507,7 +492,7 @@ export const ActivitiesScreen = () => {
                     borderRadius: 8,
                     backgroundColor: selectedActivityType === 'breakdown' ? theme.colors.tint + '20' : 'transparent'
                   }}
-                  onPress={() => setSelectedActivityType('breakdown')}
+                  onPress={() => handleSectionChange('breakdown')}
                 >
                   <MaterialIcons 
                     name="video-library" 
@@ -520,7 +505,7 @@ export const ActivitiesScreen = () => {
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
-                    {historyData.summary.breakdowns}
+                    {activityCounts.breakdowns}
                   </Text>
                   <Text style={{ 
                     color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim, 
@@ -538,7 +523,7 @@ export const ActivitiesScreen = () => {
                     borderRadius: 8,
                     backgroundColor: selectedActivityType === 'challenge' ? theme.colors.tint + '20' : 'transparent'
                   }}
-                  onPress={() => setSelectedActivityType('challenge')}
+                  onPress={() => handleSectionChange('challenge')}
                 >
                   <MaterialIcons 
                     name="emoji-events" 
@@ -551,7 +536,7 @@ export const ActivitiesScreen = () => {
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
-                    {historyData.summary.challenges}
+                    {activityCounts.challenges}
                   </Text>
                   <Text style={{ 
                     color: selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.textDim, 
@@ -568,7 +553,7 @@ export const ActivitiesScreen = () => {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.text }}>
                   {selectedActivityType === 'all' ? 'All Activities' : 
-                   selectedActivityType === 'session' ? 'Dance Sessions' :
+                   selectedActivityType === 'session' ? 'Dance Activities' :
                    selectedActivityType === 'breakdown' ? 'Video Breakdowns' : 'Challenges'}
                 </Text>
                 <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
@@ -588,12 +573,12 @@ export const ActivitiesScreen = () => {
                 <MaterialIcons name="inbox" size={48} color={theme.colors.textDim} />
                 <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: 'bold', marginTop: 16 }}>
                   No {selectedActivityType === 'all' ? 'activities' : 
-                       selectedActivityType === 'session' ? 'sessions' :
+                       selectedActivityType === 'session' ? 'activities' :
                        selectedActivityType === 'breakdown' ? 'breakdowns' : 'challenges'} yet
                 </Text>
                 <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 }}>
                   {selectedActivityType === 'all' ? 'Start dancing to see your activities here' :
-                   selectedActivityType === 'session' ? 'Complete a dance session to see it here' :
+                   selectedActivityType === 'session' ? 'Complete a dance activity to see it here' :
                    selectedActivityType === 'breakdown' ? 'Analyze a video to see breakdowns here' : 
                    'Join a challenge to see it here'}
                 </Text>

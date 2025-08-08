@@ -15,23 +15,14 @@ const TEST_URL = 'http://localhost:8000'  // Your localhost test URL
 // Get API URL based on config
 const getApiUrl = () => {
   if (IS_LIVE) {
-    console.log('🔗 Using LIVE URL:', LIVE_URL)
     return LIVE_URL
   } else {
-    console.log('🔗 Using TEST URL:', TEST_URL)
     return TEST_URL
   }
 }
 
 // Get the base URL
 const BASE_URL = getApiUrl()
-
-console.log('🚀 API Configuration:', {
-  baseURL: BASE_URL,
-  platform: Platform.OS,
-  env: process.env.NODE_ENV,
-  isLive: IS_LIVE
-})
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -59,38 +50,18 @@ api.interceptors.request.use(
       config.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
     }
     
-    console.log('📤 API Request:', {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      baseURL: config.baseURL,
-      fullURL: `${config.baseURL}${config.url}`,
-      headers: config.headers
-    })
     return config
   },
   error => {
-    console.error('❌ API Request Error:', error)
     return Promise.reject(error)
   }
 )
 
 api.interceptors.response.use(
   response => {
-    console.log('📥 API Response:', {
-      status: response.status,
-      url: response.config.url,
-      data: response.data
-    })
     return response
   },
   error => {
-    console.error('❌ API Response Error:', {
-      status: error.response?.status,
-      url: error.config?.url,
-      message: error.message,
-      data: error.response?.data
-    })
-    
     if (error.response?.status === 401) {
       authEventEmitter.emit('logout')
     }

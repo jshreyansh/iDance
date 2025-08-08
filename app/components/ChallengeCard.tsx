@@ -21,7 +21,10 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   const [muted, setMuted] = useState(false)
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
+  const [previewPaused, setPreviewPaused] = useState(false)
+  const [previewMuted, setPreviewMuted] = useState(true)
   const videoRef = useRef<any>(null)
+  const previewVideoRef = useRef<any>(null)
 
   const getDifficultyColor = (difficulty: string) => {
     switch(difficulty) {
@@ -70,73 +73,103 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
       style={[styles.card, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.cardContent}>
-        {/* Header Row */}
-        <View style={styles.headerRow}>
-          <View style={styles.titleContainer}>
-            <Text preset="subheading" text={challenge.title} style={[styles.title, { color: theme.colors.text }]} />
-            {status === 'active' && (
-              <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
-                <Text preset="formLabel" text="LIVE" style={styles.activeBadgeText} />
-              </View>
-            )}
-          </View>
-          <View style={[styles.badgeContainer, { backgroundColor: theme.colors.palette.neutral200 }]}>
-            <Text preset="formLabel" text={challenge.badgeName} style={[styles.badgeText, { color: theme.colors.text }]} />
-          </View>
-        </View>
-        
-        {/* Description */}
-        <Text text={challenge.description} style={[styles.description, { color: theme.colors.textDim }]} />
-        
-        {/* Stats Row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Icon icon="view" size={16} color={theme.colors.textDim} />
-            <Text preset="formLabel" text={`${challenge.totalSubmissions} submissions`} style={[styles.statText, { color: theme.colors.textDim }]} />
-          </View>
-          <View style={styles.statItem}>
-            <Icon icon="heart" size={16} color={theme.colors.textDim} />
-            <Text preset="formLabel" text={`${challenge.points} points`} style={[styles.statText, { color: theme.colors.textDim }]} />
-          </View>
-          {challenge.topScore > 0 && (
-            <View style={styles.statItem}>
-              <Icon icon="check" size={16} color={theme.colors.textDim} />
-              <Text preset="formLabel" text={`${challenge.topScore} top score`} style={[styles.statText, { color: theme.colors.textDim }]} />
-            </View>
-          )}
-        </View>
-        
-        {/* Footer Row */}
-        <View style={styles.footerRow}>
-          <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
-            <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.difficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
-          </View>
-          <Text preset="formLabel" text={formatTimeRemaining(challenge.endTime)} style={[styles.timeText, { color: theme.colors.textDim }]} />
-        </View>
-
-        {/* CTA Buttons Row */}
-        <View style={styles.ctaRow}>
-          <TouchableOpacity 
-            style={[styles.ctaButton, styles.viewButton, { borderColor: theme.colors.palette.neutral300 }]}
-            onPress={() => {
-              setShowVideo(true)
-              setPaused(false)
-              setMuted(false)
-              setVideoError(false)
-              setVideoLoading(true)
-            }}
-          >
-            <Icon icon="view" size={16} color={theme.colors.text} />
-            <Text text="View" style={[styles.ctaButtonText, { color: theme.colors.text }]} />
-          </TouchableOpacity>
+        {/* Horizontal Layout: Video Preview (1/3) + Content (2/3) */}
+        <View style={styles.horizontalLayout}>
           
-          <TouchableOpacity 
-            style={[styles.ctaButton, styles.tryButton, { backgroundColor: theme.colors.tint }]}
-            onPress={() => onTryChallenge?.(challenge)}
-          >
-            <Icon icon="heart" size={16} color={theme.colors.palette.neutral100} />
-            <Text text="Try" style={[styles.ctaButtonText, { color: theme.colors.palette.neutral100 }]} />
-          </TouchableOpacity>
+          {/* Left Section: Video Preview (1/3) */}
+          <View style={styles.videoPreviewSection}>
+            <View style={styles.videoPreviewContainer}>
+              {challenge.demoVideoURL ? (
+                <>
+                  <Video
+                    ref={previewVideoRef}
+                    source={{ uri: challenge.demoVideoURL }}
+                    style={styles.videoPreview}
+                    resizeMode={ResizeMode.CONTAIN}
+                    shouldPlay={!previewPaused}
+                    isMuted={previewMuted}
+                    isLooping={true}
+                    onError={() => setVideoError(true)}
+                    onLoadStart={() => setVideoLoading(true)}
+                    onLoad={() => setVideoLoading(false)}
+                    useNativeControls={false}
+                  />
+                  {videoLoading && (
+                    <View style={styles.videoLoadingContainer}>
+                      <ActivityIndicator size="small" color={theme.colors.tint} />
+                    </View>
+                  )}
+                  <TouchableOpacity 
+                    style={styles.videoPreviewOverlay}
+                    onPress={() => {
+                      setShowVideo(true)
+                      setPaused(false)
+                      setMuted(false)
+                      setVideoError(false)
+                      setVideoLoading(true)
+                    }}
+                  >
+                    <View style={styles.playButton}>
+                      <Icon icon="view" size={20} color="#fff" />
+                    </View>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                  <Icon icon="view" size={32} color={theme.colors.textDim} />
+                  <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim }]} />
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Right Section: Content (2/3) */}
+          <View style={styles.contentSection}>
+            {/* Header Row */}
+            <View style={styles.headerRow}>
+              <View style={styles.titleContainer}>
+                <Text preset="subheading" text={challenge.title} style={[styles.title, { color: theme.colors.text }]} />
+                {status === 'active' && (
+                  <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
+                    <Text preset="formLabel" text="LIVE" style={styles.activeBadgeText} />
+                  </View>
+                )}
+              </View>
+            </View>
+            
+            {/* Description */}
+            <Text text={challenge.description} style={[styles.description, { color: theme.colors.textDim }]} />
+            
+            {/* Stats Row */}
+            <View style={styles.statsRow}>
+              <View style={styles.statItem}>
+                <Icon icon="view" size={14} color={theme.colors.textDim} />
+                <Text preset="formLabel" text={`${challenge.totalSubmissions} `} style={[styles.statText, { color: theme.colors.textDim }]} />
+              </View>
+              <View style={styles.statItem}>
+                <Icon icon="heart" size={14} color={theme.colors.textDim} />
+                <Text preset="formLabel" text={`${challenge.points} points`} style={[styles.statText, { color: theme.colors.textDim }]} />
+              </View>
+              <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
+                <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.difficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
+              </View>
+            </View>
+            
+            {/* Footer Row */}
+            {/* <View style={styles.footerRow}>
+              
+              <Text preset="formLabel" text={formatTimeRemaining(challenge.endTime)} style={[styles.timeText, { color: theme.colors.textDim }]} />
+            </View> */}
+
+            {/* Try Button */}
+            <TouchableOpacity 
+              style={[styles.tryButtonSmall, { backgroundColor: theme.colors.tint }]}
+              onPress={() => onTryChallenge?.(challenge)}
+            >
+              <Icon icon="heart" size={14} color={theme.colors.palette.neutral100} />
+              <Text text="Try" style={[styles.tryButtonText, { color: theme.colors.palette.neutral100 }]} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -163,7 +196,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
-                  useNativeControls={false}
+                  useNativeControls={true}
                 />
                 {videoLoading && (
                   <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
@@ -198,8 +231,70 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   cardContent: {
-    padding: 16,
-    paddingVertical: 20,
+    padding: 12,
+    paddingVertical: 16,
+  },
+  horizontalLayout: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  videoPreviewSection: {
+    flex: 1,
+    maxWidth: '33%',
+  },
+  videoPreviewContainer: {
+    position: 'relative',
+    borderRadius: 8,
+    backgroundColor: '#000',
+    aspectRatio: 9/16,
+  },
+  videoPreview: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 8,
+  },
+  videoLoadingContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  videoPreviewOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  playButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  contentSection: {
+    flex: 2,
+    justifyContent: 'space-between',
   },
   headerRow: {
     flexDirection: 'row',
@@ -298,6 +393,21 @@ const styles = StyleSheet.create({
   },
   tryButton: {
     borderWidth: 0,
+  },
+  tryButtonSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    gap: 4,
+  },
+  tryButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   ctaButtonText: {
     fontSize: 14,

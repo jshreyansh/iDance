@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -36,7 +36,37 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
   const { theme } = useAppTheme()
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  const [modalPaused, setModalPaused] = useState(false)
+  const [modalMuted, setModalMuted] = useState(false)
   const videoRef = useRef<Video>(null)
+  const modalVideoRef = useRef<Video>(null)
+
+  // Get the video URL to use
+  const getVideoUrl = () => {
+    return activity.videoUrl || activity.previewImage
+  }
+
+  // Handle video preview tap
+  const handleVideoPreview = () => {
+    const videoUrl = getVideoUrl()
+    if (videoUrl) {
+      setShowVideoModal(true)
+      setModalVideoError(false)
+      setModalVideoLoading(true)
+      setModalPaused(false)
+      setModalMuted(false)
+    }
+  }
+
+  // Close video modal
+  const closeVideoModal = () => {
+    setShowVideoModal(false)
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+  }
 
   // Format timestamp
   const formatTime = (timestamp: string) => {
@@ -78,38 +108,40 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
       </View>
 
       {/* Video Preview */}
-      {(activity.videoUrl || activity.previewImage) && (
+      {getVideoUrl() && (
         <View style={styles.videoPreview}>
-          {activity.videoUrl && !videoError ? (
-            <>
-              <Video
-                ref={videoRef}
-                source={{ uri: activity.videoUrl }}
-                style={styles.previewVideo}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay={false}
-                isMuted={true}
-                isLooping={true}
-                onError={() => setVideoError(true)}
-                onLoadStart={() => setVideoLoading(true)}
-                onLoad={() => setVideoLoading(false)}
-                useNativeControls={false}
-              />
-              {videoLoading && (
-                <View style={styles.videoLoadingContainer}>
-                  <ActivityIndicator size="small" color={theme.colors.tint} />
-                </View>
-              )}
-              <View style={styles.videoOverlay}>
-                <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
+          <TouchableOpacity onPress={handleVideoPreview} style={styles.videoContainer}>
+            {getVideoUrl().includes('.mp4') || getVideoUrl().includes('.mov') ? (
+              <>
+                <Video
+                  ref={videoRef}
+                  source={{ uri: getVideoUrl() }}
+                  style={styles.previewVideo}
+                  resizeMode={ResizeMode.COVER}
+                  shouldPlay={false}
+                  isMuted={true}
+                  isLooping={true}
+                  onError={() => setVideoError(true)}
+                  onLoadStart={() => setVideoLoading(true)}
+                  onLoad={() => setVideoLoading(false)}
+                  useNativeControls={false}
+                />
+                {videoLoading && (
+                  <View style={styles.videoLoadingContainer}>
+                    <ActivityIndicator size="small" color={theme.colors.tint} />
+                  </View>
+                )}
+              </>
+            ) : (
+              <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
+                <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Session Video</Text>
               </View>
-            </>
-          ) : (
-            <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
-              <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
-              <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Session Video</Text>
+            )}
+            <View style={styles.videoOverlay}>
+              <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
             </View>
-          )}
+          </TouchableOpacity>
         </View>
       )}
 
@@ -144,6 +176,63 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
           <Text style={[styles.styleText, { color: theme.colors.tint }]}>{activity.metadata.style}</Text>
         </View>
       )}
+
+      {/* Video Modal */}
+      <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
+        <View style={styles.videoModalOverlay}>
+          <View style={styles.videoModalContent}>
+            <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
+              <MaterialIcons name="close" size={28} color="#fff" />
+            </TouchableOpacity>
+            
+            {modalVideoError ? (
+              <View style={styles.videoErrorContainer}>
+                <MaterialIcons name="error" size={48} color="#fff" />
+                <Text style={styles.videoErrorText}>Video not available</Text>
+              </View>
+            ) : (
+              <>
+                <Video
+                  ref={modalVideoRef}
+                  source={{ uri: getVideoUrl() }}
+                  style={styles.modalVideo}
+                  resizeMode={undefined}
+                  shouldPlay={!modalPaused}
+                  isMuted={modalMuted}
+                  onError={() => setModalVideoError(true)}
+                  onLoadStart={() => setModalVideoLoading(true)}
+                  onLoad={() => setModalVideoLoading(false)}
+                  useNativeControls={true}
+                />
+                {modalVideoLoading && (
+                  <View style={styles.modalVideoLoading}>
+                    <ActivityIndicator size="large" color="#fff" />
+                    <Text style={styles.modalLoadingText}>Loading video...</Text>
+                  </View>
+                )}
+                
+                {/* Video Controls */}
+                <View style={styles.modalVideoControls}>
+                  <TouchableOpacity onPress={() => setModalPaused(p => !p)}>
+                    <MaterialIcons 
+                      name={modalPaused ? "play-arrow" : "pause"} 
+                      size={28} 
+                      color="#fff" 
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModalMuted(m => !m)}>
+                    <MaterialIcons 
+                      name={modalMuted ? "volume-off" : "volume-up"} 
+                      size={28} 
+                      color="#fff" 
+                    />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </TouchableOpacity>
   )
 }
@@ -223,6 +312,11 @@ const styles = StyleSheet.create({
     height: 120,
     backgroundColor: '#000',
   },
+  videoContainer: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
   previewVideo: {
     width: '100%',
     height: '100%',
@@ -256,5 +350,72 @@ const styles = StyleSheet.create({
   placeholderText: {
     fontSize: 12,
     marginTop: 8,
+  },
+  // Video Modal Styles
+  videoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoModalContent: {
+    width: '100%',
+    height: '60%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  videoModalClose: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalVideo: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000',
+    borderRadius: 12,
+  },
+  modalVideoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+  videoErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+  },
+  modalVideoControls: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 32,
   },
 }) 

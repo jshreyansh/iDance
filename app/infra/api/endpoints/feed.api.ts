@@ -18,9 +18,24 @@ export const getUserSessions = async (token: string) => {
   })
 }
 
-// Get user activity history (sessions, challenges, breakdowns)
-export const getUserHistory = async (token: string, page: number = 1, limit: number = 20) => {
-  return api.get(`/api/user/history?page=${page}&limit=${limit}`, {
+// Get user activity history with section filtering
+export const getUserHistory = async (
+  token: string, 
+  page: number = 1, 
+  limit: number = 20,
+  activityType: 'all' | 'session' | 'challenge' | 'breakdown' = 'all'
+) => {
+  return api.get(`/api/user/history?activity_type=${activityType}&page=${page}&limit=${limit}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+// Get activity counts for summary cards
+export const getActivityCounts = async (token: string) => {
+  return api.get('/api/user/activity-counts', {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

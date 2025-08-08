@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { View, Animated, Easing, TouchableOpacity, Dimensions } from 'react-native'
+import { View, Animated, Easing, TouchableOpacity, Dimensions, StyleSheet } from 'react-native'
 import { Text } from './Text'
 import { useAppTheme } from '@/theme/context'
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line } from 'react-native-svg'
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line, Rect } from 'react-native-svg'
+import { MaterialIcons } from '@expo/vector-icons'
 
 interface HeatmapData {
   date: string
@@ -21,11 +22,12 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
   const [selectedPoint, setSelectedPoint] = useState<number | null>(null)
   const animatedValue = useRef(new Animated.Value(0)).current
   const pathAnimatedValue = useRef(new Animated.Value(0)).current
+  const loadingSpinnerRotation = useRef(new Animated.Value(0)).current
 
   // Graph dimensions
   const graphWidth = Dimensions.get('window').width - 80 // Account for padding
-  const graphHeight = 120
-  const padding = { top: 20, right: 10, bottom: 30, left: 10 }
+  const graphHeight = 140
+  const padding = { top: 25, right: 15, bottom: 35, left: 15 }
 
   // Get date format (16/7, 17/7)
   const getDateLabel = (dateString: string) => {
@@ -64,6 +66,22 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
 
   const { points, maxCalories, pathData, fillPathData } = getCoordinates(data || [])
 
+  // Animate loading spinner
+  useEffect(() => {
+    if (loading) {
+      const spinAnimation = Animated.loop(
+        Animated.timing(loadingSpinnerRotation, {
+          toValue: 1,
+          duration: 1000,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      )
+      spinAnimation.start()
+      return () => spinAnimation.stop()
+    }
+  }, [loading, loadingSpinnerRotation])
+
   // Animate graph on mount and data changes
   useEffect(() => {
     if (loading || !data || data.length === 0) return
@@ -90,25 +108,29 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
 
   if (loading) {
     return (
-      <View style={{ 
-        backgroundColor: theme.colors.background, 
-        borderRadius: 16, 
-        borderWidth: 1, 
-        borderColor: theme.isDark ? theme.colors.palette.neutral400 : theme.colors.tint, 
-        padding: 16, 
-        marginBottom: 16 
-      }}>
-        <Text style={{ 
-          color: theme.colors.text, 
-          fontWeight: 'bold', 
-          fontSize: 16, 
-          marginBottom: 12, 
-          textAlign: 'center' 
-        }}>
-          Weekly Calories Burned
-        </Text>
-        <View style={{ height: graphHeight + 40, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Loading graph...</Text>
+      <View style={[styles.container, { backgroundColor: theme.colors.background, borderColor: theme.colors.tint }]}>
+        <View style={styles.header}>
+          <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            Weekly Calories Burned
+          </Text>
+        </View>
+        <View style={[styles.loadingContainer, { height: graphHeight + 40 }]}>
+          <Animated.View 
+            style={[
+              styles.loadingSpinner, 
+              { 
+                borderColor: theme.colors.tint,
+                transform: [{
+                  rotate: loadingSpinnerRotation.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ['0deg', '360deg']
+                  })
+                }]
+              }
+            ]} 
+          />
+          <Text style={[styles.loadingText, { color: theme.colors.textDim }]}>Loading graph...</Text>
         </View>
       </View>
     )
@@ -116,89 +138,70 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
 
   if (!data || data.length === 0) {
     return (
-      <View style={{ 
-        backgroundColor: theme.colors.background, 
-        borderRadius: 16, 
-        borderWidth: 1, 
-        borderColor: theme.isDark ? theme.colors.palette.neutral400 : theme.colors.tint, 
-        padding: 16, 
-        marginBottom: 16 
-      }}>
-        <Text style={{ 
-          color: theme.colors.text, 
-          fontWeight: 'bold', 
-          fontSize: 16, 
-          marginBottom: 12, 
-          textAlign: 'center' 
-        }}>
-          Weekly Calories Burned
-        </Text>
-        <View style={{ height: graphHeight + 40, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>No data available</Text>
+      <View style={[styles.container, { backgroundColor: theme.colors.background, borderColor: theme.colors.tint }]}>
+        <View style={styles.header}>
+          <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            Weekly Calories Burned
+          </Text>
+        </View>
+        <View style={styles.emptyContainer}>
+          <MaterialIcons name="show-chart" size={48} color={theme.colors.textDim} style={styles.emptyIcon} />
+          <Text style={[styles.emptyText, { color: theme.colors.text }]}>No Data Available</Text>
+          <Text style={[styles.emptySubtext, { color: theme.colors.textDim }]}>
+            Start dancing to see your weekly progress
+          </Text>
         </View>
       </View>
     )
   }
 
   return (
-    <View style={{ 
-      backgroundColor: theme.colors.background, 
-      borderRadius: 16, 
-      borderWidth: 1, 
-      borderColor: theme.isDark ? theme.colors.palette.neutral400 : theme.colors.tint, 
-      padding: 16, 
-      marginBottom: 16 
-    }}>
-      <Text style={{ 
-        color: theme.colors.text, 
-        fontWeight: 'bold', 
-        fontSize: 16, 
-        marginBottom: 12, 
-        textAlign: 'center' 
-      }}>
-        Weekly Calories Burned
-      </Text>
+    <View style={[styles.container, { backgroundColor: theme.colors.background, borderColor: theme.colors.tint }]}>
+      <View style={styles.header}>
+        <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
+        <Text style={[styles.title, { color: theme.colors.text }]}>
+          Weekly Calories Burned
+        </Text>
+      </View>
 
-                {/* Tooltip */}
+      {/* Enhanced Tooltip */}
       {selectedPoint !== null && (
-        <View style={{
-          position: 'absolute',
-          top: 50,
-          left: 20,
-          backgroundColor: theme.colors.tint,
-          padding: 8,
-          borderRadius: 8,
-          zIndex: 10,
-          shadowColor: theme.isDark ? theme.colors.palette.neutral900 : theme.colors.palette.neutral100,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.25,
-          shadowRadius: 4,
-          elevation: 5,
-        }}>
-          <Text style={{ 
-            color: theme.isDark ? theme.colors.palette.neutral900 : theme.colors.palette.neutral100, 
-            fontSize: 12, 
-            fontWeight: 'bold' 
-          }}>
+        <View style={styles.tooltip}>
+          <Text style={styles.tooltipValue}>
             {data[selectedPoint].caloriesBurned} kcal
           </Text>
-          <Text style={{ 
-            color: theme.isDark ? theme.colors.palette.neutral900 : theme.colors.palette.neutral100, 
-            fontSize: 10 
-          }}>
-            {data[selectedPoint].sessionsCount} sessions
+          <Text style={styles.tooltipLabel}>
+            {data[selectedPoint].sessionsCount} activities
           </Text>
         </View>
       )}
       
-      <View style={{ height: graphHeight + 40 }}>
+      <View style={styles.graphContainer}>
         <Svg width={graphWidth} height={graphHeight} style={{ marginBottom: 10 }}>
           <Defs>
             <LinearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={theme.colors.tint} stopOpacity={theme.isDark ? "0.25" : "0.3"} />
-              <Stop offset="100%" stopColor={theme.colors.tint} stopOpacity={theme.isDark ? "0.03" : "0.05"} />
+              <Stop offset="0%" stopColor={theme.colors.tint} stopOpacity="0.4" />
+              <Stop offset="50%" stopColor={theme.colors.tint} stopOpacity="0.2" />
+              <Stop offset="100%" stopColor={theme.colors.tint} stopOpacity="0.05" />
+            </LinearGradient>
+            <LinearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <Stop offset="0%" stopColor={theme.colors.tint} />
+              <Stop offset="100%" stopColor={theme.colors.tint} stopOpacity="0.8" />
             </LinearGradient>
           </Defs>
+
+          {/* Background grid */}
+          <Rect
+            x={padding.left}
+            y={padding.top}
+            width={graphWidth - padding.left - padding.right}
+            height={graphHeight - padding.top - padding.bottom}
+            fill="none"
+            stroke={theme.colors.textDim}
+            strokeWidth="0.5"
+            opacity="0.1"
+          />
 
           {/* Grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => {
@@ -212,61 +215,74 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
                 y2={y}
                 stroke={theme.colors.textDim}
                 strokeWidth="0.5"
-                opacity={theme.isDark ? "0.2" : "0.3"}
+                opacity="0.15"
+                strokeDasharray={index % 2 === 0 ? "2,2" : "none"}
               />
             )
           })}
 
-          {/* Filled area */}
+          {/* Filled area with enhanced gradient */}
           <Path
             d={fillPathData}
             fill="url(#gradient)"
           />
 
-          {/* Line */}
+          {/* Enhanced line with gradient */}
           <Path
             d={pathData}
-            stroke={theme.colors.tint}
-            strokeWidth="2"
+            stroke="url(#lineGradient)"
+            strokeWidth="3"
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Data points */}
+          {/* Enhanced data points with glow effect */}
           {points.map((point, index) => (
-            <Circle
-              key={index}
-              cx={point.x}
-              cy={point.y}
-              r={selectedPoint === index ? 6 : 4}
-              fill={theme.colors.tint}
-              stroke={theme.colors.background}
-              strokeWidth="2"
-            />
+            <React.Fragment key={index}>
+              {/* Glow effect */}
+              <Circle
+                cx={point.x}
+                cy={point.y}
+                r={selectedPoint === index ? 10 : 8}
+                fill={theme.colors.tint}
+                opacity="0.3"
+              />
+              {/* Main point */}
+              <Circle
+                cx={point.x}
+                cy={point.y}
+                r={selectedPoint === index ? 6 : 4}
+                fill={theme.colors.tint}
+                stroke={theme.colors.background}
+                strokeWidth="2"
+              />
+              {/* Inner highlight */}
+              <Circle
+                cx={point.x}
+                cy={point.y}
+                r={selectedPoint === index ? 3 : 2}
+                fill="#fff"
+                opacity="0.8"
+              />
+            </React.Fragment>
           ))}
         </Svg>
 
-        {/* X-axis labels */}
-        <View style={{ 
-          flexDirection: 'row', 
-          justifyContent: 'space-between',
-          paddingHorizontal: padding.left,
-          marginTop: 5
-        }}>
+        {/* Enhanced X-axis labels */}
+        <View style={styles.xAxisContainer}>
           {data.map((item, index) => (
             <TouchableOpacity
               key={index}
               onPress={() => setSelectedPoint(selectedPoint === index ? null : index)}
-              style={{ alignItems: 'center', flex: 1, paddingVertical: 8 }}
+              style={styles.xAxisLabel}
               accessibilityRole="button"
-              accessibilityLabel={`${getDateLabel(item.date)}: ${item.caloriesBurned} calories, ${item.sessionsCount} sessions`}
+              accessibilityLabel={`${getDateLabel(item.date)}: ${item.caloriesBurned} calories, ${item.sessionsCount} activities`}
             >
-              <Text style={{ 
-                color: selectedPoint === index ? theme.colors.tint : theme.colors.textDim, 
-                fontSize: 10,
-                fontWeight: selectedPoint === index ? 'bold' : 'normal'
-              }}>
+              <Text style={[styles.xAxisText, { 
+                color: selectedPoint === index ? theme.colors.tint : theme.colors.textDim,
+                fontWeight: selectedPoint === index ? 'bold' : '500'
+              }]}>
                 {getDateLabel(item.date)}
               </Text>
             </TouchableOpacity>
@@ -275,4 +291,106 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
       </View>
     </View>
   )
-} 
+}
+
+const styles = StyleSheet.create({
+  container: {
+    borderRadius: 20,
+    borderWidth: 2,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  title: {
+    fontWeight: 'bold',
+    fontSize: 18,
+    marginLeft: 8,
+  },
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingSpinner: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderTopColor: 'transparent',
+    marginBottom: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+  },
+  tooltip: {
+    position: 'absolute',
+    top: 60,
+    left: 20,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    padding: 12,
+    borderRadius: 12,
+    zIndex: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    minWidth: 80,
+  },
+  tooltipValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  tooltipLabel: {
+    fontSize: 12,
+    color: '#fff',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  graphContainer: {
+    height: 180,
+  },
+  xAxisContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 15,
+    marginTop: 8,
+  },
+  xAxisLabel: {
+    alignItems: 'center',
+    flex: 1,
+    paddingVertical: 8,
+  },
+  xAxisText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  emptyContainer: {
+    height: 180,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyIcon: {
+    marginBottom: 12,
+  },
+  emptyText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+}) 

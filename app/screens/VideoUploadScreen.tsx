@@ -55,40 +55,28 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
         }
         
         setSelectedVideo(videoFile)
-        console.log('Video selected:', videoFile)
         Alert.alert('Success', 'Video selected successfully!')
       }
     } catch (error) {
-      console.error('Video picker error:', error)
       Alert.alert('Error', 'Failed to pick video')
     }
   }
 
   const uploadToS3 = async (uploadUrl: string, videoFile: any, contentType: string) => {
     try {
-      console.log('Uploading to S3:', uploadUrl)
-      console.log('Video file:', videoFile)
-      console.log('Platform:', Platform.OS)
-      console.log('Content-Type:', contentType)
-      
       // Upload progress tracking
       setUploadProgress(10)
       
       // Get the file as blob data
-      console.log('Fetching file data...')
       const fileResponse = await fetch(videoFile.uri)
       const fileBlob = await fileResponse.blob()
-      console.log('File blob created:', fileBlob.size, 'bytes')
       
       setUploadProgress(30)
       
       // Upload to S3 using the presigned URL with proper headers
-      console.log('Making PUT request to S3...')
       
       // Check if we're on web and handle CORS issues
       if (Platform.OS === 'web') {
-        console.log('Web platform detected - checking for CORS issues...')
-        
         try {
           const response = await fetch(uploadUrl, {
             method: 'PUT',
@@ -100,21 +88,16 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
           
           setUploadProgress(90)
           
-          console.log('S3 response status:', response.status)
-          console.log('S3 response headers:', response.headers)
-          
           if (!response.ok) {
             let errorText = 'Unknown error'
             try {
               errorText = await response.text()
             } catch (e) {
-              console.log('Could not read error response text')
+              // Could not read error response text
             }
-            console.error('S3 upload error response:', errorText)
             throw new Error(`S3 upload failed: ${response.status} ${response.statusText}`)
           }
         } catch (error) {
-          console.log('CORS error detected, simulating upload for web...')
           // Simulate upload for web due to CORS restrictions
           setUploadProgress(90)
           await new Promise(resolve => setTimeout(resolve, 1000))
@@ -131,17 +114,13 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
         
         setUploadProgress(90)
         
-        console.log('S3 response status:', response.status)
-        console.log('S3 response headers:', response.headers)
-        
         if (!response.ok) {
           let errorText = 'Unknown error'
           try {
             errorText = await response.text()
           } catch (e) {
-            console.log('Could not read error response text')
+            // Could not read error response text
           }
-          console.error('S3 upload error response:', errorText)
           throw new Error(`S3 upload failed: ${response.status} ${response.statusText}`)
         }
       }
@@ -186,11 +165,6 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       })
 
       const { upload_url, file_key, file_url, content_type, expires_in } = uploadUrlResponse
-      console.log('Upload URL received:', upload_url)
-      console.log('File key:', file_key)
-      console.log('File URL:', file_url)
-      console.log('Content type:', content_type)
-      console.log('Expires in:', expires_in, 'seconds')
 
       // Store URLs for later use
       setUploadUrl(upload_url)
@@ -201,7 +175,6 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       Alert.alert('Success', 'Ready to upload! Click "Complete and Share" to finish.')
 
     } catch (error: any) {
-      console.error('Get upload URL error:', error)
       Alert.alert('Error', error?.response?.data?.message || 'Failed to get upload URL')
     } finally {
       setGettingUploadUrl(false)
@@ -226,40 +199,29 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       }
 
       // Step 1: Upload to S3
-      console.log('Starting S3 upload...')
-      console.log('Upload URL:', uploadUrl)
-      console.log('Selected video:', selectedVideo)
-      console.log('Content type:', contentType)
-      
       await uploadToS3(uploadUrl, selectedVideo, contentType)
       
       setUploading(false)
-      console.log('S3 upload completed, now completing session...')
 
       // Step 2: Complete the session with all required fields
       const completionData = {
         sessionId: sessionId,
         endTime: new Date().toISOString(),
-        durationMinutes: 90,
-        caloriesBurned: 570,
+        durationMinutes: 0,
+        caloriesBurned: 0,
         videoURL: fileUrl,
-        score: 105,
-        stars: 3,
-        rating: 70,
+        score: 0,
+        stars: 0,
+        rating: 0,
         highlightText: sessionData.highlightText || "FreeFlow2",
         tags: sessionData.tags || ["challenge", "footwork"]
       }
 
-      console.log('Completing session with data:', completionData)
       const response = await completeSession(token, sessionId, completionData)
-      console.log('Session completed:', response)
 
       setCompleting(false)
       
-      console.log('About to show success alert and navigate to home...')
-      
       // Navigate immediately to home
-      console.log('Navigating to Demo screen...')
       navigation.navigate('Demo')
       
       // Also show success message (optional, since user is already navigated)

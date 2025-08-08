@@ -47,16 +47,13 @@ export const ProfileScreen = () => {
 
   useEffect(() => {
     (async () => {
-      console.log('ProfileScreen: Starting...')
       setLoading(true)
       
       const token = await getToken()
-      console.log('ProfileScreen: Token found:', !!token)
       
       if (token) {
         try {
           const res = await getUserInfo(token)
-          console.log('ProfileScreen: Got data:', res.data)
           setUserData(res.data)
           
           // Pre-fill form fields with existing data
@@ -69,7 +66,6 @@ export const ProfileScreen = () => {
           setCity(profile.location?.city || '')
           
         } catch (err: any) {
-          console.error('ProfileScreen: Load Error:', err)
           let errorMessage = 'Failed to load profile data'
           
           if (err.response?.status === 401) {
@@ -87,11 +83,8 @@ export const ProfileScreen = () => {
       }
       
       setLoading(false)
-      console.log('ProfileScreen: Loading complete')
     })()
   }, [])
-
-  console.log('ProfileScreen render - loading:', loading, 'error:', error, 'userData:', !!userData)
 
   if (loading) {
     return (
@@ -155,10 +148,7 @@ export const ProfileScreen = () => {
         }
       }
 
-      console.log('🔄 Saving profile data to PATCH /user/profile:', updateData)
-      
       const response = await updateUserProfile(updateData, token)
-      console.log('✅ Profile updated successfully:', response.data)
       
       // Update local user data after successful save
       if (response.data) {
@@ -181,8 +171,6 @@ export const ProfileScreen = () => {
       }, 800) // Brief delay to let user see the success message
       
     } catch (err: any) {
-      console.error('❌ Save error:', err)
-      
       // Handle specific API errors
       let errorMessage = 'Failed to update profile'
       
@@ -207,20 +195,12 @@ export const ProfileScreen = () => {
         } else {
           errorMessage = data.detail || data.message || `Error ${status}`
         }
-        
-        console.error('API Error Details:', {
-          status,
-          data,
-          headers: err.response.headers
-        })
       } else if (err.request) {
         // Network error
         errorMessage = 'Network error. Please check your connection'
-        console.error('Network Error:', err.request)
       } else {
         // Other error
         errorMessage = err.message || 'Unknown error occurred'
-        console.error('General Error:', err.message)
       }
       
       showToast(`Error: ${errorMessage}`)

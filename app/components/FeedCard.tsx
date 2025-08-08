@@ -180,7 +180,9 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             />
 
             {/* Gradient Overlay for Stats - Only show if calories > 0 */}
-            {post.caloriesBurned > 0 && (
+
+            
+            {/* {post.caloriesBurned > 0 && (
               <View style={styles.statsOverlay}>
                 <Svg 
                   height={100} 
@@ -203,7 +205,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   />
                 </Svg>
                 
-                {/* Stats Content */}
+                
                 <View style={styles.statsContent}>
                   <View style={styles.statItem}>
                     <Text style={styles.statLabel}>Style</Text>
@@ -219,7 +221,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   </View>
                 </View>
               </View>
-            )}
+            )} */}
 
             {/* Video Duration Badge */}
             {post.videoDuration > 0 && (
