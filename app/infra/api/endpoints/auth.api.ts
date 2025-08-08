@@ -80,4 +80,33 @@ export const getDanceBreakdowns = async (token: string) => {
       'Content-Type': 'application/json',
     },
   })
+}
+
+// S3 Upload API for dance breakdown videos
+export const getS3UploadUrl = async (
+  token: string,
+  payload: {
+    file_extension: string;
+    content_type: string;
+    file_size_mb: number;
+    original_filename: string;
+  }
+) => {
+  return api.post('/api/s3/upload/dance-breakdown-video', payload, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+// Upload video file to S3
+export const uploadVideoToS3 = async (uploadUrl: string, videoBlob: Blob, contentType: string) => {
+  return fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': contentType,
+    },
+    body: videoBlob,
+  })
 } 

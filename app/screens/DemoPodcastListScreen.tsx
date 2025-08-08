@@ -9,7 +9,9 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Platform,
 } from "react-native"
+import * as DocumentPicker from 'expo-document-picker'
 
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
@@ -20,7 +22,7 @@ import { useAppTheme } from "@/theme/context"
 import { $styles } from "@/theme/styles"
 import type { ThemedStyle } from "@/theme/types"
 import { useNavigation } from "@react-navigation/native"
-import { getDanceBreakdown, getDanceBreakdowns } from "@/infra/api/endpoints/auth.api"
+import { getDanceBreakdown, getDanceBreakdowns, getS3UploadUrl, uploadVideoToS3 } from "@/infra/api/endpoints/auth.api"
 import { getToken } from "@/infra/storage/tokenStorage"
 import { MaterialIcons } from '@expo/vector-icons'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -65,6 +67,10 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const [loading, setLoading] = useState(false)
   const [breakdowns, setBreakdowns] = useState<DanceBreakdown[]>([])
   const [breakdownsLoading, setBreakdownsLoading] = useState(false)
+  const [selectedVideo, setSelectedVideo] = useState<any>(null)
+  const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url')
+  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
 
   // URL validation regex
   const validateVideoUrl = (url: string): boolean => {
@@ -78,19 +84,137 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const handleVideoUrlChange = (text: string) => {
     setVideoUrl(text)
   }
+
+  // Handle video file picker
+  const handleVideoPicker = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'video/*',
+        copyToCacheDirectory: true,
+      })
+
+      if (!result.canceled && result.assets[0]) {
+        setSelectedVideo(result.assets[0])
+        setVideoUrl('') // Clear URL when file is selected
+        setUploadMode('file')
+        
+        // Automatically upload the video
+        await uploadVideoToS3Flow(result.assets[0])
+      }
+    } catch (error) {
+      console.error('Error picking video:', error)
+      Alert.alert('Error', 'Failed to pick video file')
+    }
+  }
+
+  // Handle upload mode change
+  const handleUploadModeChange = (mode: 'url' | 'file') => {
+    setUploadMode(mode)
+    if (mode === 'url') {
+      setSelectedVideo(null)
+      setUploadedVideoUrl('')
+    } else {
+      setVideoUrl('')
+      setUploadedVideoUrl('')
+    }
+  }
+
+  // Calculate file size in MB
+  const calculateFileSizeMB = (fileSize: number): number => {
+    return Math.round((fileSize / (1024 * 1024)) * 100) / 100
+  }
+
+  // Get file extension from filename
+  const getFileExtension = (filename: string): string => {
+    return filename.split('.').pop()?.toLowerCase() || 'mp4'
+  }
+
+  // Upload video to S3
+  const uploadVideoToS3Flow = async (videoFile: any) => {
+    try {
+      setUploadingVideo(true)
+      
+      const token = await getToken()
+      if (!token) {
+        Alert.alert("Error", "Please log in to use this feature")
+        return
+      }
+
+      // Calculate file size
+      const fileSizeMB = calculateFileSizeMB(videoFile.size)
+      const fileExtension = getFileExtension(videoFile.name)
+      const contentType = `video/${fileExtension}`
+
+      // Get S3 upload URL
+      const uploadUrlResponse = await getS3UploadUrl(token, {
+        file_extension: fileExtension,
+        content_type: contentType,
+        file_size_mb: fileSizeMB,
+        original_filename: videoFile.name,
+      })
+
+      if (!uploadUrlResponse.data.upload_url) {
+        throw new Error('Failed to get upload URL')
+      }
+
+      // Read the file as binary data
+      const response = await fetch(videoFile.uri)
+      const videoBlob = await response.blob()
+
+      // Upload video to S3
+      const uploadResponse = await uploadVideoToS3(
+        uploadUrlResponse.data.upload_url,
+        videoBlob,
+        contentType
+      )
+
+      if (!uploadResponse.ok) {
+        throw new Error('Failed to upload video to S3')
+      }
+
+      // Set the uploaded video URL for analysis
+      setUploadedVideoUrl(uploadUrlResponse.data.file_url)
+      
+      Alert.alert("Success", "Video uploaded successfully! You can now analyze it.")
+      
+    } catch (error: any) {
+      console.error('Video upload error:', error)
+      Alert.alert(
+        "Upload Failed", 
+        error.response?.data?.message || error.message || "Failed to upload video"
+      )
+    } finally {
+      setUploadingVideo(false)
+    }
+  }
   
 
   
   // Handle dance steps breakdown
   const handleDanceStepsBreakdown = async () => {
-    if (!videoUrl.trim()) {
-      Alert.alert("Error", "Please enter a video URL")
-      return
-    }
+    let videoUrlToAnalyze = ''
     
-    if (!validateVideoUrl(videoUrl)) {
-      Alert.alert("Invalid URL", "Please enter a valid YouTube or Instagram video URL")
-      return
+    // Determine which video URL to use
+    if (uploadMode === 'url') {
+      if (!videoUrl.trim()) {
+        Alert.alert("Error", "Please enter a video URL")
+        return
+      }
+      
+      if (!validateVideoUrl(videoUrl)) {
+        Alert.alert("Invalid URL", "Please enter a valid YouTube or Instagram video URL")
+        return
+      }
+      
+      videoUrlToAnalyze = videoUrl
+    } else {
+      // File upload mode
+      if (!uploadedVideoUrl) {
+        Alert.alert("Error", "Please upload a video file first")
+        return
+      }
+      
+      videoUrlToAnalyze = uploadedVideoUrl
     }
     
     setLoading(true)
@@ -104,7 +228,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
       }
       
       const response = await getDanceBreakdown(token, {
-        video_url: videoUrl,
+        video_url: videoUrlToAnalyze,
         mode: "manual",
         target_difficulty: selectedDifficulty
       })
@@ -205,20 +329,105 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           <Text preset="subheading" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($headerSubtitle)} />
         </View>
 
-        {/* Video URL Input */}
-        <View style={themed($inputSection)}>
-          <TextField
-            label="Video URL"
-            placeholder="Enter YouTube or Instagram video URL"
-            value={videoUrl}
-            onChangeText={handleVideoUrlChange}
-            containerStyle={themed($urlInput)}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            autoComplete="url"
-            textContentType="URL"
-          />
+        {/* Upload Section */}
+        <View style={themed($uploadSection)}>
+          <Text preset="heading" text="Upload Your Video" style={themed($uploadSectionTitle)} />
+          <Text preset="subheading" text="Choose how you want to upload your dance video" style={themed($uploadSectionSubtitle)} />
+          
+          {/* Upload Mode Toggle */}
+          <View style={themed($uploadModeToggle)}>
+            <TouchableOpacity
+              style={themed(uploadMode === 'url' ? $uploadModeButtonActive : $uploadModeButton)}
+              onPress={() => handleUploadModeChange('url')}
+            >
+              <MaterialIcons 
+                name="link" 
+                size={20} 
+                color={uploadMode === 'url' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
+              />
+              <Text 
+                text="Video URL" 
+                style={themed(uploadMode === 'url' ? $uploadModeTextActive : $uploadModeText)} 
+              />
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={themed(uploadMode === 'file' ? $uploadModeButtonActive : $uploadModeButton)}
+              onPress={() => handleUploadModeChange('file')}
+            >
+              <MaterialIcons 
+                name="videocam" 
+                size={20} 
+                color={uploadMode === 'file' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
+              />
+              <Text 
+                text="Upload File" 
+                style={themed(uploadMode === 'file' ? $uploadModeTextActive : $uploadModeText)} 
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* URL Input */}
+          {uploadMode === 'url' && (
+            <View style={themed($urlInputContainer)}>
+              <Text preset="subheading" text="Video URL" style={themed($inputLabel)} />
+              <TextField
+                placeholder="Enter YouTube or Instagram video URL"
+                value={videoUrl}
+                onChangeText={handleVideoUrlChange}
+                containerStyle={themed($urlInput)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                autoComplete="url"
+                textContentType="URL"
+              />
+            </View>
+          )}
+
+          {/* File Upload */}
+          {uploadMode === 'file' && (
+            <View style={themed($fileUploadContainer)}>
+              <Text preset="subheading" text="Upload Video File" style={themed($inputLabel)} />
+              <TouchableOpacity
+                style={themed($fileUploadButton)}
+                onPress={handleVideoPicker}
+                disabled={uploadingVideo}
+              >
+                {selectedVideo ? (
+                  <View style={themed($fileSelectedContainer)}>
+                    {uploadingVideo ? (
+                      <>
+                        <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
+                        <Text text="Uploading your video for analysis..." style={themed($fileSelectedText)} />
+                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
+                      </>
+                    ) : uploadedVideoUrl ? (
+                      <>
+                        <MaterialIcons name="check-circle" size={32} color={themed({ colors: { tint: '' } }).colors.tint} />
+                        <Text text="Video Uploaded Successfully!" style={themed($fileSelectedText)} />
+                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
+                        <Text text="Ready for analysis" style={themed($fileUploadPlaceholderSubtext)} />
+                      </>
+                    ) : (
+                      <>
+                        <MaterialIcons name="videocam" size={32} color={themed({ colors: { textDim: '' } }).colors.textDim} />
+                        <Text text="Video Selected" style={themed($fileSelectedText)} />
+                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
+                        <Text text="Tap to upload" style={themed($fileUploadPlaceholderSubtext)} />
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <View style={themed($fileUploadPlaceholder)}>
+                    <MaterialIcons name="cloud-upload" size={48} color={themed({ colors: { textDim: '' } }).colors.textDim} />
+                    <Text text="Tap to select video file" style={themed($fileUploadPlaceholderText)} />
+                    <Text text="Supports MP4, MOV, AVI formats" style={themed($fileUploadPlaceholderSubtext)} />
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
 
@@ -364,27 +573,7 @@ const $separatorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontWeight: '500',
 })
 
-// Upload Section
-const $uploadSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.xl,
-  alignItems: 'center',
-})
 
-const $uploadButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: colors.background,
-  borderWidth: 2,
-  borderColor: colors.tint,
-  paddingHorizontal: spacing.xl,
-  paddingVertical: spacing.md,
-  borderRadius: 12,
-  minWidth: 200,
-})
-
-const $uploadButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  color: colors.tint,
-  fontWeight: 'bold',
-  fontSize: 16,
-})
 
 // Difficulty Section
 const $difficultySection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -590,6 +779,129 @@ const $gridLearnButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
   fontSize: 11,
   fontWeight: 'bold',
+})
+
+// Upload Section Styles
+const $uploadSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.xl,
+  paddingHorizontal: Platform.OS === 'web' ? spacing.xl : spacing.lg,
+})
+
+const $uploadSectionTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  marginBottom: spacing.xs,
+  textAlign: 'left',
+})
+
+const $uploadSectionSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.textDim,
+  marginBottom: spacing.lg,
+  textAlign: 'left',
+})
+
+const $uploadModeToggle: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  marginBottom: spacing.lg,
+  gap: spacing.sm,
+})
+
+const $uploadModeButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.md,
+  paddingHorizontal: spacing.lg,
+  borderRadius: 12,
+  borderWidth: 2,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
+  gap: spacing.xs,
+})
+
+const $uploadModeButtonActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.md,
+  paddingHorizontal: spacing.lg,
+  borderRadius: 12,
+  borderWidth: 2,
+  borderColor: colors.tint,
+  backgroundColor: colors.tint,
+  gap: spacing.xs,
+})
+
+const $uploadModeText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 14,
+})
+
+const $uploadModeTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontWeight: '600',
+  fontSize: 14,
+})
+
+const $urlInputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+})
+
+const $inputLabel: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  marginBottom: spacing.sm,
+  fontWeight: '600',
+})
+
+const $fileUploadContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+})
+
+const $fileUploadButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  borderWidth: 2,
+  borderColor: colors.border,
+  borderStyle: 'dashed',
+  borderRadius: 12,
+  padding: spacing.xl,
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: colors.background,
+  minHeight: 120,
+})
+
+const $fileUploadPlaceholder: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $fileUploadPlaceholderText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 16,
+})
+
+const $fileUploadPlaceholderSubtext: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 14,
+})
+
+const $fileSelectedContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $fileSelectedText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 16,
+})
+
+const $fileSelectedName: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 14,
+  textAlign: 'center',
 })
 
 // #endregion

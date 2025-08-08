@@ -287,9 +287,12 @@ const $headerButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
 
 const $headerSignUpButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   backgroundColor: colors.tint,
-  paddingHorizontal: spacing.md,
-  paddingVertical: spacing.xs,
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.sm,
   borderRadius: 8,
+  minHeight: 44,
+  justifyContent: 'center',
+  alignItems: 'center',
 })
 
 const $headerSignUpButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
