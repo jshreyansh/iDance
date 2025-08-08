@@ -1,9 +1,10 @@
-import React from 'react'
-import { View, TouchableOpacity, StyleSheet } from 'react-native'
+import React, { useState, useRef } from 'react'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
+import { Video, ResizeMode } from 'expo-av'
 
 interface SessionActivityCardProps {
   activity: {
@@ -18,6 +19,8 @@ interface SessionActivityCardProps {
     activitySubtitle: string
     timestamp: string
     previewImage: string
+    videoUrl?: string
+    thumbnailUrl?: string
     metadata: {
       duration: number
       calories: number
@@ -31,6 +34,9 @@ interface SessionActivityCardProps {
 
 export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activity, onPress }) => {
   const { theme } = useAppTheme()
+  const [videoError, setVideoError] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  const videoRef = useRef<Video>(null)
 
   // Format timestamp
   const formatTime = (timestamp: string) => {
@@ -70,6 +76,42 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
         </View>
         <Text style={[styles.timeAgo, { color: theme.colors.textDim }]}>{formatTime(activity.timestamp)}</Text>
       </View>
+
+      {/* Video Preview */}
+      {(activity.videoUrl || activity.previewImage) && (
+        <View style={styles.videoPreview}>
+          {activity.videoUrl && !videoError ? (
+            <>
+              <Video
+                ref={videoRef}
+                source={{ uri: activity.videoUrl }}
+                style={styles.previewVideo}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay={false}
+                isMuted={true}
+                isLooping={true}
+                onError={() => setVideoError(true)}
+                onLoadStart={() => setVideoLoading(true)}
+                onLoad={() => setVideoLoading(false)}
+                useNativeControls={false}
+              />
+              {videoLoading && (
+                <View style={styles.videoLoadingContainer}>
+                  <ActivityIndicator size="small" color={theme.colors.tint} />
+                </View>
+              )}
+              <View style={styles.videoOverlay}>
+                <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
+              </View>
+            </>
+          ) : (
+            <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+              <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
+              <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Session Video</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {/* Stats Row */}
       <View style={styles.statsRow}>
@@ -172,5 +214,47 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     textTransform: 'uppercase',
+  },
+  videoPreview: {
+    position: 'relative',
+    marginBottom: 12,
+    borderRadius: 8,
+    overflow: 'hidden',
+    height: 120,
+    backgroundColor: '#000',
+  },
+  previewVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  videoLoadingContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    marginTop: 8,
   },
 }) 

@@ -142,6 +142,12 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
     ;(navigation as any).navigate('ChallengeRecord', { challenge })
   }
 
+  const handleRecordChallenge = (challenge: Challenge) => {
+    console.log('Record challenge pressed:', challenge.title)
+    // Navigate to challenge recording screen
+    ;(navigation as any).navigate('ChallengeRecording', { challenge })
+  }
+
   // Filter challenges by selected category
   const filterChallengesByCategory = (category: string) => {
     if (category === "All") {
@@ -174,6 +180,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
       challenge={item} 
       onPress={handleChallengePress}
       onTryChallenge={handleTryChallenge}
+      onRecordChallenge={handleRecordChallenge}
     />
   )
 

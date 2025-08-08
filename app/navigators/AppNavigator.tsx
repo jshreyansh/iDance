@@ -21,6 +21,7 @@ import { ProfileScreen } from "@/screens/ProfileScreen"
 import { NewPostScreen } from "@/screens/NewPostScreen"
 import { VideoUploadScreen } from "@/screens/VideoUploadScreen"
 import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
+import { ChallengeRecordingScreen } from "@/screens/ChallengeRecordingScreen"
 import { AddChallengeDetailsScreen } from "@/screens/AddChallengeDetailsScreen"
 import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
 
@@ -51,6 +52,7 @@ export type AppStackParamList = {
   NewPost: undefined // <-- Added NewPost screen
   VideoUpload: { sessionId: string; sessionData: any } // <-- Added VideoUpload screen with sessionId and sessionData
   ChallengeRecord: { challenge: any } // <-- Added ChallengeRecord screen with challenge data
+  ChallengeRecording: { challenge: any } // <-- Added ChallengeRecording screen with live camera recording
   AddChallengeDetails: { challengeData?: any; analysisResult?: any } // <-- Added AddChallengeDetails screen
   LearningPlayground: { breakdownData?: any } // <-- Added LearningPlayground screen with breakdown data
   // 🔥 Your screens go here
@@ -114,6 +116,11 @@ const AppStack = () => {
           <Stack.Screen 
             name="ChallengeRecord" 
             component={ChallengeRecordScreen}
+          />
+          
+          <Stack.Screen 
+            name="ChallengeRecording" 
+            component={ChallengeRecordingScreen}
           />
           
           <Stack.Screen 

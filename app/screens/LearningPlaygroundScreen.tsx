@@ -108,6 +108,7 @@ export const LearningPlaygroundScreen = () => {
   const [isAutoAdvancing, setIsAutoAdvancing] = useState(false)
   const [showBottomDrawer, setShowBottomDrawer] = useState(false)
   const [showSpeedSlider, setShowSpeedSlider] = useState(false)
+  const [isFullScreen, setIsFullScreen] = useState(false)
   
   // Parsed step data
   const [stepInfo, setStepInfo] = useState<StepInfo[]>([])
@@ -265,6 +266,10 @@ export const LearningPlaygroundScreen = () => {
 
   const handleBottomDrawerToggle = () => {
     setShowBottomDrawer(!showBottomDrawer)
+  }
+
+  const handleFullScreenToggle = () => {
+    setIsFullScreen(!isFullScreen)
   }
 
   // Video status update handler
@@ -446,7 +451,22 @@ export const LearningPlaygroundScreen = () => {
   const currentStepData = stepInfo[currentStep]
   const screenWidth = Dimensions.get('window').width
   const screenHeight = Dimensions.get('window').height
-  const videoHeight = screenHeight * 0.7 // 70% of screen height for video
+  
+  // Adaptive video height calculation
+  const getVideoHeight = () => {
+    if (isFullScreen) {
+      return screenHeight
+    }
+    // For 9:16 videos, use more height, for 16:9 videos, use more width
+    const aspectRatio = screenWidth / screenHeight
+    if (aspectRatio < 0.6) { // Portrait screen
+      return screenHeight * 0.7
+    } else { // Landscape screen
+      return Math.min(screenHeight * 0.6, screenWidth * 0.6)
+    }
+  }
+  
+  const videoHeight = getVideoHeight()
 
   return (
     <Screen preset="fixed" safeAreaEdges={["top"]}>
@@ -460,7 +480,7 @@ export const LearningPlaygroundScreen = () => {
           borderBottomWidth: 1,
           borderBottomColor: theme.colors.border,
           backgroundColor: theme.colors.background,
-          zIndex: 10,
+          zIndex: 100,
         }}>
           <TouchableOpacity onPress={handleBackPress} style={{ marginRight: 16 }}>
             <MaterialIcons name="arrow-back" size={24} color={theme.colors.text} />
@@ -483,6 +503,10 @@ export const LearningPlaygroundScreen = () => {
           height: videoHeight,
           backgroundColor: '#000',
           position: 'relative',
+          justifyContent: 'center',
+          alignItems: 'center',
+          overflow: 'hidden',
+          zIndex: isFullScreen ? 1000 : 1,
         }}>
           {videoLoading && (
             <View style={{
@@ -497,7 +521,7 @@ export const LearningPlaygroundScreen = () => {
               zIndex: 1,
             }}>
               <ActivityIndicator size="large" color="white" />
-              <Text style={{ color: 'white', marginTop: 8 }}>Loading video...</Text>
+              <Text style={{ color: 'white', marginTop: 8, fontSize: 14 }}>Loading video...</Text>
             </View>
           )}
           
@@ -505,8 +529,10 @@ export const LearningPlaygroundScreen = () => {
             ref={videoRef}
             source={{ uri: breakdownData.playable_video_url }}
             style={{ 
-              flex: 1,
-              transform: [{ scaleX: isMirrored ? -1 : 1 }]
+              width: '100%',
+              height: '100%',
+              transform: [{ scaleX: isMirrored ? -1 : 1 }],
+              alignSelf: 'center',
             }}
             resizeMode={ResizeMode.CONTAIN}
             shouldPlay={false}
@@ -629,48 +655,169 @@ export const LearningPlaygroundScreen = () => {
                 color={isLooping ? theme.colors.tint : "white"} 
               />
             </TouchableOpacity>
+            
+            <TouchableOpacity onPress={handleFullScreenToggle}>
+              <MaterialIcons 
+                name={isFullScreen ? "fullscreen-exit" : "fullscreen"} 
+                size={24} 
+                color="white" 
+              />
+            </TouchableOpacity>
           </View>
         </View>
 
+        {/* Full Screen Overlay */}
+        {isFullScreen && (
+          <View style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: screenWidth,
+            height: screenHeight,
+            backgroundColor: '#000',
+            zIndex: 999,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}>
+            <Video
+              ref={videoRef}
+              source={{ uri: breakdownData.playable_video_url }}
+              style={{ 
+                width: screenWidth,
+                height: screenHeight,
+                transform: [{ scaleX: isMirrored ? -1 : 1 }],
+                alignSelf: 'center',
+              }}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={isPlaying}
+              isLooping={isLooping}
+              isMuted={isMuted}
+              rate={playbackRate}
+              onPlaybackStatusUpdate={handleVideoStatusUpdate}
+            />
+            
+            {/* Full Screen Controls */}
+            <View style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              padding: 16,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}>
+              <TouchableOpacity onPress={handleBackPress}>
+                <MaterialIcons name="arrow-back" size={24} color="white" />
+              </TouchableOpacity>
+              <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>
+                {breakdownData.title}
+              </Text>
+              <TouchableOpacity onPress={handleFullScreenToggle}>
+                <MaterialIcons name="fullscreen-exit" size={24} color="white" />
+              </TouchableOpacity>
+            </View>
+            
+            {/* Full Screen Bottom Controls */}
+            <View style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              padding: 16,
+              flexDirection: 'row',
+              justifyContent: 'space-around',
+              alignItems: 'center',
+            }}>
+              <TouchableOpacity onPress={handlePlayPause}>
+                <MaterialIcons 
+                  name={isPlaying ? "pause" : "play-arrow"} 
+                  size={32} 
+                  color="white" 
+                />
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={handleSpeedChange}>
+                <MaterialIcons 
+                  name="speed" 
+                  size={24} 
+                  color={showSpeedSlider ? theme.colors.tint : "white"} 
+                />
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={handleMirrorToggle}>
+                <MaterialIcons 
+                  name="flip" 
+                  size={24} 
+                  color={isMirrored ? theme.colors.tint : "white"} 
+                />
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={handleMuteToggle}>
+                <MaterialIcons 
+                  name={isMuted ? "volume-off" : "volume-up"} 
+                  size={24} 
+                  color="white" 
+                />
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={() => setIsLooping(!isLooping)}>
+                <MaterialIcons 
+                  name="repeat" 
+                  size={24} 
+                  color={isLooping ? theme.colors.tint : "white"} 
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* Timeline Bar */}
-        <TimelineBar />
+        {!isFullScreen && <TimelineBar />}
 
         {/* Step Navigation Dots */}
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
-          style={{ paddingVertical: 12 }}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
-        >
-          {stepInfo.map((step, index) => (
-            <TouchableOpacity
-              key={index}
-              onPress={() => handleStepSelect(index)}
-              style={{
-                width: 12,
-                height: 12,
-                borderRadius: 6,
-                backgroundColor: index === currentStep ? theme.colors.tint : theme.colors.border,
-                marginRight: 8,
-                borderWidth: 1,
-                borderColor: theme.colors.tint,
-              }}
-            />
-          ))}
-        </ScrollView>
+        {!isFullScreen && (
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            style={{ paddingVertical: 12 }}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
+          >
+                      {stepInfo.map((step, index) => (
+              <TouchableOpacity
+                key={index}
+                onPress={() => handleStepSelect(index)}
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 6,
+                  backgroundColor: index === currentStep ? theme.colors.tint : theme.colors.border,
+                  marginRight: 8,
+                  borderWidth: 1,
+                  borderColor: theme.colors.tint,
+                }}
+              />
+            ))}
+          </ScrollView>
+        )}
 
         {/* Current Step Info - Clickable for Bottom Drawer */}
-        <TouchableOpacity 
-          onPress={handleBottomDrawerToggle}
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 16,
-            borderBottomWidth: 1,
-            borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.background,
-          }}
-          activeOpacity={0.7}
-        >
+        {!isFullScreen && (
+          <TouchableOpacity 
+            onPress={handleBottomDrawerToggle}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors.border,
+              backgroundColor: theme.colors.background,
+            }}
+            activeOpacity={0.7}
+          >
           <View style={{
             flexDirection: 'row',
             justifyContent: 'space-between',
@@ -741,9 +888,10 @@ export const LearningPlaygroundScreen = () => {
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
+        )}
 
         {/* Expanded Step Details */}
-        {isStepExpanded && currentStepData && (
+        {!isFullScreen && isStepExpanded && currentStepData && (
           <ScrollView style={{ flex: 1, paddingHorizontal: 16 }}>
             <View style={{ marginBottom: 16 }}>
               <Text style={{ color: theme.colors.tint, fontWeight: 'bold', marginBottom: 8 }}>
@@ -811,6 +959,7 @@ export const LearningPlaygroundScreen = () => {
             shadowOpacity: 0.25,
             shadowRadius: 4,
             elevation: 5,
+            zIndex: 200,
           }}>
             {/* Drawer Header with Close Button and Glider */}
             <View style={{
@@ -919,6 +1068,7 @@ export const LearningPlaygroundScreen = () => {
             borderTopWidth: 1,
             borderTopColor: theme.colors.border,
             maxHeight: '60%',
+            zIndex: 200,
           }}>
             <View style={{
               width: 40,

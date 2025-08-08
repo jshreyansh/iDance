@@ -1,10 +1,11 @@
-import React from 'react'
-import { View, TouchableOpacity, StyleSheet } from 'react-native'
+import React, { useState, useRef } from 'react'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { AutoImage } from './AutoImage'
+import { Video, ResizeMode } from 'expo-av'
 
 interface BreakdownActivityCardProps {
   activity: {
@@ -21,6 +22,7 @@ interface BreakdownActivityCardProps {
     activitySubtitle: string
     timestamp: string
     previewImage: string
+    playableVideoUrl?: string
     metadata: {
       totalSteps: number
       duration: number
@@ -34,6 +36,39 @@ interface BreakdownActivityCardProps {
 
 export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ activity, onPress }) => {
   const { theme } = useAppTheme()
+  const [videoError, setVideoError] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  const [modalPaused, setModalPaused] = useState(false)
+  const [modalMuted, setModalMuted] = useState(false)
+  const videoRef = useRef<Video>(null)
+  const modalVideoRef = useRef<Video>(null)
+
+  // Get the video URL to use (prefer playableVideoUrl from API response or metadata)
+  const getVideoUrl = () => {
+    return activity.playableVideoUrl || activity.metadata?.playableUrl || activity.previewImage
+  }
+
+  // Handle video preview tap
+  const handleVideoPreview = () => {
+    const videoUrl = getVideoUrl()
+    if (videoUrl) {
+      setShowVideoModal(true)
+      setModalVideoError(false)
+      setModalVideoLoading(true)
+      setModalPaused(false)
+      setModalMuted(false)
+    }
+  }
+
+  // Close video modal
+  const closeVideoModal = () => {
+    setShowVideoModal(false)
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+  }
 
   // Format timestamp
   const formatTime = (timestamp: string) => {
@@ -88,16 +123,41 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
       </View>
 
       {/* Video Preview */}
-      {activity.previewImage && (
+      {getVideoUrl() && (
         <View style={styles.videoPreview}>
-          <AutoImage
-            source={{ uri: activity.previewImage }}
-            fallbackSource={{ uri: 'https://placehold.co/400x200?text=Video+Analysis' }}
-            style={styles.previewImage}
-          />
-          <View style={styles.videoOverlay}>
-            <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
-          </View>
+          <TouchableOpacity onPress={handleVideoPreview} style={styles.videoContainer}>
+            {getVideoUrl().includes('.mp4') || getVideoUrl().includes('.mov') ? (
+              <>
+                <Video
+                  ref={videoRef}
+                  source={{ uri: getVideoUrl() }}
+                  style={styles.previewVideo}
+                  resizeMode={ResizeMode.COVER}
+                  shouldPlay={false}
+                  isMuted={true}
+                  isLooping={true}
+                  onError={() => setVideoError(true)}
+                  onLoadStart={() => setVideoLoading(true)}
+                  onLoad={() => setVideoLoading(false)}
+                  useNativeControls={false}
+                />
+                {videoLoading && (
+                  <View style={styles.videoLoadingContainer}>
+                    <ActivityIndicator size="small" color={theme.colors.tint} />
+                  </View>
+                )}
+              </>
+            ) : (
+              <AutoImage
+                source={{ uri: getVideoUrl() }}
+                fallbackSource={{ uri: 'https://placehold.co/400x200?text=Video+Analysis' }}
+                style={styles.previewImage}
+              />
+            )}
+            <View style={styles.videoOverlay}>
+              <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
+            </View>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -136,6 +196,63 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
           {activity.difficultyLevel}
         </Text>
       </View>
+
+      {/* Video Modal */}
+      <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
+        <View style={styles.videoModalOverlay}>
+          <View style={styles.videoModalContent}>
+            <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
+              <MaterialIcons name="close" size={28} color="#fff" />
+            </TouchableOpacity>
+            
+            {modalVideoError ? (
+              <View style={styles.videoErrorContainer}>
+                <MaterialIcons name="error" size={48} color="#fff" />
+                <Text style={styles.videoErrorText}>Video not available</Text>
+              </View>
+            ) : (
+              <>
+                <Video
+                  ref={modalVideoRef}
+                  source={{ uri: getVideoUrl() }}
+                  style={styles.modalVideo}
+                  resizeMode={undefined}
+                  shouldPlay={!modalPaused}
+                  isMuted={modalMuted}
+                  onError={() => setModalVideoError(true)}
+                  onLoadStart={() => setModalVideoLoading(true)}
+                  onLoad={() => setModalVideoLoading(false)}
+                  useNativeControls={true}
+                />
+                {modalVideoLoading && (
+                  <View style={styles.modalVideoLoading}>
+                    <ActivityIndicator size="large" color="#fff" />
+                    <Text style={styles.modalLoadingText}>Loading video...</Text>
+                  </View>
+                )}
+                
+                {/* Video Controls */}
+                <View style={styles.modalVideoControls}>
+                  <TouchableOpacity onPress={() => setModalPaused(p => !p)}>
+                    <MaterialIcons 
+                      name={modalPaused ? "play-arrow" : "pause"} 
+                      size={28} 
+                      color="#fff" 
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModalMuted(m => !m)}>
+                    <MaterialIcons 
+                      name={modalMuted ? "volume-off" : "volume-up"} 
+                      size={28} 
+                      color="#fff" 
+                    />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </TouchableOpacity>
   )
 }
@@ -190,11 +307,32 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderRadius: 8,
     overflow: 'hidden',
+    height: 120,
+    backgroundColor: '#000',
+  },
+  videoContainer: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
   },
   previewImage: {
     width: '100%',
     height: 120,
     borderRadius: 8,
+  },
+  previewVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  videoLoadingContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
   },
   videoOverlay: {
     position: 'absolute',
@@ -205,6 +343,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  videoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    marginTop: 8,
   },
   statsRow: {
     flexDirection: 'row',
@@ -230,5 +378,72 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     textTransform: 'uppercase',
+  },
+  // Video Modal Styles
+  videoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoModalContent: {
+    width: '100%',
+    height: '60%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  videoModalClose: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalVideo: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000',
+    borderRadius: 12,
+  },
+  modalVideoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+  videoErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+  },
+  modalVideoControls: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 32,
   },
 }) 
