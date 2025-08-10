@@ -139,7 +139,7 @@ export function DemoNavigator() {
           }}
         />
 
-        <Tab.Screen
+        {/* <Tab.Screen
           name="Record"
           component={RecordScreen}
           options={{
@@ -149,7 +149,7 @@ export function DemoNavigator() {
             ),
             tabBarStyle: { display: 'none' },
           }}
-        />
+        /> */}
 
         <Tab.Screen
           name="DemoPodcastList"

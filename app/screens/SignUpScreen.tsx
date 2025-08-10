@@ -5,6 +5,7 @@ import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { TextField, type TextFieldAccessoryProps } from "@/components/TextField"
+import { ErrorModal } from "@/components/ErrorModal"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { registerUser } from "@/infra/api/endpoints/auth.api"
@@ -24,6 +25,8 @@ export const SignUpScreen: FC = () => {
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [response, setResponse] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showErrorModal, setShowErrorModal] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
   const navigation = useNavigation()
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
@@ -53,6 +56,32 @@ export const SignUpScreen: FC = () => {
     setIsSubmitted(true)
     setError(null)
     setResponse(null)
+    
+    // Basic validation
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage("Please enter both email and password")
+      setShowErrorModal(true)
+      setIsSubmitted(false)
+      return
+    }
+
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email.trim())) {
+      setErrorMessage("Please enter a valid email address")
+      setShowErrorModal(true)
+      setIsSubmitted(false)
+      return
+    }
+
+    // Password validation
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters long")
+      setShowErrorModal(true)
+      setIsSubmitted(false)
+      return
+    }
+
     try {
       const res = await registerUser({ email, password })
       const token = res.data?.access_token
@@ -64,7 +93,8 @@ export const SignUpScreen: FC = () => {
           setResponse(JSON.stringify(userRes.data, null, 2))
           await saveUserData(userRes.data)
         } catch (userErr: any) {
-          Alert.alert("Error", "trouble loading user profile")
+          setErrorMessage("Trouble loading user profile. Please try again.")
+          setShowErrorModal(true)
         }
         setEmail("")
         setPassword("")
@@ -74,7 +104,20 @@ export const SignUpScreen: FC = () => {
       setResponse(JSON.stringify(res.data, null, 2))
       setIsSubmitted(false)
     } catch (e: any) {
-      setError(JSON.stringify(e.response?.data || e.message, null, 2))
+      let message = "An error occurred. Please try again."
+      
+      if (e.response?.status === 409) {
+        message = "An account with this email already exists. Please try signing in instead."
+      } else if (e.response?.status === 422) {
+        message = "Please check your email and password format."
+      } else if (e.response?.data?.detail) {
+        message = e.response.data.detail
+      } else if (e.message) {
+        message = e.message
+      }
+      
+      setErrorMessage(message)
+      setShowErrorModal(true)
       setIsSubmitted(false)
     }
   }
@@ -113,8 +156,7 @@ export const SignUpScreen: FC = () => {
         <View style={themed($logoContainer)}>
           <MaterialIcons name="person-add" size={48} color={colors.tint} />
         </View>
-        <Text text="Join the Dance Community!" preset="heading" style={themed($welcomeTitle)} />
-        <Text text="Create your account to start your dance journey" preset="subheading" style={themed($welcomeSubtitle)} />
+        <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
       </View>
 
       {/* Form Section */}
@@ -132,8 +174,6 @@ export const SignUpScreen: FC = () => {
               keyboardType="email-address"
               label="Email"
               placeholder="Enter your email"
-              helper={isSubmitted && error ? error : undefined}
-              status={isSubmitted && error ? "error" : undefined}
               onSubmitEditing={() => passwordInput.current?.focus()}
             />
           </View>
@@ -197,9 +237,17 @@ export const SignUpScreen: FC = () => {
       {response && (
         <Text text={`Response:\n${response}`} style={themed($responseText)} />
       )}
-      {error && !isSubmitted && (
-        <Text text={`Error:\n${error}`} style={themed($errorText)} />
-      )}
+      
+      <ErrorModal
+        visible={showErrorModal}
+        title="Sign Up Error"
+        message={errorMessage}
+        onClose={() => setShowErrorModal(false)}
+        onRetry={() => {
+          setShowErrorModal(false)
+          signUp()
+        }}
+      />
     </Screen>
   )
 }
@@ -213,7 +261,7 @@ const $screenContentContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
   paddingTop: spacing.xxl,
-  paddingBottom: spacing.xl,
+  paddingBottom: spacing.xxs,
   position: 'relative',
 })
 
@@ -255,11 +303,11 @@ const $formSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $inputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.xl,
+  marginBottom: spacing.lg,
 })
 
 const $inputWrapper: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.lg,
+  marginBottom: spacing.md,
   position: 'relative',
 })
 
@@ -275,7 +323,7 @@ const $textField: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.lg,
+  marginBottom: spacing.xxs,
   paddingVertical: spacing.md,
   borderRadius: 12,
   backgroundColor: colors.tint,
@@ -289,7 +337,7 @@ const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 const $dividerContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: "row",
   alignItems: "center",
-  marginVertical: spacing.lg,
+  marginVertical: spacing.xxs,
 })
 
 const $divider: ThemedStyle<ViewStyle> = ({ colors }) => ({
@@ -306,7 +354,7 @@ const $dividerText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
 })
 
 const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.lg,
+  marginBottom: spacing.xxs,
   backgroundColor: colors.background,
   borderWidth: 2,
   borderColor: colors.border,
@@ -323,7 +371,7 @@ const $loginContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   justifyContent: 'center',
   alignItems: 'center',
-  marginTop: spacing.md,
+  marginTop: spacing.xxs,
 })
 
 const $loginText: ThemedStyle<TextStyle> = ({ colors }) => ({
@@ -333,7 +381,7 @@ const $loginText: ThemedStyle<TextStyle> = ({ colors }) => ({
 
 const $loginButton: ThemedStyle<ViewStyle> = ({ colors }) => ({
   backgroundColor: 'transparent',
-  paddingHorizontal: 0,
+  paddingHorizontal: 10,
   paddingVertical: 0,
 })
 

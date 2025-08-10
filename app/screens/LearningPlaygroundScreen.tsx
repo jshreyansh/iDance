@@ -109,6 +109,36 @@ export const LearningPlaygroundScreen = () => {
   const [showBottomDrawer, setShowBottomDrawer] = useState(false)
   const [showSpeedSlider, setShowSpeedSlider] = useState(false)
   const [isFullScreen, setIsFullScreen] = useState(false)
+  const [loopTimeout, setLoopTimeout] = useState<NodeJS.Timeout | null>(null)
+  const [loopStepIndex, setLoopStepIndex] = useState<number | null>(null)
+  
+  // Stable refs mirroring state to avoid stale closures during status updates
+  const isLoopingRef = useRef<boolean>(false)
+  const autoAdvancingRef = useRef<boolean>(false)
+  const loopStepIndexRef = useRef<number | null>(null)
+  const playbackRateRef = useRef<number>(1)
+  const hasJustLoopedRef = useRef<boolean>(false)
+  const currentStepRef = useRef<number>(0)
+
+  useEffect(() => {
+    isLoopingRef.current = isLooping
+  }, [isLooping])
+
+  useEffect(() => {
+    autoAdvancingRef.current = isAutoAdvancing
+  }, [isAutoAdvancing])
+
+  useEffect(() => {
+    loopStepIndexRef.current = loopStepIndex
+  }, [loopStepIndex])
+
+  useEffect(() => {
+    playbackRateRef.current = playbackRate
+  }, [playbackRate])
+
+  useEffect(() => {
+    currentStepRef.current = currentStep
+  }, [currentStep])
   
   // Parsed step data
   const [stepInfo, setStepInfo] = useState<StepInfo[]>([])
@@ -127,6 +157,25 @@ export const LearningPlaygroundScreen = () => {
       parseSteps(data.steps)
     }
   }, [route.params])
+
+  // Cleanup function to prevent memory leaks and stuck states
+  useEffect(() => {
+    return () => {
+      // Clear any pending timeouts
+      if (loopTimeout) {
+        clearTimeout(loopTimeout)
+      }
+      // Reset all states when component unmounts
+      setIsAutoAdvancing(false)
+      setIsPlaying(false)
+      setIsLooping(false)
+      setLoopStepIndex(null)
+      setShowSpeedSlider(false)
+      setShowStepList(false)
+      setShowBottomDrawer(false)
+      setIsStepExpanded(false)
+    }
+  }, [loopTimeout])
 
   // Parse timestamps to seconds and create step info
   const parseSteps = (steps: DanceStep[]) => {
@@ -180,15 +229,16 @@ export const LearningPlaygroundScreen = () => {
   // Video control functions
   const handlePlayPause = async () => {
     try {
-      if (videoRef.current) {
+      if (videoRef.current && !isAutoAdvancing) {
         if (isPlaying) {
           await videoRef.current.pauseAsync()
+          setIsPlaying(false)
         } else {
           // Set the current playback rate before playing
           await videoRef.current.setRateAsync(playbackRate, true)
           await videoRef.current.playAsync()
+          setIsPlaying(true)
         }
-        setIsPlaying(!isPlaying)
       }
     } catch (error) {
       console.error('Video play/pause error:', error)
@@ -204,30 +254,54 @@ export const LearningPlaygroundScreen = () => {
       setCurrentStep(stepIndex)
       const step = stepInfo[stepIndex]
       if (videoRef.current && step) {
-        await videoRef.current.setPositionAsync(step.startSeconds * 1000) // Convert to milliseconds
-        await videoRef.current.setRateAsync(playbackRate, true)
-        setIsPlaying(true)
-        await videoRef.current.playAsync()
+        // Set auto-advancing flag to prevent conflicts
+        setIsAutoAdvancing(true)
+        
+        try {
+          // Pause first to prevent glitching
+          await videoRef.current.pauseAsync()
+          await videoRef.current.setPositionAsync(step.startSeconds * 1000) // Convert to milliseconds
+          await videoRef.current.setRateAsync(playbackRate, true)
+          setIsPlaying(true)
+          await videoRef.current.playAsync()
+        } finally {
+          // Always reset the flag
+          setIsAutoAdvancing(false)
+        }
       }
     } catch (error) {
       console.error('Step selection error:', error)
+      setIsAutoAdvancing(false) // Reset flag on error
       Alert.alert('Error', 'Failed to jump to step')
     }
   }
 
   const handleStepLoop = async (stepIndex: number) => {
     try {
+      if (isAutoAdvancing) return // Prevent conflicts
+      
       setCurrentStep(stepIndex)
       const step = stepInfo[stepIndex]
       if (videoRef.current && step) {
-        await videoRef.current.setPositionAsync(step.startSeconds * 1000)
-        await videoRef.current.setRateAsync(playbackRate, true)
-        setIsPlaying(true)
-        setIsLooping(true)
-        await videoRef.current.playAsync()
+        // Set auto-advancing flag to prevent conflicts
+        setIsAutoAdvancing(true)
+        
+        try {
+          // Pause first to prevent glitching
+          await videoRef.current.pauseAsync()
+          await videoRef.current.setPositionAsync(step.startSeconds * 1000)
+          await videoRef.current.setRateAsync(playbackRate, true)
+          setIsPlaying(true)
+          setIsLooping(true)
+          await videoRef.current.playAsync()
+        } finally {
+          // Always reset the flag
+          setIsAutoAdvancing(false)
+        }
       }
     } catch (error) {
       console.error('Step loop error:', error)
+      setIsAutoAdvancing(false) // Reset flag on error
       Alert.alert('Error', 'Failed to loop step')
     }
   }
@@ -279,36 +353,52 @@ export const LearningPlaygroundScreen = () => {
       setVideoDuration((status.durationMillis || 0) / 1000)
       setCurrentTime((status.positionMillis || 0) / 1000)
       
-      // Handle step completion
-      const currentStepData = stepInfo[currentStep]
-      if (status.isPlaying && currentStepData && status.positionMillis / 1000 >= currentStepData.endSeconds) {
-        setIsAutoAdvancing(true)
-        
-        if (isLooping) {
-          // Loop the current step
-          setTimeout(async () => {
-            if (videoRef.current && currentStepData) {
-              await videoRef.current.setPositionAsync(currentStepData.startSeconds * 1000)
-              await videoRef.current.setRateAsync(playbackRate, true)
-              await videoRef.current.playAsync()
-            }
-            setIsAutoAdvancing(false)
-          }, 100)
-        } else {
-          // Auto-advance to next step or loop back to start
-          setTimeout(() => {
-            if (currentStep < stepInfo.length - 1) {
-              handleStepSelect(currentStep + 1)
-            } else {
-              // Loop back to first step
-              handleStepSelect(0)
-            }
-            setIsAutoAdvancing(false)
-          }, 100)
+      // Update highlighted step based on current playback time
+      if (stepInfo.length > 0) {
+        // Find the step whose range contains current time
+        const t = (status.positionMillis || 0) / 1000
+        const idx = stepInfo.findIndex(s => t >= s.startSeconds && t < s.endSeconds)
+        if (idx !== -1 && idx !== currentStepRef.current) {
+          currentStepRef.current = idx
+          setCurrentStep(idx)
+        }
+      }
+
+      // Handle step completion for looping (ref-based, reentrancy-safe)
+      if (isLoopingRef.current && loopStepIndexRef.current !== null) {
+        const step = stepInfo[loopStepIndexRef.current]
+        if (step && typeof status.positionMillis === 'number') {
+          const posMs = status.positionMillis
+          const startMs = step.startSeconds * 1000
+          const endMs = step.endSeconds * 1000
+          const epsilon = 120 // ms window near the end/start
+
+          // Reset the loop gate shortly after we re-enter the step start
+          if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
+            hasJustLoopedRef.current = false
+          }
+
+          // When at or past the end window and not just looped, jump back
+          if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
+            hasJustLoopedRef.current = true
+            // Atomically set position and keep playing with the same rate
+            videoRef.current?.setStatusAsync({
+              positionMillis: startMs,
+              shouldPlay: true,
+              rate: playbackRateRef.current,
+              shouldCorrectPitch: true,
+            }).catch(() => {
+              // If setStatusAsync fails, disable loop to avoid stuck state
+              setIsLooping(false)
+              setLoopStepIndex(null)
+              hasJustLoopedRef.current = false
+            })
+          }
         }
       }
     } else if (status.error) {
       console.error('Video error:', status.error)
+      setIsAutoAdvancing(false) // Reset flag on error
       setError('Failed to load video')
     }
   }
@@ -358,23 +448,25 @@ export const LearningPlaygroundScreen = () => {
                 style={{
                   position: 'absolute',
                   left: `${startPosition}%`,
-                  top: -4,
+                  top: -8,
                   width: `${endPosition - startPosition}%`,
-                  height: 12,
-                  backgroundColor: isActive ? theme.colors.tint : 'transparent',
-                  borderRadius: 6,
+                  height: 22,
+                  minWidth: 22,
+                  backgroundColor: isActive ? theme.colors.tint : theme.colors.tint + '20',
+                  borderRadius: 8,
                   borderWidth: 1,
                   borderColor: theme.colors.tint,
                   justifyContent: 'center',
                   alignItems: 'center',
                 }}
               >
-                <View style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
-                }} />
+                <Text style={{
+                  color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
+                  fontSize: 10,
+                  fontWeight: '700',
+                }}>
+                  {index + 1}
+                </Text>
               </TouchableOpacity>
             )
           })}
@@ -452,18 +544,16 @@ export const LearningPlaygroundScreen = () => {
   const screenWidth = Dimensions.get('window').width
   const screenHeight = Dimensions.get('window').height
   
-  // Adaptive video height calculation
+  // Adaptive video height calculation - max 4/5 of screen height
   const getVideoHeight = () => {
     if (isFullScreen) {
       return screenHeight
     }
-    // For 9:16 videos, use more height, for 16:9 videos, use more width
-    const aspectRatio = screenWidth / screenHeight
-    if (aspectRatio < 0.6) { // Portrait screen
-      return screenHeight * 0.7
-    } else { // Landscape screen
-      return Math.min(screenHeight * 0.6, screenWidth * 0.6)
-    }
+    // Use more height since we removed the step info section
+    const maxHeight = screenHeight * 0.85 // 85% of screen height
+    const minHeight = screenHeight * 0.6 // 60% of screen height (minimum)
+    
+    return Math.max(minHeight, maxHeight)
   }
   
   const videoHeight = getVideoHeight()
@@ -497,17 +587,106 @@ export const LearningPlaygroundScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Full Screen Video Player */}
+        {/* Video Player Container */}
         <View style={{ 
           width: screenWidth,
           height: videoHeight,
           backgroundColor: '#000',
           position: 'relative',
-          justifyContent: 'center',
-          alignItems: 'center',
           overflow: 'hidden',
           zIndex: isFullScreen ? 1000 : 1,
         }}>
+          
+          {/* Gradient Overlay for Step Info */}
+          <View style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 80,
+            zIndex: 10,
+            backgroundColor: 'transparent',
+          }}>
+            {/* Gradient Background */}
+            <View style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: '100%',
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              borderBottomLeftRadius: 16,
+              borderBottomRightRadius: 16,
+            }} />
+            
+            {/* Step Info Content */}
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: 16,
+            }}>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}>
+                <Text style={{ 
+                  color: 'white', 
+                  fontSize: 18, 
+                  fontWeight: 'bold',
+                  textShadowColor: 'rgba(0,0,0,0.8)',
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 2,
+                }}>
+                  {currentStepData?.stepName}
+                </Text>
+                <Text style={{ 
+                  color: 'rgba(255,255,255,0.8)', 
+                  fontSize: 14,
+                  textShadowColor: 'rgba(0,0,0,0.8)',
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 2,
+                }}>
+                  {currentStepData && `${formatTime(currentStepData.startSeconds)} - ${formatTime(currentStepData.endSeconds)}`}
+                </Text>
+              </View>
+              
+              <TouchableOpacity 
+                onPress={handleBottomDrawerToggle}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: 'rgba(255,255,255,0.2)',
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.3)',
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={{ 
+                  color: 'white', 
+                  fontSize: 12, 
+                  fontWeight: '600',
+                  marginRight: 4,
+                  textShadowColor: 'rgba(0,0,0,0.8)',
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 2,
+                }}>
+                  Details
+                </Text>
+                <MaterialIcons 
+                  name={showBottomDrawer ? "keyboard-arrow-down" : "keyboard-arrow-up"} 
+                  size={16} 
+                  color="white" 
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
           {videoLoading && (
             <View style={{
               position: 'absolute',
@@ -531,10 +710,12 @@ export const LearningPlaygroundScreen = () => {
             style={{ 
               width: '100%',
               height: '100%',
+              flex: 1,
               transform: [{ scaleX: isMirrored ? -1 : 1 }],
-              alignSelf: 'center',
+              // @ts-ignore RN Web
+              objectFit: 'fill',
             }}
-            resizeMode={ResizeMode.CONTAIN}
+            resizeMode={ResizeMode.STRETCH}
             shouldPlay={false}
             isLooping={false}
             isMuted={isMuted}
@@ -547,6 +728,9 @@ export const LearningPlaygroundScreen = () => {
               setVideoLoading(false)
               setError('Failed to load video')
             }}
+            useNativeControls={false}
+            shouldCorrectPitch={true}
+            progressUpdateIntervalMillis={100}
           />
           
           {/* Speed Slider Overlay */}
@@ -648,7 +832,48 @@ export const LearningPlaygroundScreen = () => {
               />
             </TouchableOpacity>
             
-            <TouchableOpacity onPress={() => setIsLooping(!isLooping)}>
+            <TouchableOpacity onPress={async () => {
+              const newLoopingState = !isLooping
+              setIsLooping(newLoopingState)
+              
+              if (newLoopingState) {
+                // If turning on looping, start looping the current step
+                const currentStepData = stepInfo[currentStep]
+                if (videoRef.current && currentStepData) {
+                  try {
+                    // Clear any existing timeouts first
+                    if (loopTimeout) {
+                      clearTimeout(loopTimeout)
+                      setLoopTimeout(null)
+                    }
+                    
+                    // Set the loop step index
+                    setLoopStepIndex(currentStep)
+                    
+                    setIsAutoAdvancing(true)
+                    await videoRef.current.pauseAsync()
+                    await videoRef.current.setPositionAsync(currentStepData.startSeconds * 1000)
+                    await videoRef.current.setRateAsync(playbackRate, true)
+                    setIsPlaying(true)
+                    await videoRef.current.playAsync()
+                  } catch (error) {
+                    console.error('Loop start error:', error)
+                    setIsLooping(false)
+                    setLoopStepIndex(null)
+                  } finally {
+                    setIsAutoAdvancing(false)
+                  }
+                }
+              } else {
+                // If turning off looping, clear any pending timeouts
+                if (loopTimeout) {
+                  clearTimeout(loopTimeout)
+                  setLoopTimeout(null)
+                  setIsAutoAdvancing(false)
+                }
+                setLoopStepIndex(null)
+              }
+            }}>
               <MaterialIcons 
                 name="repeat" 
                 size={24} 
@@ -678,19 +903,19 @@ export const LearningPlaygroundScreen = () => {
             height: screenHeight,
             backgroundColor: '#000',
             zIndex: 999,
-            justifyContent: 'center',
-            alignItems: 'center',
           }}>
             <Video
               ref={videoRef}
               source={{ uri: breakdownData.playable_video_url }}
               style={{ 
-                width: screenWidth,
-                height: screenHeight,
+                width: '100%',
+                height: '100%',
+                flex: 1,
                 transform: [{ scaleX: isMirrored ? -1 : 1 }],
-                alignSelf: 'center',
+                // @ts-ignore RN Web
+                objectFit: 'fill',
               }}
-              resizeMode={ResizeMode.CONTAIN}
+              resizeMode={ResizeMode.STRETCH}
               shouldPlay={isPlaying}
               isLooping={isLooping}
               isMuted={isMuted}
@@ -765,7 +990,48 @@ export const LearningPlaygroundScreen = () => {
                 />
               </TouchableOpacity>
               
-              <TouchableOpacity onPress={() => setIsLooping(!isLooping)}>
+              <TouchableOpacity onPress={async () => {
+                const newLoopingState = !isLooping
+                setIsLooping(newLoopingState)
+                
+                if (newLoopingState) {
+                  // If turning on looping, start looping the current step
+                  const currentStepData = stepInfo[currentStep]
+                  if (videoRef.current && currentStepData) {
+                    try {
+                      // Clear any existing timeouts first
+                      if (loopTimeout) {
+                        clearTimeout(loopTimeout)
+                        setLoopTimeout(null)
+                      }
+                      
+                      // Set the loop step index
+                      setLoopStepIndex(currentStep)
+                      
+                      setIsAutoAdvancing(true)
+                      await videoRef.current.pauseAsync()
+                      await videoRef.current.setPositionAsync(currentStepData.startSeconds * 1000)
+                      await videoRef.current.setRateAsync(playbackRate, true)
+                      setIsPlaying(true)
+                      await videoRef.current.playAsync()
+                    } catch (error) {
+                      console.error('Loop start error:', error)
+                      setIsLooping(false)
+                      setLoopStepIndex(null)
+                    } finally {
+                      setIsAutoAdvancing(false)
+                    }
+                  }
+                } else {
+                  // If turning off looping, clear any pending timeouts
+                  if (loopTimeout) {
+                    clearTimeout(loopTimeout)
+                    setLoopTimeout(null)
+                    setIsAutoAdvancing(false)
+                  }
+                  setLoopStepIndex(null)
+                }
+              }}>
                 <MaterialIcons 
                   name="repeat" 
                   size={24} 
@@ -776,119 +1042,10 @@ export const LearningPlaygroundScreen = () => {
           </View>
         )}
 
-        {/* Timeline Bar */}
+        {/* Timeline Bar (now includes numbered markers; removed separate dots) */}
         {!isFullScreen && <TimelineBar />}
 
-        {/* Step Navigation Dots */}
-        {!isFullScreen && (
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            style={{ paddingVertical: 12 }}
-            contentContainerStyle={{ paddingHorizontal: 16 }}
-          >
-                      {stepInfo.map((step, index) => (
-              <TouchableOpacity
-                key={index}
-                onPress={() => handleStepSelect(index)}
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 6,
-                  backgroundColor: index === currentStep ? theme.colors.tint : theme.colors.border,
-                  marginRight: 8,
-                  borderWidth: 1,
-                  borderColor: theme.colors.tint,
-                }}
-              />
-            ))}
-          </ScrollView>
-        )}
 
-        {/* Current Step Info - Clickable for Bottom Drawer */}
-        {!isFullScreen && (
-          <TouchableOpacity 
-            onPress={handleBottomDrawerToggle}
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 16,
-              borderBottomWidth: 1,
-              borderBottomColor: theme.colors.border,
-              backgroundColor: theme.colors.background,
-            }}
-            activeOpacity={0.7}
-          >
-          <View style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 8,
-          }}>
-            <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: 'bold' }}>
-              {currentStepData?.stepName}
-            </Text>
-            <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
-              {currentStepData && `${formatTime(currentStepData.startSeconds)} - ${formatTime(currentStepData.endSeconds)}`}
-            </Text>
-          </View>
-          
-          <Text style={{ color: theme.colors.text, fontSize: 14, marginBottom: 8 }}>
-            {currentStepData?.description}
-          </Text>
-          
-          <View style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: 8,
-          }}>
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-            }}>
-              <Text style={{ color: theme.colors.tint, fontSize: 14, marginRight: 4 }}>
-                Tap for details
-              </Text>
-              <MaterialIcons 
-                name={showBottomDrawer ? "keyboard-arrow-down" : "keyboard-arrow-up"} 
-                size={20} 
-                color={theme.colors.tint} 
-              />
-            </View>
-            
-            <TouchableOpacity 
-              onPress={(e) => {
-                e.stopPropagation() // Prevent triggering the parent TouchableOpacity
-                handleStepLoop(currentStep)
-              }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 16,
-                backgroundColor: isLooping ? theme.colors.tint : theme.colors.background,
-                borderWidth: 1,
-                borderColor: theme.colors.tint,
-              }}
-            >
-              <MaterialIcons 
-                name="repeat" 
-                size={16} 
-                color={isLooping ? theme.colors.palette.neutral100 : theme.colors.tint} 
-              />
-              <Text style={{ 
-                color: isLooping ? theme.colors.palette.neutral100 : theme.colors.tint,
-                fontSize: 12,
-                marginLeft: 4,
-                fontWeight: '600',
-              }}>
-                Loop
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-        )}
 
         {/* Expanded Step Details */}
         {!isFullScreen && isStepExpanded && currentStepData && (

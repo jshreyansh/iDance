@@ -178,7 +178,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
           <Text style={[styles.statValue, { color: theme.colors.text }]}>{activity.difficultyLevel}</Text>
         </View>
         
-        <View style={styles.statItem}>
+        {/* <View style={styles.statItem}>
           <MaterialIcons 
             name={activity.success ? "check-circle" : "error"} 
             size={16} 
@@ -187,7 +187,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
           <Text style={[styles.statValue, { color: activity.success ? '#4CAF50' : '#F44336' }]}>
             {activity.success ? 'Success' : 'Failed'}
           </Text>
-        </View>
+        </View> */}
       </View>
 
       {/* Difficulty Badge */}

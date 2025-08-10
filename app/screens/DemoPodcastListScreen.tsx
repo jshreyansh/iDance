@@ -31,10 +31,13 @@ const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
 
 interface DanceBreakdown {
-  _id: string
+  id: string
   videoUrl: string
+  playableVideoUrl: string
+  thumbnailUrl: string
   title: string
   duration: number
+  durationFormatted: string
   bpm: number | null
   difficultyLevel: string
   totalSteps: number
@@ -43,10 +46,8 @@ interface DanceBreakdown {
   userProfile: {
     displayName: string
     avatarUrl: string
+    level: number
   }
-  id: string
-  thumbnailUrl: string
-  durationFormatted: string
 }
 
 interface DanceBreakdownsResponse {
@@ -290,29 +291,27 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const handleBreakdownPress = (breakdown: DanceBreakdown) => {
     console.log("Selected breakdown:", breakdown.title)
     setVideoUrl(breakdown.videoUrl)
+    
+    // Navigate directly to LearningPlayground with the breakdown data
+    ;(navigation as any).navigate("LearningPlayground", {
+      breakdownData: {
+        success: breakdown.success,
+        video_url: breakdown.videoUrl,
+        playable_video_url: breakdown.playableVideoUrl,
+        title: breakdown.title,
+        duration: breakdown.duration,
+        bpm: breakdown.bpm,
+        difficulty_level: breakdown.difficultyLevel,
+        total_steps: breakdown.totalSteps,
+        steps: [], // This will need to be fetched separately or included in the API response
+        outline_url: "",
+        mode: "manual",
+        error_message: null
+      }
+    })
   }
 
-  // Generate YouTube thumbnail URL
-  const getYouTubeThumbnail = (videoUrl: string): string => {
-    // Handle YouTube Shorts URLs
-    if (videoUrl.includes('/shorts/')) {
-      const videoId = videoUrl.match(/\/shorts\/([^?&\/\s]{11})/)?.[1]
-      if (videoId) {
-        console.log(`Generated thumbnail for Shorts: https://img.youtube.com/vi/${videoId}/hqdefault.jpg`)
-        return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-      }
-    }
-    
-    // Handle regular YouTube URLs
-    const videoId = videoUrl.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/)?.[1]
-    if (videoId) {
-      console.log(`Generated thumbnail for regular: https://img.youtube.com/vi/${videoId}/hqdefault.jpg`)
-      return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-    }
-    
-    console.log(`Failed to extract video ID from: ${videoUrl}`)
-    return ""
-  }
+
 
   const difficultyOptions = [
     { value: "beginner", label: "Beginner" },
@@ -323,147 +322,148 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   return (
     <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$styles.flex1}>
       <View style={themed($container)}>
-        {/* Header */}
-        <View style={themed($header)}>
-          <Text preset="heading" text="Learn Dance from Videos" style={themed($headerTitle)} />
-          <Text  preset="formLabel" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($headerSubtitle)} />
-        </View>
-
-        {/* Upload Section */}
-        <View style={themed($uploadSection)}>
-          
-          {/* Upload Mode Toggle */}
-          <View style={themed($uploadModeToggle)}>
-            <TouchableOpacity
-              style={themed(uploadMode === 'url' ? $uploadModeButtonActive : $uploadModeButton)}
-              onPress={() => handleUploadModeChange('url')}
-            >
-              <MaterialIcons 
-                name="link" 
-                size={20} 
-                color={uploadMode === 'url' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
-              />
-              <Text 
-                text="Video URL" 
-                style={themed(uploadMode === 'url' ? $uploadModeTextActive : $uploadModeText)} 
-              />
-            </TouchableOpacity>
-            
-            <TouchableOpacity
-              style={themed(uploadMode === 'file' ? $uploadModeButtonActive : $uploadModeButton)}
-              onPress={() => handleUploadModeChange('file')}
-            >
-              <MaterialIcons 
-                name="videocam" 
-                size={20} 
-                color={uploadMode === 'file' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
-              />
-              <Text 
-                text="Upload File" 
-                style={themed(uploadMode === 'file' ? $uploadModeTextActive : $uploadModeText)} 
-              />
-            </TouchableOpacity>
+        {/* Main Card Container */}
+        <View style={themed($mainCardContainer)}>
+          {/* Header */}
+          <View style={themed($cardHeader)}>
+            <Text preset="subheading" text="Learn Dance from Videos" style={themed($cardHeaderTitle)} />
+            <Text preset="formLabel" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($cardHeaderSubtitle)} />
           </View>
 
-          {/* URL Input */}
-          {uploadMode === 'url' && (
-            <View style={themed($urlInputContainer)}>
-              <TextField
-                placeholder="Enter YouTube or Instagram video URL"
-                value={videoUrl}
-                onChangeText={handleVideoUrlChange}
-                containerStyle={themed($urlInput)}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                autoComplete="url"
-                textContentType="URL"
-              />
-            </View>
-          )}
-
-          {/* File Upload */}
-          {uploadMode === 'file' && (
-            <View style={themed($fileUploadContainer)}>
+          {/* Upload Section */}
+          <View style={themed($cardUploadSection)}>
+            
+            {/* Upload Mode Toggle */}
+            <View style={themed($cardUploadModeToggle)}>
               <TouchableOpacity
-                style={themed($fileUploadButton)}
-                onPress={handleVideoPicker}
-                disabled={uploadingVideo}
+                style={themed(uploadMode === 'url' ? $cardUploadModeButtonActive : $cardUploadModeButton)}
+                onPress={() => handleUploadModeChange('url')}
               >
-                {selectedVideo ? (
-                  <View style={themed($fileSelectedContainer)}>
-                    {uploadingVideo ? (
-                      <>
-                        <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
-                        <Text text="Uploading your video for analysis..." style={themed($fileSelectedText)} />
-                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
-                      </>
-                    ) : uploadedVideoUrl ? (
-                      <>
-                        <MaterialIcons name="check-circle" size={32} color={themed({ colors: { tint: '' } }).colors.tint} />
-                        <Text text="Video Uploaded Successfully!" style={themed($fileSelectedText)} />
-                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
-                        <Text text="Ready for analysis" style={themed($fileUploadPlaceholderSubtext)} />
-                      </>
-                    ) : (
-                      <>
-                        <MaterialIcons name="videocam" size={32} color={themed({ colors: { textDim: '' } }).colors.textDim} />
-                        <Text text="Video Selected" style={themed($fileSelectedText)} />
-                        <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileSelectedName)} numberOfLines={1} />
-                        <Text text="Tap to upload" style={themed($fileUploadPlaceholderSubtext)} />
-                      </>
-                    )}
-                  </View>
-                ) : (
-                  <View style={themed($fileUploadPlaceholder)}>
-                    <MaterialIcons name="cloud-upload" size={48} color={themed({ colors: { textDim: '' } }).colors.textDim} />
-                    <Text text="Tap to select video file" style={themed($fileUploadPlaceholderText)} />
-                    <Text text="Supports MP4, MOV, AVI formats" style={themed($fileUploadPlaceholderSubtext)} />
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-
-
-        {/* Difficulty Selection */}
-        <View style={themed($difficultySection)}>
-          <Text preset="subheading" text="Difficulty Level" style={themed($difficultyLabel)} />
-          <View style={themed($difficultyOptions)}>
-            {difficultyOptions.map((option) => (
-              <TouchableOpacity
-                key={option.value}
-                style={themed(selectedDifficulty === option.value ? $difficultyChipSelected : $difficultyChip)}
-                onPress={() => setSelectedDifficulty(option.value)}
-              >
+                <MaterialIcons 
+                  name="link" 
+                  size={16} 
+                  color={uploadMode === 'url' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
+                />
                 <Text 
-                  text={option.label} 
-                  style={themed(selectedDifficulty === option.value ? $difficultyChipTextSelected : $difficultyChipText)} 
+                  text="Video URL" 
+                  style={themed(uploadMode === 'url' ? $cardUploadModeTextActive : $cardUploadModeText)} 
                 />
               </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+              
+              <TouchableOpacity
+                style={themed(uploadMode === 'file' ? $cardUploadModeButtonActive : $cardUploadModeButton)}
+                onPress={() => handleUploadModeChange('file')}
+              >
+                <MaterialIcons 
+                  name="videocam" 
+                  size={16} 
+                  color={uploadMode === 'file' ? themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100 : themed({ colors: { text: '' } }).colors.text} 
+                />
+                <Text 
+                  text="Upload File" 
+                  style={themed(uploadMode === 'file' ? $cardUploadModeTextActive : $cardUploadModeText)} 
+                />
+              </TouchableOpacity>
+            </View>
 
-        {/* CTA Button */}
-        <View style={themed($ctaSection)}>
-          <Button 
-            text={loading ? "Analyzing..." : "Get Dance Breakdown"}
-            onPress={handleDanceStepsBreakdown}
-            disabled={loading}
-            style={themed($ctaButton)}
-            textStyle={themed($ctaButtonText)}
-            RightAccessory={loading ? () => (
-              <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
-            ) : undefined}
-          />
+            {/* URL Input */}
+            {uploadMode === 'url' && (
+              <View style={themed($cardUrlInputContainer)}>
+                <TextField
+                  placeholder="Enter YouTube or Instagram video URL"
+                  value={videoUrl}
+                  onChangeText={handleVideoUrlChange}
+                  containerStyle={themed($cardUrlInput)}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  autoComplete="url"
+                  textContentType="URL"
+                />
+              </View>
+            )}
+
+            {/* File Upload */}
+            {uploadMode === 'file' && (
+              <View style={themed($cardFileUploadContainer)}>
+                <TouchableOpacity
+                  style={themed($cardFileUploadButton)}
+                  onPress={handleVideoPicker}
+                  disabled={uploadingVideo}
+                >
+                  {selectedVideo ? (
+                    <View style={themed($cardFileSelectedContainer)}>
+                      {uploadingVideo ? (
+                        <>
+                          <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
+                          <Text text="Uploading your video for analysis..." style={themed($cardFileSelectedText)} />
+                          <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($cardFileSelectedName)} numberOfLines={1} />
+                        </>
+                      ) : uploadedVideoUrl ? (
+                        <>
+                          <MaterialIcons name="check-circle" size={32} color={themed({ colors: { tint: '' } }).colors.tint} />
+                          <Text text="Video Uploaded Successfully!" style={themed($cardFileSelectedText)} />
+                          <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($cardFileSelectedName)} numberOfLines={1} />
+                          <Text text="Ready for analysis" style={themed($cardFileUploadPlaceholderSubtext)} />
+                        </>
+                      ) : (
+                        <>
+                          <MaterialIcons name="videocam" size={32} color={themed({ colors: { textDim: '' } }).colors.textDim} />
+                          <Text text="Video Selected" style={themed($cardFileSelectedText)} />
+                          <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($cardFileSelectedName)} numberOfLines={1} />
+                          <Text text="Tap to upload" style={themed($cardFileUploadPlaceholderSubtext)} />
+                        </>
+                      )}
+                    </View>
+                  ) : (
+                    <View style={themed($cardFileUploadPlaceholder)}>
+                      <MaterialIcons name="cloud-upload" size={48} color={themed({ colors: { textDim: '' } }).colors.textDim} />
+                      <Text text="Tap to select video file" style={themed($cardFileUploadPlaceholderText)} />
+                      <Text text="Supports MP4, MOV, AVI formats" style={themed($cardFileUploadPlaceholderSubtext)} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+
+          {/* Difficulty Selection */}
+          <View style={themed($cardDifficultySection)}>
+            <Text preset="subheading" text="Difficulty Level" style={themed($cardDifficultyLabel)} />
+            <View style={themed($cardDifficultyOptions)}>
+              {difficultyOptions.map((option) => (
+                <TouchableOpacity
+                  key={option.value}
+                  style={themed(selectedDifficulty === option.value ? $cardDifficultyChipSelected : $cardDifficultyChip)}
+                  onPress={() => setSelectedDifficulty(option.value)}
+                >
+                  <Text 
+                    text={option.label} 
+                    style={themed(selectedDifficulty === option.value ? $cardDifficultyChipTextSelected : $cardDifficultyChipText)} 
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* CTA Button - Positioned at bottom right */}
+          <View style={themed($cardCtaSection)}>
+            <Button 
+              text={loading ? "Analyzing..." : "Get Dance Breakdown"}
+              onPress={handleDanceStepsBreakdown}
+              disabled={loading}
+              style={themed($cardCtaButton)}
+              textStyle={themed($cardCtaButtonText)}
+              RightAccessory={loading ? () => (
+                <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
+              ) : undefined}
+            />
+          </View>
         </View>
 
         {/* Dance Breakdowns Section */}
         <View style={themed($trendyVideosSection)}>
-          <Text preset="heading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} />
+          <Text preset="subheading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} />
           
           {breakdownsLoading ? (
             <View style={{ paddingVertical: 20, alignItems: 'center' }}>
@@ -474,13 +474,13 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
             <View style={themed($gridContainer)}>
               {breakdowns.map((breakdown) => (
                 <TouchableOpacity
-                  key={breakdown._id}
+                  key={breakdown.id}
                   style={themed($gridCard)}
                   onPress={() => handleBreakdownPress(breakdown)}
                 >
                   <Image 
                     source={{ 
-                      uri: breakdown.thumbnailUrl || getYouTubeThumbnail(breakdown.videoUrl) 
+                      uri: breakdown.thumbnailUrl 
                     }} 
                     style={themed($gridThumbnail)}
                     resizeMode="cover"
@@ -520,6 +520,218 @@ const $container: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.lg,
   paddingTop: spacing.lg,
   paddingBottom: spacing.xl,
+})
+
+// Main Card Container
+const $mainCardContainer: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.background,
+  borderRadius: 16,
+  padding: spacing.lg,
+  marginBottom: spacing.xl,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  elevation: 4,
+  borderWidth: 1,
+  borderColor: colors.tint + '50',
+})
+
+// Card Header Styles
+const $cardHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.lg,
+  alignItems: 'flex-start',
+})
+
+const $cardHeaderTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  textAlign: 'left',
+  marginBottom: spacing.xs,
+  fontSize: 20,
+  fontWeight: 'bold',
+})
+
+const $cardHeaderSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  textAlign: 'left',
+  fontSize: 14,
+})
+
+// Card Upload Section
+const $cardUploadSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.lg,
+})
+
+const $cardUploadModeToggle: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  marginBottom: spacing.md,
+  gap: spacing.sm,
+})
+
+const $cardUploadModeButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.md,
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
+  gap: spacing.xs,
+})
+
+const $cardUploadModeButtonActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.md,
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: colors.tint,
+  backgroundColor: colors.tint,
+  gap: spacing.xs,
+})
+
+const $cardUploadModeText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 12,
+})
+
+const $cardUploadModeTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontWeight: '600',
+  fontSize: 12,
+})
+
+const $cardUrlInputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+})
+
+const $cardUrlInput: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.sm,
+})
+
+const $cardFileUploadContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+})
+
+const $cardFileUploadButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderStyle: 'dashed',
+  borderRadius: 8,
+  padding: spacing.md,
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: colors.background,
+  minHeight: 100,
+})
+
+const $cardFileUploadPlaceholder: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $cardFileUploadPlaceholderText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 14,
+})
+
+const $cardFileUploadPlaceholderSubtext: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 12,
+})
+
+const $cardFileSelectedContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $cardFileSelectedText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '600',
+  fontSize: 14,
+})
+
+const $cardFileSelectedName: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 12,
+  textAlign: 'center',
+})
+
+// Card Difficulty Section
+const $cardDifficultySection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.lg,
+})
+
+const $cardDifficultyLabel: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  marginBottom: spacing.sm,
+  textAlign: 'left',
+  fontSize: 16,
+  fontWeight: '600',
+})
+
+const $cardDifficultyOptions: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  justifyContent: 'flex-start',
+  gap: spacing.sm,
+})
+
+const $cardDifficultyChip: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  paddingHorizontal: spacing.sm,
+  paddingVertical: spacing.xs,
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
+})
+
+const $cardDifficultyChipSelected: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  paddingHorizontal: spacing.sm,
+  paddingVertical: spacing.xs,
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: colors.tint,
+  backgroundColor: colors.tint,
+})
+
+const $cardDifficultyChipText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontWeight: '500',
+  fontSize: 12,
+})
+
+const $cardDifficultyChipTextSelected: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontWeight: '500',
+  fontSize: 12,
+})
+
+// Card CTA Section
+const $cardCtaSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'flex-end',
+})
+
+const $cardCtaButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.tint,
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.lg,
+  borderRadius: 8,
+  alignItems: 'center',
+  minWidth: 140,
+})
+
+const $cardCtaButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontWeight: '600',
+  fontSize: 14,
 })
 
 // Header Styles

@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
   ViewStyle,
+  Platform,
 } from "react-native"
 
 import { isRTL } from "@/i18n"
@@ -163,6 +164,7 @@ export const TextField = forwardRef(function TextField(props: TextFieldProps, re
     disabled && { color: colors.textDim },
     isRTL && { textAlign: "right" as TextStyle["textAlign"] },
     TextInputProps.multiline && { height: "auto" },
+    Platform.OS === 'web' && { outline: 'none' },
     $inputStyleOverride,
   ]
 

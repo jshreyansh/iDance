@@ -1,5 +1,5 @@
 import { FC } from "react"
-import { Image, ImageStyle, TextStyle, View, ViewStyle, ScrollView, Dimensions, TouchableOpacity, Platform } from "react-native"
+import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions } from "react-native"
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 
@@ -11,8 +11,9 @@ import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 
-const welcomeLogo = require("@assets/images/logo.png")
-const welcomeFace = require("@assets/images/welcome-face.png")
+
+const heroBefore = require("@assets/images/rnr-image-1.png")
+const heroAfter = require("@assets/images/rnr-image-2.png")
 
 interface LandingScreenProps extends AppStackScreenProps<"Landing"> {}
 
@@ -20,7 +21,8 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const { themed, theme } = useAppTheme()
   const { navigation } = _props
   const $bottomContainerInsets = useSafeAreaInsetsStyle(["bottom"])
-  const screenHeight = Dimensions.get('window').height
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
 
   function goToLogin() {
     navigation.navigate("Login")
@@ -56,7 +58,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                   style={themed($headerSignUpButton)}
                   onPress={goToSignUp}
                 >
-                  <Text text="Sign Up" style={themed($headerSignUpButtonText)} />
+                  <Text text="Get the app" style={themed($headerSignUpButtonText)} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -78,7 +80,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 style={themed($headerSignUpButton)}
                 onPress={goToSignUp}
               >
-                <Text text="Sign Up" style={themed($headerSignUpButtonText)} />
+                <Text text="Get the app" style={themed($headerSignUpButtonText)} />
               </TouchableOpacity>
             </View>
           </View>
@@ -91,55 +93,39 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         showsVerticalScrollIndicator={false}
       >
         {/* Hero Section */}
-        <View style={themed($heroSection)}>
-          <View style={themed($logoContainer)}>
-            <MaterialIcons name="music-note" size={64} color={theme.colors.tint} />
+        <View style={[themed($heroSection), isDesktop ? { flexDirection: 'row', alignItems: 'center', gap: 32 } : {}]}>
+          <View style={[{ flex: isDesktop ? 1 : undefined, width: isDesktop ? '50%' : '100%' }]}>
+            <Text
+              testID="landing-heading"
+              style={themed($heroHeading)}
+              text="Turn your camera into an AI movement coach."
+              preset="heading"
+            />
+            <Text 
+              text="Fix your form, get a score, and share a 10-sec before/after that friends can beat."
+              preset="subheading" 
+              style={themed($heroSubheading)}
+            />
+            <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 12, marginTop: 8 }}>
+              <TouchableOpacity style={themed($primaryCta)} onPress={goToSignUp}>
+                <Text style={themed($primaryCtaText)}>Get the app</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={themed($secondaryCta)} onPress={goToLogin}>
+                <Text style={themed($secondaryCtaText)}>Try a demo</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Trust strip */}
+            <View style={themed($trustStrip)}>
+              <Text style={themed($trustText)}>
+                10,000+ challenges joined • 87 countries • 4.8★ early users
+              </Text>
+            </View>
           </View>
-          <Text
-            testID="landing-heading"
-            style={themed($heroHeading)}
-            text="Welcome to iDance"
-            preset="heading"
-          />
-          <Text 
-            text="Your personal dance journey starts here" 
-            preset="subheading" 
-            style={themed($heroSubheading)}
-          />
-          <Text 
-            text="Learn, practice, and share your dance moves with a community of passionate dancers" 
-            size="md"
-            style={themed($heroDescription)}
-          />
-        </View>
 
-        {/* Features Section */}
-        <View style={themed($featuresSection)}>
-          <Text text="Why Choose iDance?" preset="heading" style={themed($sectionTitle)} />
-          
-          <View style={themed($featuresGrid)}>
-            <View style={themed($featureCard)}>
-              <MaterialIcons name="videocam" size={32} color={theme.colors.tint} />
-              <Text text="Record & Share" preset="subheading" style={themed($featureTitle)} />
-              <Text text="Capture your dance moves and share them with the community" size="sm" style={themed($featureDescription)} />
-            </View>
-
-            <View style={themed($featureCard)}>
-              <MaterialIcons name="school" size={32} color={theme.colors.tint} />
-              <Text text="Learn & Improve" preset="subheading" style={themed($featureTitle)} />
-              <Text text="Get feedback and tips to enhance your dance skills" size="sm" style={themed($featureDescription)} />
-            </View>
-
-            <View style={themed($featureCard)}>
-              <MaterialIcons name="emoji-people" size={32} color={theme.colors.tint} />
-              <Text text="Join Community" preset="subheading" style={themed($featureTitle)} />
-              <Text text="Connect with dancers from around the world" size="sm" style={themed($featureDescription)} />
-            </View>
-
-            <View style={themed($featureCard)}>
-              <MaterialIcons name="trending-up" size={32} color={theme.colors.tint} />
-              <Text text="Track Progress" preset="subheading" style={themed($featureTitle)} />
-              <Text text="Monitor your improvement with detailed analytics" size="sm" style={themed($featureDescription)} />
+          <View style={[{ flex: isDesktop ? 1 : undefined, width: isDesktop ? '50%' : '100%', marginTop: isDesktop ? 0 : 16 }]}>
+            <View style={{ backgroundColor: '#f0f0f0', aspectRatio: 16/9, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }}>
+              <Text text="Hero Video Placeholder" style={{ color: '#666' }} />
             </View>
           </View>
         </View>
@@ -156,79 +142,26 @@ const $scrollView: ThemedStyle<ViewStyle> = () => ({
 
 const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingBottom: spacing.xl,
+  paddingTop: spacing.xxxl,
 })
 
 const $heroSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: "center",
   paddingHorizontal: Platform.OS === 'web' ? spacing.xl : spacing.lg,
-  paddingTop: spacing.xxl,
+  paddingTop: spacing.xl,
   paddingBottom: spacing.xl,
-})
-
-const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.lg,
-  padding: spacing.md,
-  borderRadius: 50,
-  backgroundColor: "rgba(0, 0, 0, 0.05)",
 })
 
 const $heroHeading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.sm,
-  textAlign: "center",
+  textAlign: "left",
   color: colors.text,
 })
 
 const $heroSubheading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.md,
-  textAlign: "center",
+  textAlign: "left",
   color: colors.textDim,
-})
-
-const $heroDescription: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
-  textAlign: "center",
-  color: colors.textDim,
-  lineHeight: 24,
-})
-
-const $featuresSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingHorizontal: Platform.OS === 'web' ? spacing.xl : spacing.lg,
-  paddingBottom: spacing.xl,
-})
-
-const $sectionTitle: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.lg,
-  textAlign: "center",
-  color: colors.text,
-})
-
-const $featuresGrid: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  flexDirection: "row",
-  flexWrap: "wrap",
-  justifyContent: "space-between",
-})
-
-const $featureCard: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  width: "48%",
-  backgroundColor: colors.palette.neutral100,
-  borderRadius: 16,
-  padding: spacing.md,
-  marginBottom: spacing.md,
-  alignItems: "center",
-  minHeight: 140,
-  justifyContent: "center",
-})
-
-const $featureTitle: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
-  marginTop: spacing.sm,
-  marginBottom: spacing.xs,
-  textAlign: "center",
-  color: colors.text,
-})
-
-const $featureDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
-  textAlign: "center",
-  color: colors.textDim,
-  lineHeight: 18,
 })
 
 
@@ -257,7 +190,7 @@ const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: Platform.OS === 'web' ? spacing.xl : spacing.lg,
 })
 
-const $logoSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $logoSection: ThemedStyle<ViewStyle> = () => ({
   flexDirection: 'row',
   alignItems: 'center',
 })
@@ -268,12 +201,12 @@ const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontWeight: '600',
 })
 
-const $headerButtons: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $headerButtons: ThemedStyle<ViewStyle> = () => ({
   flexDirection: 'row',
   alignItems: 'center',
 })
 
-const $headerButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+const $headerButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.md,
   paddingVertical: spacing.xs,
   marginRight: spacing.sm,
@@ -299,4 +232,53 @@ const $headerSignUpButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
   fontSize: 16,
   fontWeight: '600',
-}) 
+})
+
+const $primaryCta: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.tint,
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+  minHeight: 44,
+  justifyContent: 'center',
+  alignItems: 'center',
+})
+
+const $primaryCtaText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontSize: 16,
+  fontWeight: '600',
+})
+
+const $secondaryCta: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.globalBackground,
+  borderWidth: 1,
+  borderColor: colors.separator,
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+  minHeight: 44,
+  justifyContent: 'center',
+  alignItems: 'center',
+})
+
+const $secondaryCtaText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontSize: 16,
+  fontWeight: '600',
+})
+
+const $trustStrip: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  marginTop: spacing.lg,
+  padding: spacing.sm,
+  borderRadius: 12,
+  backgroundColor: colors.palette.neutral200,
+  alignSelf: 'stretch',
+})
+
+const $trustText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  textAlign: 'left',
+})
+
+ 
