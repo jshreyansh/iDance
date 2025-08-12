@@ -409,19 +409,19 @@ export const LearningPlaygroundScreen = () => {
 
     return (
       <View style={{
-        height: 60,
+        height: 40,
         backgroundColor: theme.colors.background,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
         paddingHorizontal: 16,
         paddingVertical: 8,
+        marginBottom: 0, // No bottom margin
       }}>
         {/* Progress bar */}
         <View style={{
           height: 4,
           backgroundColor: theme.colors.border,
           borderRadius: 2,
-          marginBottom: 8,
           position: 'relative',
         }}>
           {/* Current time indicator */}
@@ -434,42 +434,6 @@ export const LearningPlaygroundScreen = () => {
             backgroundColor: theme.colors.tint,
             borderRadius: 2,
           }} />
-          
-          {/* Step markers */}
-          {stepInfo.map((step, index) => {
-            const startPosition = (step.startSeconds / videoDuration) * 100
-            const endPosition = (step.endSeconds / videoDuration) * 100
-            const isActive = index === currentStep
-            
-            return (
-              <TouchableOpacity
-                key={index}
-                onPress={() => handleStepSelect(index)}
-                style={{
-                  position: 'absolute',
-                  left: `${startPosition}%`,
-                  top: -8,
-                  width: `${endPosition - startPosition}%`,
-                  height: 22,
-                  minWidth: 22,
-                  backgroundColor: isActive ? theme.colors.tint : theme.colors.tint + '20',
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: theme.colors.tint,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Text style={{
-                  color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
-                  fontSize: 10,
-                  fontWeight: '700',
-                }}>
-                  {index + 1}
-                </Text>
-              </TouchableOpacity>
-            )
-          })}
         </View>
         
         {/* Time labels */}
@@ -477,6 +441,7 @@ export const LearningPlaygroundScreen = () => {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
+          marginTop: 8,
         }}>
           <Text style={{ color: theme.colors.textDim, fontSize: 12 }}>
             {formatTime(currentTime)}
@@ -485,6 +450,66 @@ export const LearningPlaygroundScreen = () => {
             {formatTime(videoDuration)}
           </Text>
         </View>
+      </View>
+    )
+  }
+
+  const StepNavigationDots = () => {
+    if (videoDuration === 0) return null
+
+    return (
+      <View style={{
+        height: 50,
+        backgroundColor: theme.colors.background,
+        borderTopWidth: 1,
+        borderTopColor: theme.colors.border,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        marginBottom: 0, // No bottom margin
+      }}>
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          {stepInfo.map((step, index) => {
+            const isActive = index === currentStep
+            
+            return (
+              <TouchableOpacity
+                key={index}
+                onPress={() => handleStepSelect(index)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: isActive ? theme.colors.tint : theme.colors.background,
+                  borderWidth: 2,
+                  borderColor: theme.colors.tint,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.2,
+                  shadowRadius: 2,
+                  elevation: 2,
+                }}
+              >
+                <Text style={{
+                  color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
+                  fontSize: 12,
+                  fontWeight: 'bold',
+                }}>
+                  {index + 1}
+                </Text>
+              </TouchableOpacity>
+            )
+          })}
+        </ScrollView>
       </View>
     )
   }
@@ -544,23 +569,31 @@ export const LearningPlaygroundScreen = () => {
   const screenWidth = Dimensions.get('window').width
   const screenHeight = Dimensions.get('window').height
   
-  // Adaptive video height calculation - max 4/5 of screen height
+  // Calculate available space for video after reserving space for controls
   const getVideoHeight = () => {
     if (isFullScreen) {
       return screenHeight
     }
-    // Use more height since we removed the step info section
-    const maxHeight = screenHeight * 0.85 // 85% of screen height
-    const minHeight = screenHeight * 0.6 // 60% of screen height (minimum)
     
-    return Math.max(minHeight, maxHeight)
+    // Reserve space for controls: header + video controls + timeline + step dots
+    const headerHeight = 60 // Header height
+    const videoControlsHeight = 60 // Video controls overlay
+    const timelineHeight = 40 // Timeline bar
+    const stepDotsHeight = 50 // Step navigation dots
+    const reservedSpace = headerHeight + videoControlsHeight + timelineHeight + stepDotsHeight
+    
+    // Calculate available height for video
+    const availableHeight = screenHeight - reservedSpace
+    const minVideoHeight = screenHeight * 0.5 // Minimum 50% of screen height
+    
+    return Math.max(availableHeight, minVideoHeight)
   }
   
   const videoHeight = getVideoHeight()
 
   return (
     <Screen preset="fixed" safeAreaEdges={["top"]}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      <GestureHandlerRootView style={{ flex: 1, flexDirection: 'column' }}>
         {/* Header */}
         <View style={{
           flexDirection: 'row',
@@ -587,15 +620,16 @@ export const LearningPlaygroundScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Video Player Container */}
-        <View style={{ 
-          width: screenWidth,
-          height: videoHeight,
-          backgroundColor: '#000',
-          position: 'relative',
-          overflow: 'hidden',
-          zIndex: isFullScreen ? 1000 : 1,
-        }}>
+        {/* Main Content Area - Video + Controls */}
+        <View style={{ flex: 1, flexDirection: 'column' }}>
+          {/* Video Player Container */}
+          <View style={{ 
+            flex: 1,
+            backgroundColor: '#000',
+            position: 'relative',
+            overflow: 'hidden',
+            zIndex: isFullScreen ? 1000 : 1,
+          }}>
           
           {/* Gradient Overlay for Step Info */}
           <View style={{
@@ -614,7 +648,7 @@ export const LearningPlaygroundScreen = () => {
               left: 0,
               right: 0,
               height: '100%',
-              backgroundColor: 'rgba(0,0,0,0.7)',
+              backgroundColor: 'rgba(0,0,0,0.3)',
               borderBottomLeftRadius: 16,
               borderBottomRightRadius: 16,
             }} />
@@ -711,11 +745,19 @@ export const LearningPlaygroundScreen = () => {
               width: '100%',
               height: '100%',
               flex: 1,
-              transform: [{ scaleX: isMirrored ? -1 : 1 }],
+              alignContent :'center',
+              justifyContent :'center',
+              marginTop:100,
+              
+              transform: [
+                { scaleX: isMirrored ? -1 : 1 },
+                { scaleX: 1.33 },
+                { scaleY: 1.33 }, // Force stretch horizontally
+              ],
               // @ts-ignore RN Web
               objectFit: 'fill',
             }}
-            resizeMode={ResizeMode.STRETCH}
+            resizeMode={ResizeMode.COVER}
             shouldPlay={false}
             isLooping={false}
             isMuted={isMuted}
@@ -890,6 +932,18 @@ export const LearningPlaygroundScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
+        
+        {/* Bottom Controls Section - Always Visible */}
+        {!isFullScreen && (
+          <>
+            {/* Timeline Bar */}
+            <TimelineBar />
+            
+            {/* Step Navigation Dots */}
+            <StepNavigationDots />
+          </>
+        )}
+      </View>
 
         {/* Full Screen Overlay */}
         {isFullScreen && (
@@ -911,7 +965,16 @@ export const LearningPlaygroundScreen = () => {
                 width: '100%',
                 height: '100%',
                 flex: 1,
-                transform: [{ scaleX: isMirrored ? -1 : 1 }],
+                alignContent :'center',
+                justifyContent :'center',
+                marginTop:100,
+              
+                transform: [
+                  { scaleX: isMirrored ? -1 : 1 },
+                  { scaleX: 1.35 },
+                  { scaleY: 1.35 }, // Force stretch horizontally
+                ],
+               
                 // @ts-ignore RN Web
                 objectFit: 'fill',
               }}
@@ -1042,8 +1105,7 @@ export const LearningPlaygroundScreen = () => {
           </View>
         )}
 
-        {/* Timeline Bar (now includes numbered markers; removed separate dots) */}
-        {!isFullScreen && <TimelineBar />}
+
 
 
 
