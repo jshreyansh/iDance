@@ -629,6 +629,8 @@ export const LearningPlaygroundScreen = () => {
             position: 'relative',
             overflow: 'hidden',
             zIndex: isFullScreen ? 1000 : 1,
+            justifyContent: 'center',
+            alignItems: 'center',
           }}>
           
           {/* Gradient Overlay for Step Info */}
@@ -745,19 +747,12 @@ export const LearningPlaygroundScreen = () => {
               width: '100%',
               height: '100%',
               flex: 1,
-              alignContent :'center',
-              justifyContent :'center',
-              marginTop:100,
-              
+              alignSelf: 'center',
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
-                { scaleX: 1.33 },
-                { scaleY: 1.33 }, // Force stretch horizontally
               ],
-              // @ts-ignore RN Web
-              objectFit: 'fill',
             }}
-            resizeMode={ResizeMode.COVER}
+            resizeMode={ResizeMode.CONTAIN}
             shouldPlay={false}
             isLooping={false}
             isMuted={isMuted}
@@ -923,13 +918,7 @@ export const LearningPlaygroundScreen = () => {
               />
             </TouchableOpacity>
             
-            <TouchableOpacity onPress={handleFullScreenToggle}>
-              <MaterialIcons 
-                name={isFullScreen ? "fullscreen-exit" : "fullscreen"} 
-                size={24} 
-                color="white" 
-              />
-            </TouchableOpacity>
+
           </View>
         </View>
         
@@ -965,20 +954,12 @@ export const LearningPlaygroundScreen = () => {
                 width: '100%',
                 height: '100%',
                 flex: 1,
-                alignContent :'center',
-                justifyContent :'center',
-                marginTop:100,
-              
+                alignSelf: 'center',
                 transform: [
                   { scaleX: isMirrored ? -1 : 1 },
-                  { scaleX: 1.35 },
-                  { scaleY: 1.35 }, // Force stretch horizontally
                 ],
-               
-                // @ts-ignore RN Web
-                objectFit: 'fill',
               }}
-              resizeMode={ResizeMode.STRETCH}
+              resizeMode={ResizeMode.CONTAIN}
               shouldPlay={isPlaying}
               isLooping={isLooping}
               isMuted={isMuted}
@@ -1004,9 +985,7 @@ export const LearningPlaygroundScreen = () => {
               <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>
                 {breakdownData.title}
               </Text>
-              <TouchableOpacity onPress={handleFullScreenToggle}>
-                <MaterialIcons name="fullscreen-exit" size={24} color="white" />
-              </TouchableOpacity>
+
             </View>
             
             {/* Full Screen Bottom Controls */}

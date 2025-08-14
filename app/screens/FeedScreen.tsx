@@ -4,6 +4,7 @@ import { getFeed } from '@/infra/api/endpoints/feed.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
+import { ActionCards } from '@/components/ActionCards'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
 
@@ -57,6 +58,7 @@ export const FeedScreen = () => {
         ItemSeparatorComponent={() => <View style={{ height: 40 }} />}
         keyExtractor={item => item._id}
         renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
+        ListHeaderComponent={<ActionCards />}
         contentContainerStyle={{ paddingTop: headerHeight + headerMargin + 30, paddingBottom: 32 }}
         style={{ backgroundColor: theme.colors.background, flex: 1 }}
         onScroll={Animated.event(
