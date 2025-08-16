@@ -166,9 +166,9 @@ export const SignUpScreen: FC = () => {
         {/* Content Section */}
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
-            <MaterialIcons name="person-add" size={isDesktop ? 64 : 48} color={colors.tint} />
+            <MaterialIcons name="person-add" size={isDesktop ? 48 : 36} color={colors.tint} />
           </View>
-          <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
+          <Text text="Sign Up" preset="heading" style={themed($welcomeTitle)} />
         </View>
 
         {/* Form Section */}
@@ -270,20 +270,20 @@ const $screenContentContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.md,
   alignItems: 'center',
   justifyContent: 'flex-start',
-  paddingTop: spacing.xl,
+  paddingTop: spacing.sm, // Reduced from spacing.xl to spacing.sm
 })
 
 // Header Styles
 const $header: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   width: '100%',
   paddingHorizontal: spacing.md,
-  paddingVertical: spacing.xs,
+  paddingVertical: spacing.xxs, // Reduced from spacing.xs to spacing.xxs
   flexDirection: 'row',
   alignItems: 'center',
 })
 
 const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  padding: spacing.sm,
+  padding: spacing.xs, // Reduced from spacing.sm to spacing.xs
 })
 
 // Responsive Container Styles
@@ -317,18 +317,18 @@ const $tabletContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 // Content Section
 const $contentSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
-  paddingTop: spacing.lg,
+  paddingTop: spacing.sm, // Reduced from spacing.lg to spacing.sm
   paddingBottom: spacing.xxs,
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  width: 80,
-  height: 80,
-  borderRadius: 40,
+  width: 64, // Reduced from 80 to 64
+  height: 64, // Reduced from 80 to 64
+  borderRadius: 32, // Adjusted to match new size
   backgroundColor: 'rgba(244, 63, 94, 0.1)',
   justifyContent: 'center',
   alignItems: 'center',
-  marginBottom: spacing.lg,
+  marginBottom: spacing.md, // Reduced from spacing.lg to spacing.md
 })
 
 const $welcomeTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
@@ -336,7 +336,7 @@ const $welcomeTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontSize: 28,
   fontWeight: 'bold',
   textAlign: 'center',
-  marginBottom: spacing.xs,
+  marginBottom: spacing.xxs, // Reduced from spacing.xs to spacing.xxs
 })
 
 const $welcomeSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
@@ -348,11 +348,11 @@ const $welcomeSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
 // Form Section
 const $formSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flex: 1,
-  paddingTop: spacing.lg,
+  paddingTop: spacing.md, // Reduced from spacing.lg to spacing.md
 })
 
 const $inputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.lg,
+  marginBottom: spacing.md, // Reduced from spacing.lg to spacing.md
 })
 
 const $inputWrapper: ThemedStyle<ViewStyle> = ({ spacing }) => ({
