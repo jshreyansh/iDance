@@ -1,11 +1,16 @@
 import { FC } from "react"
-import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions } from "react-native"
+import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions, Image, ImageStyle } from "react-native"
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { Video, ResizeMode } from 'expo-av'
 
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
+import { HowItWorksSection } from "@/components/HowItWorksSection"
+import { AdvancedMovementIntelligence } from "@/components/AdvancedMovementIntelligence"
+import { PerfectForEveryMovementSection } from "@/components/PerfectForEveryMovementSection"
+import { JoinMovementRevolutionSection } from "@/components/JoinMovementRevolutionSection"
+import { Footer } from "@/components/Footer"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
@@ -37,7 +42,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         <Video
           source={{ uri: BACKGROUND_VIDEO_URL }}
           style={themed($backgroundVideo)}
-          resizeMode={ResizeMode.COVER}
+          resizeMode={ResizeMode.CONTAIN}
           shouldPlay
           isLooping
           isMuted
@@ -52,11 +57,15 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             intensity={theme.isDark ? 20 : 30}
             style={themed($headerBlur)}
           >
-            <View style={themed($headerContent)}>
-              <View style={themed($logoSection)}>
-                <MaterialIcons name="music-note" size={24} color={theme.colors.tint} />
-                <Text text="iDance" preset="subheading" style={themed($logoText)} />
-              </View>
+                      <View style={themed($headerContent)}>
+            <View style={themed($logoSection)}>
+              <Image 
+                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                style={themed($logoImage)}
+                resizeMode="contain"
+              />
+              <Text text="Soltura" preset="subheading" style={themed($logoText)} />
+            </View>
               <View style={themed($headerButtons)}>
                 <TouchableOpacity 
                   style={themed($headerButton)}
@@ -76,8 +85,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         ) : (
           <View style={themed($headerContent)}>
             <View style={themed($logoSection)}>
-              <MaterialIcons name="music-note" size={24} color={theme.colors.tint} />
-              <Text text="iDance" preset="subheading" style={themed($logoText)} />
+              <Image 
+                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                style={themed($logoImage)}
+                resizeMode="contain"
+              />
+              <Text text="Soltura" preset="heading" style={themed($logoText)} />
             </View>
             <View style={themed($headerButtons)}>
               <TouchableOpacity 
@@ -126,15 +139,15 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' }
               ]}
-              text="Turn your camera into an AI movement coach."
+              text="Steal the edge nobody sees"
               preset="heading"
             />
             <Text 
-              text="Fix your form, get a score, and share a 10-sec before/after that friends can beat."
-              preset="subheading" 
+              text="Soltura turns your camera into an AI movement coach—scores your form, fixes it fast, and tracks visible progress your circle can’t ignore"
+              preset="formLabel" 
               style={[
                 themed($heroSubheading),
-                isDesktop ? { fontSize: 24, lineHeight: 32, textAlign: 'left' } : { textAlign: 'left' }
+                isDesktop ? { fontSize: 18, lineHeight: 32, textAlign: 'left' } : { textAlign: 'left' }
               ]}
             />
             <View style={{ 
@@ -188,6 +201,38 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           </View>
         )}
 
+        {/* Spacing between Hero and How It Works */}
+        <View style={themed($sectionSpacing)} />
+        <View style={themed($sectionSpacing)} />
+
+        {/* How It Works Section */}
+        <HowItWorksSection />
+
+        {/* Spacing between How It Works and Advanced Movement Intelligence */}
+        <View style={themed($sectionSpacing)} />
+        <View style={themed($sectionSpacing)} />
+
+        {/* Advanced Movement Intelligence Section */}
+        <AdvancedMovementIntelligence />
+
+        {/* Spacing between Advanced Movement Intelligence and Perfect for Every Movement */}
+        <View style={themed($sectionSpacing)} />
+        <View style={themed($sectionSpacing)} />
+
+        {/* Perfect for Every Movement Section */}
+        <PerfectForEveryMovementSection />
+
+        {/* Spacing between Perfect for Every Movement and Join Movement Revolution */}
+        <View style={themed($sectionSpacing)} />
+
+        {/* Join Movement Revolution Section */}
+        <JoinMovementRevolutionSection />
+
+        {/* Spacing between Join Movement Revolution and Footer */}
+        <View style={themed($sectionSpacing)} />
+
+        {/* Footer */}
+        <Footer />
 
       </ScrollView>
     </Screen>
@@ -243,6 +288,7 @@ const $backgroundLayer: ThemedStyle<ViewStyle> = () => ({
 
 const $backgroundVideo: ThemedStyle<ViewStyle> = () => ({
   position: 'absolute',
+  
   top: 0,
   left: 0,
   right: 0,
@@ -289,10 +335,17 @@ const $logoSection: ThemedStyle<ViewStyle> = () => ({
   alignItems: 'center',
 })
 
+const $logoImage: ThemedStyle<ImageStyle> = () => ({
+  width: 42,
+  height: 42,
+  marginRight: 2,
+})
+
 const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  marginLeft: spacing.xs,
+  marginLeft: spacing.xxxs,
   color: colors.text,
   fontWeight: '600',
+  fontSize: 28,
 })
 
 const $headerButtons: ThemedStyle<ViewStyle> = () => ({
@@ -409,6 +462,10 @@ const $videoText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   fontWeight: '600',
   marginTop: spacing.sm,
   textAlign: 'center',
+})
+
+const $sectionSpacing: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  height: spacing.xxl,
 })
 
  

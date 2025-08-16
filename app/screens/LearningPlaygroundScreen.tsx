@@ -111,6 +111,7 @@ export const LearningPlaygroundScreen = () => {
   const [isFullScreen, setIsFullScreen] = useState(false)
   const [loopTimeout, setLoopTimeout] = useState<NodeJS.Timeout | null>(null)
   const [loopStepIndex, setLoopStepIndex] = useState<number | null>(null)
+  const [loadingTimeout, setLoadingTimeout] = useState<NodeJS.Timeout | null>(null)
   
   // Stable refs mirroring state to avoid stale closures during status updates
   const isLoopingRef = useRef<boolean>(false)
@@ -165,6 +166,9 @@ export const LearningPlaygroundScreen = () => {
       if (loopTimeout) {
         clearTimeout(loopTimeout)
       }
+      if (loadingTimeout) {
+        clearTimeout(loadingTimeout)
+      }
       // Reset all states when component unmounts
       setIsAutoAdvancing(false)
       setIsPlaying(false)
@@ -175,7 +179,7 @@ export const LearningPlaygroundScreen = () => {
       setShowBottomDrawer(false)
       setIsStepExpanded(false)
     }
-  }, [loopTimeout])
+  }, [loopTimeout, loadingTimeout])
 
   // Parse timestamps to seconds and create step info
   const parseSteps = (steps: DanceStep[]) => {
@@ -348,58 +352,71 @@ export const LearningPlaygroundScreen = () => {
 
   // Video status update handler
   const handleVideoStatusUpdate = (status: AVPlaybackStatus) => {
-    if (status.isLoaded) {
-      setIsPlaying(status.isPlaying)
-      setVideoDuration((status.durationMillis || 0) / 1000)
-      setCurrentTime((status.positionMillis || 0) / 1000)
-      
-      // Update highlighted step based on current playback time
-      if (stepInfo.length > 0) {
-        // Find the step whose range contains current time
-        const t = (status.positionMillis || 0) / 1000
-        const idx = stepInfo.findIndex(s => t >= s.startSeconds && t < s.endSeconds)
-        if (idx !== -1 && idx !== currentStepRef.current) {
-          currentStepRef.current = idx
-          setCurrentStep(idx)
+    try {
+      if (status.isLoaded) {
+        // Clear loading state once video is loaded
+        if (videoLoading) {
+          setVideoLoading(false)
         }
-      }
-
-      // Handle step completion for looping (ref-based, reentrancy-safe)
-      if (isLoopingRef.current && loopStepIndexRef.current !== null) {
-        const step = stepInfo[loopStepIndexRef.current]
-        if (step && typeof status.positionMillis === 'number') {
-          const posMs = status.positionMillis
-          const startMs = step.startSeconds * 1000
-          const endMs = step.endSeconds * 1000
-          const epsilon = 120 // ms window near the end/start
-
-          // Reset the loop gate shortly after we re-enter the step start
-          if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
-            hasJustLoopedRef.current = false
+        
+        setIsPlaying(status.isPlaying)
+        setVideoDuration((status.durationMillis || 0) / 1000)
+        setCurrentTime((status.positionMillis || 0) / 1000)
+        
+        // Update highlighted step based on current playback time
+        if (stepInfo.length > 0) {
+          // Find the step whose range contains current time
+          const t = (status.positionMillis || 0) / 1000
+          const idx = stepInfo.findIndex(s => t >= s.startSeconds && t < s.endSeconds)
+          if (idx !== -1 && idx !== currentStepRef.current) {
+            currentStepRef.current = idx
+            setCurrentStep(idx)
           }
+        }
 
-          // When at or past the end window and not just looped, jump back
-          if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
-            hasJustLoopedRef.current = true
-            // Atomically set position and keep playing with the same rate
-            videoRef.current?.setStatusAsync({
-              positionMillis: startMs,
-              shouldPlay: true,
-              rate: playbackRateRef.current,
-              shouldCorrectPitch: true,
-            }).catch(() => {
-              // If setStatusAsync fails, disable loop to avoid stuck state
-              setIsLooping(false)
-              setLoopStepIndex(null)
+        // Handle step completion for looping (ref-based, reentrancy-safe)
+        if (isLoopingRef.current && loopStepIndexRef.current !== null) {
+          const step = stepInfo[loopStepIndexRef.current]
+          if (step && typeof status.positionMillis === 'number') {
+            const posMs = status.positionMillis
+            const startMs = step.startSeconds * 1000
+            const endMs = step.endSeconds * 1000
+            const epsilon = 120 // ms window near the end/start
+
+            // Reset the loop gate shortly after we re-enter the step start
+            if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
               hasJustLoopedRef.current = false
-            })
+            }
+
+            // When at or past the end window and not just looped, jump back
+            if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
+              hasJustLoopedRef.current = true
+              // Atomically set position and keep playing with the same rate
+              videoRef.current?.setStatusAsync({
+                positionMillis: startMs,
+                shouldPlay: true,
+                rate: playbackRateRef.current,
+                shouldCorrectPitch: true,
+              }).catch((error) => {
+                console.error('Loop setStatusAsync failed:', error)
+                // If setStatusAsync fails, disable loop to avoid stuck state
+                setIsLooping(false)
+                setLoopStepIndex(null)
+                hasJustLoopedRef.current = false
+              })
+            }
           }
         }
+      } else if (status.error) {
+        console.error('Video error:', status.error)
+        setVideoLoading(false)
+        setIsAutoAdvancing(false) // Reset flag on error
+        setError('Failed to load video')
       }
-    } else if (status.error) {
-      console.error('Video error:', status.error)
-      setIsAutoAdvancing(false) // Reset flag on error
-      setError('Failed to load video')
+    } catch (error) {
+      console.error('Error in handleVideoStatusUpdate:', error)
+      setVideoLoading(false)
+      setIsAutoAdvancing(false)
     }
   }
 
@@ -629,8 +646,6 @@ export const LearningPlaygroundScreen = () => {
             position: 'relative',
             overflow: 'hidden',
             zIndex: isFullScreen ? 1000 : 1,
-            justifyContent: 'center',
-            alignItems: 'center',
           }}>
           
           {/* Gradient Overlay for Step Info */}
@@ -744,10 +759,12 @@ export const LearningPlaygroundScreen = () => {
             ref={videoRef}
             source={{ uri: breakdownData.playable_video_url }}
             style={{ 
-              width: '100%',
-              height: '100%',
-              flex: 1,
-              alignSelf: 'center',
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              bottom: 0,
+              right: 0,
+              backgroundColor: '#000',
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
               ],
@@ -758,11 +775,29 @@ export const LearningPlaygroundScreen = () => {
             isMuted={isMuted}
             rate={playbackRate}
             onPlaybackStatusUpdate={handleVideoStatusUpdate}
-            onLoadStart={() => setVideoLoading(true)}
-            onLoad={() => setVideoLoading(false)}
+            onLoadStart={() => {
+              setVideoLoading(true)
+              // Set a timeout to prevent hanging on loading
+              const timeout = setTimeout(() => {
+                setVideoLoading(false)
+                setError('Video loading timeout')
+              }, 30000) // 30 second timeout
+              setLoadingTimeout(timeout)
+            }}
+            onLoad={() => {
+              setVideoLoading(false)
+              if (loadingTimeout) {
+                clearTimeout(loadingTimeout)
+                setLoadingTimeout(null)
+              }
+            }}
             onError={(error) => {
               console.error('Video error:', error)
               setVideoLoading(false)
+              if (loadingTimeout) {
+                clearTimeout(loadingTimeout)
+                setLoadingTimeout(null)
+              }
               setError('Failed to load video')
             }}
             useNativeControls={false}
@@ -951,10 +986,12 @@ export const LearningPlaygroundScreen = () => {
               ref={videoRef}
               source={{ uri: breakdownData.playable_video_url }}
               style={{ 
-                width: '100%',
-                height: '100%',
-                flex: 1,
-                alignSelf: 'center',
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                bottom: 0,
+                right: 0,
+                backgroundColor: '#000',
                 transform: [
                   { scaleX: isMirrored ? -1 : 1 },
                 ],

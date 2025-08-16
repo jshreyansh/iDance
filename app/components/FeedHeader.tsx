@@ -41,7 +41,7 @@ export const FeedHeader: React.FC = () => {
         />
       </Svg>
       <View style={[styles.headerContainer, { paddingTop: topPadding }]}> 
-        <Text style={[styles.title, { color: theme.colors.text }]}>iMove</Text>
+        <Text style={[styles.title, { color: theme.colors.text }]}>Soltura</Text>
         <TouchableOpacity 
           style={styles.iconButton}
           onPress={() => navigation.navigate('NewPost')}

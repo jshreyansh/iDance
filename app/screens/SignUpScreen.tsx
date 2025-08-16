@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, View, Dimensions, TouchableOpacity } from "react-native"
+import { TextInput, TextStyle, ViewStyle, View, Dimensions, TouchableOpacity, Platform } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -15,6 +15,7 @@ import { useAuth } from "@/context/AuthContext"
 import { getUserInfo } from "@/infra/api/endpoints/auth.api"
 import { Alert } from "react-native"
 import { useGoogleAuth } from "@/utils/useGoogleAuth"
+import { useResponsive } from "@/utils/useResponsive"
 import { MaterialIcons } from '@expo/vector-icons'
 
 export const SignUpScreen: FC = () => {
@@ -35,6 +36,9 @@ export const SignUpScreen: FC = () => {
     themed,
     theme: { colors },
   } = useAppTheme()
+
+  // Get responsive breakpoints
+  const { isDesktop, isTablet, screenWidth, screenHeight } = useResponsive()
 
   const PasswordRightAccessory: ComponentType<TextFieldAccessoryProps> = useMemo(
     () =>
@@ -137,106 +141,115 @@ export const SignUpScreen: FC = () => {
     }
   }
 
-  const screenHeight = Dimensions.get('window').height
-
   return (
     <Screen
       preset="auto"
       contentContainerStyle={themed($screenContentContainer)}
       safeAreaEdges={["top", "bottom"]}
     >
-      {/* Header Section */}
-      <View style={themed($headerSection)}>
+      {/* Header */}
+      <View style={themed($header)}>
         <TouchableOpacity 
           style={themed($backButton)}
-          onPress={() => navigation.navigate('Landing')}
+          onPress={() => navigation.navigate('Login')}
         >
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <View style={themed($logoContainer)}>
-          <MaterialIcons name="person-add" size={48} color={colors.tint} />
-        </View>
-        <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
       </View>
 
-      {/* Form Section */}
-      <View style={themed($formSection)}>
-        <View style={themed($inputContainer)}>
-          <View style={themed($inputWrapper)}>
-            <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
-            <TextField
-              value={email}
-              onChangeText={setEmail}
-              containerStyle={themed($textField)}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              label="Email"
-              placeholder="Enter your email"
-              onSubmitEditing={() => passwordInput.current?.focus()}
-            />
+      {/* Responsive Container */}
+      <View style={[
+        themed($responsiveContainer),
+        isDesktop && themed($desktopContainer),
+        isTablet && themed($tabletContainer)
+      ]}>
+        {/* Content Section */}
+        <View style={themed($contentSection)}>
+          <View style={themed($logoContainer)}>
+            <MaterialIcons name="person-add" size={isDesktop ? 64 : 48} color={colors.tint} />
           </View>
-
-          <View style={themed($inputWrapper)}>
-            <MaterialIcons name="lock" size={20} color={colors.textDim} style={themed($inputIcon)} />
-            <TextField
-              ref={passwordInput}
-              value={password}
-              onChangeText={setPassword}
-              containerStyle={themed($textField)}
-              autoCapitalize="none"
-              autoComplete="password"
-              autoCorrect={false}
-              secureTextEntry={isPasswordHidden}
-              label="Password"
-              placeholder="Enter your password"
-              onSubmitEditing={signUp}
-              RightAccessory={PasswordRightAccessory}
-            />
-          </View>
+          <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
         </View>
 
-        <Button
-          testID="signup-button"
-          text="Create Account"
-          style={themed($primaryButton)}
-          preset="reversed"
-          onPress={signUp}
-        />
+        {/* Form Section */}
+        <View style={themed($formSection)}>
+          <View style={themed($inputContainer)}>
+            <View style={themed($inputWrapper)}>
+              <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
+              <TextField
+                value={email}
+                onChangeText={setEmail}
+                containerStyle={themed($textField)}
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                keyboardType="email-address"
+                label="Email"
+                placeholder="Enter your email"
+                onSubmitEditing={() => passwordInput.current?.focus()}
+              />
+            </View>
 
-        <View style={themed($dividerContainer)}>
-          <View style={themed($divider)} />
-          <Text text="or continue with" style={themed($dividerText)} />
-          <View style={themed($divider)} />
-        </View>
+            <View style={themed($inputWrapper)}>
+              <MaterialIcons name="lock" size={20} color={colors.textDim} style={themed($inputIcon)} />
+              <TextField
+                ref={passwordInput}
+                value={password}
+                onChangeText={setPassword}
+                containerStyle={themed($textField)}
+                autoCapitalize="none"
+                autoComplete="password"
+                autoCorrect={false}
+                secureTextEntry={isPasswordHidden}
+                label="Password"
+                placeholder="Enter your password"
+                onSubmitEditing={signUp}
+                RightAccessory={PasswordRightAccessory}
+              />
+            </View>
+          </View>
 
-        <Button
-          testID="google-signin-button"
-          text={googleLoading ? "Loading..." : "Continue with Google"}
-          style={themed($googleButton)}
-          textStyle={themed($googleButtonText)}
-          preset="default"
-          disabled={googleLoading}
-          onPress={onGooglePress}
-        />
-
-        <View style={themed($loginContainer)}>
-          <Text text="Already have an account? " style={themed($loginText)} />
           <Button
-            testID="go-to-login-button"
-            text="Sign In"
-            style={themed($loginButton)}
-            textStyle={themed($loginButtonText)}
-            preset="default"
-            onPress={() => navigation.navigate('Login')}
+            testID="signup-button"
+            text="Create Account"
+            style={themed($primaryButton)}
+            preset="reversed"
+            onPress={signUp}
           />
-        </View>
-      </View>
 
-      {response && (
-        <Text text={`Response:\n${response}`} style={themed($responseText)} />
-      )}
+          <View style={themed($dividerContainer)}>
+            <View style={themed($divider)} />
+            <Text text="or continue with" style={themed($dividerText)} />
+            <View style={themed($divider)} />
+          </View>
+
+          <Button
+            testID="google-signin-button"
+            text={googleLoading ? "Loading..." : "Continue with Google"}
+            style={themed($googleButton)}
+            textStyle={themed($googleButtonText)}
+            preset="default"
+            disabled={googleLoading}
+            onPress={onGooglePress}
+          />
+
+          <View style={themed($loginContainer)}>
+            <Text text="Already have an account? " style={themed($loginText)} />
+            <Button
+              testID="go-to-login-button"
+              text="Sign In"
+              style={themed($loginButton)}
+              textStyle={themed($loginButtonText)}
+              preset="default"
+              onPress={() => navigation.navigate('Login')}
+            />
+          </View>
+        </View>
+
+        {response && (
+          <Text text={`Response:\n${response}`} style={themed($responseText)} />
+        )}
+      </View>
       
       <ErrorModal
         visible={showErrorModal}
@@ -254,22 +267,58 @@ export const SignUpScreen: FC = () => {
 
 const $screenContentContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flex: 1,
-  paddingHorizontal: spacing.lg,
+  paddingHorizontal: spacing.md,
+  alignItems: 'center',
+  justifyContent: 'flex-start',
+  paddingTop: spacing.xl,
 })
 
-// Header Section
-const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+// Header Styles
+const $header: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: '100%',
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.xs,
+  flexDirection: 'row',
   alignItems: 'center',
-  paddingTop: spacing.xxl,
-  paddingBottom: spacing.xxs,
-  position: 'relative',
 })
 
 const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  position: 'absolute',
-  top: spacing.xl,
-  left: spacing.lg,
-  zIndex: 1,
+  padding: spacing.sm,
+})
+
+// Responsive Container Styles
+const $responsiveContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: '100%',
+  maxWidth: 400,
+  minHeight: 500,
+})
+
+const $desktopContainer: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  maxWidth: 450,
+  paddingHorizontal: spacing.xl,
+  paddingVertical: spacing.xl,
+  borderRadius: 16,
+  backgroundColor: colors.background,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 8 },
+  shadowOpacity: 0.1,
+  shadowRadius: 24,
+  elevation: 8,
+  borderWidth: 1,
+  borderColor: colors.border,
+})
+
+const $tabletContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  maxWidth: 500,
+  paddingHorizontal: spacing.xl,
+  paddingVertical: spacing.lg,
+})
+
+// Content Section
+const $contentSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  paddingTop: spacing.lg,
+  paddingBottom: spacing.xxs,
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({

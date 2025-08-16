@@ -463,7 +463,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
 
         {/* Dance Breakdowns Section */}
         <View style={themed($trendyVideosSection)}>
-          <Text preset="subheading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} />
+          {/* <Text preset="subheading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} /> */}
           
           {breakdownsLoading ? (
             <View style={{ paddingVertical: 20, alignItems: 'center' }}>
