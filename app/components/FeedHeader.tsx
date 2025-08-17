@@ -1,5 +1,5 @@
 import React from 'react'
-import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native'
+import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/context'
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
@@ -7,6 +7,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons'
 import { useNavigation } from '@react-navigation/native'
 import { AppStackParamList } from '@/navigators/AppNavigator'
 import { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import { FeedProfileSection } from './FeedProfileSection'
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 
@@ -17,7 +18,7 @@ export const FeedHeader: React.FC = () => {
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
   const topPadding = insets.top || (Platform.OS === 'android' ? 24 : 44)
-  const totalHeight = topPadding + 60 // Header content height
+  const totalHeight = topPadding + 120 // Increased height to accommodate profile section
 
   return (
     <View style={{ position: 'relative' }}>
@@ -41,13 +42,16 @@ export const FeedHeader: React.FC = () => {
         />
       </Svg>
       <View style={[styles.headerContainer, { paddingTop: topPadding }]}> 
-        <Text style={[styles.title, { color: theme.colors.text }]}>Soltura</Text>
-        <TouchableOpacity 
-          style={styles.iconButton}
-          onPress={() => navigation.navigate('NewPost')}
-        >
-          <MaterialIcons name="add" size={32} color={theme.colors.tint} />
-        </TouchableOpacity>
+        {/* Profile Section with Add Button */}
+        <View style={styles.profileRow}>
+          <FeedProfileSection />
+          <TouchableOpacity 
+            style={styles.iconButton}
+            onPress={() => navigation.navigate('NewPost')}
+          >
+            <MaterialIcons name="add" size={32} color={theme.colors.tint} />
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   )
@@ -56,20 +60,22 @@ export const FeedHeader: React.FC = () => {
 const styles = StyleSheet.create({
   headerContainer: {
     width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
     paddingBottom: 16,
     paddingHorizontal: 20,
     position: 'relative',
     overflow: 'hidden',
   },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    position: 'relative',
-    zIndex: 2,
+  profileRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    marginTop: 8,
   },
   iconButton: {
     padding: 4,

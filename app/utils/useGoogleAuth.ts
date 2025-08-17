@@ -40,7 +40,16 @@ const loadGoogleIdentityServices = () => {
   })
 }
 
-
+// Debug function to check Google configuration
+const debugGoogleConfig = () => {
+  console.log('🔧 Debug Google Config:', {
+    platform: Platform.OS,
+    hasGoogle: !!window.google,
+    hasAccounts: !!(window.google?.accounts),
+    hasOAuth2: !!(window.google?.accounts?.oauth2),
+    clientId: Config.googleAuth.webClientId,
+  })
+}
 
 // Enhanced user interface matching backend response
 export interface GoogleUser {
@@ -113,11 +122,6 @@ export const useGoogleAuth = () => {
     try {
       console.log('🚀 Starting Google Sign-In...')
       
-      // Skip request validation for now and try direct approach
-      console.log('🔍 Attempting Google auth without request validation...')
-      
-      console.log('🔍 Request is ready, proceeding with auth...')
-      
       if (Platform.OS === 'web') {
         // Use Google Identity Services for web
         console.log('🌐 Using Google Identity Services for web')
@@ -125,90 +129,82 @@ export const useGoogleAuth = () => {
           // Load Google Identity Services
           await loadGoogleIdentityServices()
           
+          // Debug configuration
+          debugGoogleConfig()
+          
           if (!window.google) {
             return { success: false, error: 'Google Identity Services not available' }
           }
           
-          // Use OAuth2 with ID token request
-          const client = window.google.accounts.oauth2.initTokenClient({
-            client_id: Config.googleAuth.webClientId,
-            scope: 'openid profile email',
-            response_type: 'token id_token',
-            callback: async (response: any) => {
-              console.log('✅ Google Identity Services callback:', response)
-              console.log('🔍 Token types:', {
-                hasIdToken: !!response.id_token,
-                hasAccessToken: !!response.access_token,
-                idTokenStarts: response.id_token?.substring(0, 20),
-                accessTokenStarts: response.access_token?.substring(0, 20),
-              })
-              
-              if (response.id_token) {
-                try {
-                  // ✅ CORRECT: Send the ID token
-                  const backendResponse = await googleLogin({
-                    idToken: response.id_token,        // ✅ ID token (JWT)
-                    accessToken: response.access_token || response.id_token,
-                  })
-                  
-                  if (backendResponse.access_token) {
-                    await saveToken(backendResponse.access_token)
-                    setAuthToken(backendResponse.access_token)
-                    setIsGoogleUser(true)
-                    
-                    const userData = {
-                      id: backendResponse.user_id,
-                      email: backendResponse.user.email,
-                      name: backendResponse.user.name,
-                      picture: backendResponse.user.picture,
-                      email_verified: backendResponse.user.email_verified,
-                      gender: backendResponse.user.gender,
-                      birthYear: backendResponse.user.birthYear,
-                      phone: backendResponse.user.phone,
-                      location: backendResponse.user.location,
-                    }
-                    
-                    await saveUserData(userData)
-                    setAuthEmail(backendResponse.user.email)
-                    setUser(userData)
-                    
-                    // Resolve the promise with success
-                    if ((window as any).googleAuthResolve) {
-                      (window as any).googleAuthResolve({ success: true, user: userData })
-                    }
-                  } else {
-                    if ((window as any).googleAuthResolve) {
-                      (window as any).googleAuthResolve({ success: false, error: 'Backend authentication failed' })
-                    }
-                  }
-                } catch (error: any) {
-                  console.error('❌ Backend auth error:', error)
-                  if ((window as any).googleAuthResolve) {
-                    (window as any).googleAuthResolve({ success: false, error: `Backend auth failed: ${error.message}` })
-                  }
-                }
-                              } else {
-                  console.error('❌ Missing ID token:', {
-                    hasIdToken: !!response.id_token,
-                    hasAccessToken: !!response.access_token,
-                  })
-                  if ((window as any).googleAuthResolve) {
-                    (window as any).googleAuthResolve({ 
-                      success: false, 
-                      error: 'Missing ID token. Please try again.' 
-                    })
-                  }
-                }
-            },
-          })
+          if (!window.google.accounts?.oauth2) {
+            return { success: false, error: 'Google OAuth2 not available' }
+          }
           
-          // Request tokens
-          client.requestAccessToken()
-          
-          // Return a promise that will be resolved by the callback
+          // Use OAuth2 flow with better error handling
           return new Promise<GoogleAuthResponse>((resolve) => {
-            // Store the resolve function to be called by the callback
-            ;(window as any).googleAuthResolve = resolve
+            // Add timeout to prevent hanging
+            const timeout = setTimeout(() => {
+              resolve({ success: false, error: 'Authentication timeout. Please try again.' })
+            }, 30000) // 30 seconds timeout
+            
+            const client = window.google.accounts.oauth2.initTokenClient({
+              client_id: Config.googleAuth.webClientId,
+              scope: 'openid profile email',
+              response_type: 'token id_token',
+              prompt: 'select_account',
+              callback: async (response: any) => {
+                clearTimeout(timeout)
+                console.log('✅ Google Identity Services callback:', response)
+                
+                // Check if we have either id_token or access_token
+                if (response.id_token || response.access_token) {
+                  try {
+                    // Use id_token if available, otherwise use access_token
+                    const tokenToSend = response.id_token || response.access_token
+                    
+                    const backendResponse = await googleLogin({
+                      idToken: tokenToSend,
+                      accessToken: response.access_token || tokenToSend,
+                    })
+                    
+                    if (backendResponse.access_token) {
+                      await saveToken(backendResponse.access_token)
+                      setAuthToken(backendResponse.access_token)
+                      setIsGoogleUser(true)
+                      
+                      const userData = {
+                        id: backendResponse.user_id,
+                        email: backendResponse.user.email,
+                        name: backendResponse.user.name,
+                        picture: backendResponse.user.picture,
+                        email_verified: backendResponse.user.email_verified,
+                        gender: backendResponse.user.gender,
+                        birthYear: backendResponse.user.birthYear,
+                        phone: backendResponse.user.phone,
+                        location: backendResponse.user.location,
+                      }
+                      
+                      await saveUserData(userData)
+                      setAuthEmail(backendResponse.user.email)
+                      setUser(userData)
+                      
+                      resolve({ success: true, user: userData })
+                    } else {
+                      resolve({ success: false, error: 'Backend authentication failed' })
+                    }
+                  } catch (error: any) {
+                    console.error('❌ Backend auth error:', error)
+                    resolve({ success: false, error: `Backend auth failed: ${error.message}` })
+                  }
+                } else {
+                  console.error('❌ Missing both ID token and access token')
+                  resolve({ success: false, error: 'Missing authentication tokens. Please try again.' })
+                }
+              },
+            })
+            
+            // Request tokens
+            client.requestAccessToken()
           })
         } catch (error: any) {
           console.error('❌ Google Identity Services error:', error)
@@ -295,10 +291,30 @@ export const useGoogleAuth = () => {
     } finally {
       setIsLoading(false)
     }
-      }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+  }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+
+  // Test function to debug Google configuration
+  const testGoogleConfig = useCallback(async () => {
+    console.log('🧪 Testing Google Configuration...')
+    debugGoogleConfig()
+    
+    if (Platform.OS === 'web') {
+      await loadGoogleIdentityServices()
+      debugGoogleConfig()
+    }
+    
+    return {
+      platform: Platform.OS,
+      hasGoogle: !!window.google,
+      hasAccounts: !!(window.google?.accounts),
+      hasOAuth2: !!(window.google?.accounts?.oauth2),
+      clientId: Config.googleAuth.webClientId,
+    }
+  }, [])
 
   return {
     handleGoogleSignIn,
+    testGoogleConfig,
     isLoading: isLoading || !request,
   }
 } 

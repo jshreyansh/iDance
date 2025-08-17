@@ -18,6 +18,7 @@ import { removeToken, removeUserData } from '@/infra/storage/tokenStorage'
 import { useGoogleAuth } from "@/utils/useGoogleAuth"
 import { useResponsive } from "@/utils/useResponsive"
 import { MaterialIcons } from '@expo/vector-icons'
+import { runGoogleAuthTests } from "@/utils/testGoogleConfig"
 
 interface LoginScreenProps extends AppStackScreenProps<"Login"> {}
 
@@ -133,6 +134,18 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
     }
   }
 
+  const onDebugPress = async () => {
+    try {
+      console.log('🔍 Running Google Auth Debug Tests...')
+      const results = await runGoogleAuthTests()
+      console.log('📊 Debug Results:', results)
+      Alert.alert('Debug Results', JSON.stringify(results, null, 2))
+    } catch (error: any) {
+      console.error('Debug error:', error)
+      Alert.alert('Debug Error', error.message)
+    }
+  }
+
   return (
     <Screen
       preset="auto"
@@ -165,6 +178,24 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
+          <Button
+            testID="google-signin-button"
+            text={googleLoading ? "Loading..." : "Continue with Google"}
+            style={themed($googleButton)}
+            textStyle={themed($googleButtonText)}
+            preset="default"
+            disabled={googleLoading}
+            onPress={onGooglePress}
+          />
+
+          
+
+          <View style={themed($dividerContainer)}>
+            <View style={themed($divider)} />
+            <Text text="or sign in manually" style={themed($dividerText)} />
+            <View style={themed($divider)} />
+          </View>
+
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
               <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
@@ -207,22 +238,6 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             style={themed($primaryButton)}
             preset="reversed"
             onPress={login}
-          />
-
-          <View style={themed($dividerContainer)}>
-            <View style={themed($divider)} />
-            <Text text="or continue with" style={themed($dividerText)} />
-            <View style={themed($divider)} />
-          </View>
-
-          <Button
-            testID="google-signin-button"
-            text={googleLoading ? "Loading..." : "Continue with Google"}
-            style={themed($googleButton)}
-            textStyle={themed($googleButtonText)}
-            preset="default"
-            disabled={googleLoading}
-            onPress={onGooglePress}
           />
 
           <View style={themed($signUpContainer)}>
@@ -406,6 +421,19 @@ const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.text,
   fontWeight: '600',
+})
+
+const $debugButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  marginBottom: spacing.xxs,
+  backgroundColor: colors.error,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+})
+
+const $debugButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.background,
+  fontWeight: '500',
+  fontSize: 12,
 })
 
 const $signUpContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({

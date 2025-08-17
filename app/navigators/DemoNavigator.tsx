@@ -139,17 +139,16 @@ export function DemoNavigator() {
           }}
         />
 
-        {/* <Tab.Screen
+        <Tab.Screen
           name="Record"
           component={RecordScreen}
           options={{
-            tabBarLabel: 'Record',
+            tabBarLabel: 'AI Coach',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="videocam" color={focused ? colors.tint : colors.tintInactive} size={36} />
+              <MaterialIcons name="psychology" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
-            tabBarStyle: { display: 'none' },
           }}
-        /> */}
+        />
 
         <Tab.Screen
           name="DemoPodcastList"

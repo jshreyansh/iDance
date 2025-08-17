@@ -201,7 +201,7 @@ const $mainContentDesktop: ThemedStyle<ViewStyle> = () => ({
 
 const $mainContentMobile: ThemedStyle<ViewStyle> = () => ({
   flexDirection: 'column',
-  alignItems: 'stretch',
+  alignItems: 'flex-start',
   gap: 32,
 })
 
@@ -210,7 +210,7 @@ const $companySection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flex: 1,
   maxWidth: 300,
   gap: spacing.md,
-  alignItems: 'center',
+  alignItems: 'flex-start',
 })
 
 const $logoSection: ThemedStyle<ViewStyle> = () => ({
@@ -234,7 +234,7 @@ const $companyDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.textDim,
   fontSize: 14,
   lineHeight: 20,
-  textAlign: 'center',
+  textAlign: 'left',
 })
 
 const $socialIcons: ThemedStyle<ViewStyle> = () => ({
@@ -255,7 +255,7 @@ const $socialButton: ThemedStyle<ViewStyle> = ({ colors }) => ({
 const $linksSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   gap: spacing.sm,
   minWidth: 120,
-  alignItems: 'center',
+  alignItems: 'flex-start',
 })
 
 const $sectionTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
@@ -278,7 +278,7 @@ const $linkText: ThemedStyle<TextStyle> = ({ colors }) => ({
 const $newsletterSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   gap: spacing.sm,
   maxWidth: 300,
-  alignItems: 'center',
+  alignItems: 'flex-start',
 })
 
 const $newsletterDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
@@ -399,5 +399,5 @@ const $statusDot: ThemedStyle<ViewStyle> = ({ colors }) => ({
   width: 8,
   height: 8,
   borderRadius: 4,
-  backgroundColor: colors.palette.green500,
+  backgroundColor: '#10B981',
 }) 

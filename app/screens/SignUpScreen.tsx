@@ -173,6 +173,22 @@ export const SignUpScreen: FC = () => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
+          <Button
+            testID="google-signin-button"
+            text={googleLoading ? "Loading..." : "Continue with Google"}
+            style={themed($googleButton)}
+            textStyle={themed($googleButtonText)}
+            preset="default"
+            disabled={googleLoading}
+            onPress={onGooglePress}
+          />
+
+          <View style={themed($dividerContainer)}>
+            <View style={themed($divider)} />
+            <Text text="or sign up manually" style={themed($dividerText)} />
+            <View style={themed($divider)} />
+          </View>
+
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
               <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
@@ -215,22 +231,6 @@ export const SignUpScreen: FC = () => {
             style={themed($primaryButton)}
             preset="reversed"
             onPress={signUp}
-          />
-
-          <View style={themed($dividerContainer)}>
-            <View style={themed($divider)} />
-            <Text text="or continue with" style={themed($dividerText)} />
-            <View style={themed($divider)} />
-          </View>
-
-          <Button
-            testID="google-signin-button"
-            text={googleLoading ? "Loading..." : "Continue with Google"}
-            style={themed($googleButton)}
-            textStyle={themed($googleButtonText)}
-            preset="default"
-            disabled={googleLoading}
-            onPress={onGooglePress}
           />
 
           <View style={themed($loginContainer)}>
