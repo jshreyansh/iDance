@@ -88,6 +88,12 @@ export const useGoogleAuth = () => {
       "profile", 
       "email",
     ],
+    // Add redirect URI for production
+    redirectUri: Platform.OS === 'web' 
+      ? (__DEV__ 
+          ? 'http://localhost:8081' 
+          : 'https://androidbuild.d27rf5148zvtld.amplifyapp.com')
+      : undefined,
     // Extended scopes (add back after adding test users):
     // "https://www.googleapis.com/auth/user.birthday.read",
     // "https://www.googleapis.com/auth/user.gender.read", 
