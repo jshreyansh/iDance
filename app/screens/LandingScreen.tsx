@@ -139,7 +139,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' }
               ]}
-              text="Steal the edge nobody sees"
+              text="Worlds First Ai dance and fitness Studio"
               preset="heading"
             />
             <Text 
@@ -175,7 +175,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($trustText),
                 isDesktop ? { textAlign: 'left' } : { textAlign: 'left' }
               ]}>
-                10,000+ challenges joined • 87 countries • 4.8★ early users
+                10,000+ challenges • Curated Dance Library 
               </Text>
             </View>
           </View>
@@ -183,10 +183,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           {/* Desktop Video Demo Section */}
           {isDesktop && (
             <View style={themed($videoSection)}>
-              <View style={themed($videoPlaceholder)}>
-                <MaterialIcons name="play-circle-filled" size={64} color="#ffffff" />
-                <Text style={themed($videoText)}>Watch Demo</Text>
-              </View>
+              <Image 
+                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo123.png" }}
+                style={themed($demoImage)}
+                resizeMode="contain"
+              />
             </View>
           )}
         </View>
@@ -194,10 +195,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         {/* Mobile Video Demo - appears after hero content */}
         {!isDesktop && (
           <View style={themed($mobileVideoSection)}>
-            <View style={themed($videoPlaceholder)}>
-              <MaterialIcons name="play-circle-filled" size={48} color="#ffffff" />
-              <Text style={themed($videoText)}>Watch Demo</Text>
-            </View>
+            <Image 
+              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo123.png" }}
+              style={themed($mobileDemoImage)}
+              resizeMode="contain"
+            />
           </View>
         )}
 
@@ -462,6 +464,20 @@ const $videoText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   fontWeight: '600',
   marginTop: spacing.sm,
   textAlign: 'center',
+})
+
+const $demoImage: ThemedStyle<ImageStyle> = () => ({
+  width: '100%',
+  height: 400,
+  borderRadius: 12,
+  maxWidth: 480,
+})
+
+const $mobileDemoImage: ThemedStyle<ImageStyle> = () => ({
+  width: '100%',
+  height: 300,
+  borderRadius: 12,
+  maxWidth: 400,
 })
 
 const $sectionSpacing: ThemedStyle<ViewStyle> = ({ spacing }) => ({

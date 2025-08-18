@@ -28,8 +28,8 @@ interface HowItWorksSectionProps {
 const defaultSteps: StepData[] = [
   {
     number: 1,
-    title: "Set Up Your Camera",
-    description: "Position your device anywhere and let our AI capture your movements with any camera - no special equipment needed!",
+    title: "Set Camera or Add video",
+    description: "let our AI capture your movements with any camera or add video from your library - no special equipment needed!",
     icon: "camera-alt",
     gradientColors: ['#F43F5E', '#E91E63'] as [string, string],
     numberColor: '#F43F5E',

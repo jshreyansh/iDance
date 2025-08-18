@@ -112,6 +112,7 @@ export const LearningPlaygroundScreen = () => {
   const [loopTimeout, setLoopTimeout] = useState<NodeJS.Timeout | null>(null)
   const [loopStepIndex, setLoopStepIndex] = useState<number | null>(null)
   const [loadingTimeout, setLoadingTimeout] = useState<NodeJS.Timeout | null>(null)
+  const [videoNaturalSize, setVideoNaturalSize] = useState<{ width: number; height: number } | null>(null)
   
   // Stable refs mirroring state to avoid stale closures during status updates
   const isLoopingRef = useRef<boolean>(false)
@@ -586,10 +587,13 @@ export const LearningPlaygroundScreen = () => {
   const screenWidth = Dimensions.get('window').width
   const screenHeight = Dimensions.get('window').height
   
-  // Calculate available space for video after reserving space for controls
-  const getVideoHeight = () => {
+  // Calculate video dimensions with proper aspect ratio
+  const getVideoDimensions = () => {
     if (isFullScreen) {
-      return screenHeight
+      return {
+        width: screenWidth,
+        height: screenHeight,
+      }
     }
     
     // Reserve space for controls: header + video controls + timeline + step dots
@@ -599,14 +603,46 @@ export const LearningPlaygroundScreen = () => {
     const stepDotsHeight = 50 // Step navigation dots
     const reservedSpace = headerHeight + videoControlsHeight + timelineHeight + stepDotsHeight
     
-    // Calculate available height for video
+    // Calculate available space
+    const availableWidth = screenWidth
     const availableHeight = screenHeight - reservedSpace
     const minVideoHeight = screenHeight * 0.5 // Minimum 50% of screen height
     
-    return Math.max(availableHeight, minVideoHeight)
+    // If we have the video's natural size, use it to calculate proper dimensions
+    if (videoNaturalSize && videoNaturalSize.width > 0 && videoNaturalSize.height > 0) {
+      const videoAspectRatio = videoNaturalSize.width / videoNaturalSize.height
+      
+      // Calculate dimensions that fit within available space while maintaining aspect ratio
+      let videoWidth = availableWidth
+      let videoHeight = videoWidth / videoAspectRatio
+      
+      // If height is too tall, scale down based on height
+      if (videoHeight > availableHeight) {
+        videoHeight = availableHeight
+        videoWidth = videoHeight * videoAspectRatio
+      }
+      
+      // Ensure minimum height
+      if (videoHeight < minVideoHeight) {
+        videoHeight = minVideoHeight
+        videoWidth = videoHeight * videoAspectRatio
+      }
+      
+      return {
+        width: videoWidth,
+        height: videoHeight,
+      }
+    }
+    
+    // Fallback: use available space with reasonable defaults
+    const calculatedHeight = Math.max(availableHeight, minVideoHeight)
+    return {
+      width: availableWidth,
+      height: calculatedHeight,
+    }
   }
   
-  const videoHeight = getVideoHeight()
+  const videoDimensions = getVideoDimensions()
 
   return (
     <Screen preset="fixed" safeAreaEdges={["top"]}>
@@ -638,14 +674,23 @@ export const LearningPlaygroundScreen = () => {
         </View>
 
         {/* Main Content Area - Video + Controls */}
-        <View style={{ flex: 1, flexDirection: 'column' }}>
+        <View style={{ 
+          flex: 1, 
+          flexDirection: 'column',
+          alignItems: 'center', // Center the video container
+        }}>
           {/* Video Player Container */}
           <View style={{ 
-            flex: 1,
+            width: videoDimensions.width,
+            height: videoDimensions.height,
             backgroundColor: '#000',
             position: 'relative',
             overflow: 'hidden',
             zIndex: isFullScreen ? 1000 : 1,
+            alignSelf: 'center',
+            justifyContent: 'center',
+            alignItems: 'center',
+            minHeight: 300, // Ensure minimum height for web
           }}>
           
           {/* Gradient Overlay for Step Info */}
@@ -759,17 +804,32 @@ export const LearningPlaygroundScreen = () => {
             ref={videoRef}
             source={{ uri: breakdownData.playable_video_url }}
             style={{ 
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              bottom: 0,
-              right: 0,
+              width: '100%',
+              height: '100%',
               backgroundColor: '#000',
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
               ],
             }}
             resizeMode={ResizeMode.CONTAIN}
+            onReadyForDisplay={() => {
+              console.log('Video ready for display')
+              setVideoLoading(false)
+            }}
+            onLoad={(data: any) => {
+              console.log('Video loaded with natural size:', data?.naturalSize)
+              if (data?.naturalSize) {
+                setVideoNaturalSize({
+                  width: data.naturalSize.width,
+                  height: data.naturalSize.height,
+                })
+              }
+              setVideoLoading(false)
+              if (loadingTimeout) {
+                clearTimeout(loadingTimeout)
+                setLoadingTimeout(null)
+              }
+            }}
             shouldPlay={false}
             isLooping={false}
             isMuted={isMuted}
@@ -784,13 +844,7 @@ export const LearningPlaygroundScreen = () => {
               }, 30000) // 30 second timeout
               setLoadingTimeout(timeout)
             }}
-            onLoad={() => {
-              setVideoLoading(false)
-              if (loadingTimeout) {
-                clearTimeout(loadingTimeout)
-                setLoadingTimeout(null)
-              }
-            }}
+
             onError={(error) => {
               console.error('Video error:', error)
               setVideoLoading(false)
@@ -986,11 +1040,8 @@ export const LearningPlaygroundScreen = () => {
               ref={videoRef}
               source={{ uri: breakdownData.playable_video_url }}
               style={{ 
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                bottom: 0,
-                right: 0,
+                width: '100%',
+                height: '100%',
                 backgroundColor: '#000',
                 transform: [
                   { scaleX: isMirrored ? -1 : 1 },
