@@ -90,4 +90,8 @@ export const colors = {
    */
   success: palette.success500,
   globalBackground: palette.neutral100,
+  /**
+   * Shadow color for components.
+   */
+  shadow: palette.neutral800,
 } as const

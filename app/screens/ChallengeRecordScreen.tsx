@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal, ToastAndroid } from 'react-native'
+import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal, ToastAndroid, useWindowDimensions } from 'react-native'
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
 import { useAppTheme } from '@/theme/context'
@@ -113,6 +113,8 @@ export const ChallengeRecordScreen = () => {
   const { theme, themed } = useAppTheme()
   const navigation = useNavigation()
   const route = useRoute<ChallengeRecordRouteProp>()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
   const [uploading, setUploading] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
@@ -497,7 +499,10 @@ export const ChallengeRecordScreen = () => {
 
   // Render submission card
   const renderSubmissionCard = ({ item }: { item: Submission }) => (
-    <View style={[styles.submissionCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+    <View style={[styles.submissionCard, { 
+      backgroundColor: theme.colors.palette.neutral200,
+      width: isDesktop ? '31%' : '48%',
+    }]}>
       <TouchableOpacity 
         style={styles.submissionVideoContainer}
         onPress={() => handleVideoPreview(item.video.url, `${item.userProfile.displayName}'s Submission`)}
@@ -547,6 +552,171 @@ export const ChallengeRecordScreen = () => {
       </View>
     </View>
   )
+
+  // Render challenge details and upload section
+  const renderChallengeDetailsAndUpload = () => {
+    return (
+      <View style={[styles.challengeDetailsContainer, {
+        flexDirection: isDesktop ? 'row' : 'column',
+        gap: isDesktop ? 32 : 20,
+        maxWidth: isDesktop ? 1200 : undefined,
+        alignSelf: isDesktop ? 'center' : undefined,
+        width: isDesktop ? '100%' : undefined,
+      }]}>
+        {/* Left Side: Challenge Details and Video */}
+        <View style={[styles.challengeDetailsSection, {
+          flex: isDesktop ? 1 : undefined,
+        }]}>
+          {/* Challenge Info */}
+          <View style={styles.challengeInfoSection}>
+            <Text style={[styles.challengeName, { color: theme.colors.text }]}>
+              {transformedChallengeData.title}
+            </Text>
+            
+            <View style={styles.statsContainer}>
+              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
+                  {transformedChallengeData.stats?.participants || 0}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
+                  Participants
+                </Text>
+              </View>
+              
+              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
+                  {transformedChallengeData.stats?.averageScore || 0}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
+                  Avg Score
+                </Text>
+              </View>
+              
+              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
+                  {transformedChallengeData.stats?.timeRemaining || "Unknown"}
+                </Text>
+                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
+                  Time Left
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Challenge Demo Video */}
+          {challengeData.demoVideoURL && (
+            <View style={styles.challengeVideoSection}>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                Challenge Video
+              </Text>
+              <View style={[styles.challengeVideoContainer, {
+                maxHeight: isDesktop ? 280 : 200,
+                aspectRatio: isDesktop ? 16/9 : 9/16,
+              }]}>
+                <Video
+                  source={{ uri: challengeData.demoVideoURL }}
+                  style={styles.challengeVideo}
+                  resizeMode={ResizeMode.COVER}
+                  shouldPlay={false}
+                  useNativeControls={false}
+                />
+                <TouchableOpacity 
+                  style={styles.challengeVideoOverlay}
+                  onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
+                >
+                  <Icon icon="view" size={32} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Right Side: Upload Section */}
+        <View style={[styles.uploadSection, {
+          flex: isDesktop ? 1 : undefined,
+        }]}>
+          <View style={[styles.uploadCard, {
+            backgroundColor: theme.colors.background,
+            borderColor: theme.colors.border,
+          }]}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Submit and get your score
+            </Text>
+            
+            {/* Record Button */}
+            <TouchableOpacity 
+              style={[styles.recordButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
+              onPress={() => (navigation as any).navigate('ChallengeRecording', { challenge: challengeData })}
+            >
+              <Icon icon="view" size={24} color={theme.colors.palette.neutral100} />
+              <Text style={[styles.recordButtonText, { color: theme.colors.palette.neutral100 }]}>
+                Record Your Performance
+              </Text>
+              <Text style={[styles.recordButtonSubtext, { color: theme.colors.palette.neutral100 + 'CC' }]}>
+                Follow along with the demo video
+              </Text>
+            </TouchableOpacity>
+            
+            <View style={styles.divider} />
+            
+            {!selectedVideo ? (
+              <TouchableOpacity 
+                style={[styles.uploadButton, { borderColor: theme.colors.tint }]}
+                onPress={pickVideo}
+              >
+                <Icon icon="view" size={48} color={theme.colors.tint} />
+                <Text style={[styles.uploadText, { color: theme.colors.tint }]}>
+                  Select Video from Gallery
+                </Text>
+                <Text style={[styles.uploadSubtext, { color: theme.colors.textDim }]}>
+                  Max 5 minutes • MP4, MOV
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.videoContainer}>
+                <Video
+                  ref={videoRef}
+                  source={{ uri: selectedVideo.uri }}
+                  style={styles.video}
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={false}
+                  useNativeControls={true}
+                />
+                
+                <View style={styles.videoInfo}>
+                  <Text style={[styles.videoName, { color: theme.colors.text }]}>
+                    {selectedVideo.name}
+                  </Text>
+                  <Text style={[styles.videoDetails, { color: theme.colors.textDim }]}>
+                    Duration: {Math.floor(selectedVideo.duration / 60)}:{(selectedVideo.duration % 60).toString().padStart(2, '0')}
+                  </Text>
+                  
+                  <TouchableOpacity 
+                    style={[styles.changeVideoButton, { backgroundColor: theme.colors.tint }]}
+                    onPress={pickVideo}
+                  >
+                    <Text style={[styles.changeVideoText, { color: theme.colors.palette.neutral100 }]}>
+                      Change Video
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* Submit Button */}
+            <View style={styles.actionButtons}>
+              <Button
+                text={uploading ? "Getting Upload URL..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
+                onPress={uploadVideoForAnalysis}
+                disabled={!selectedVideo || uploading || analyzing}
+                style={styles.submitButton}
+              />
+            </View>
+          </View>
+        </View>
+      </View>
+    )
+  }
 
   // Render submissions section
   const renderSubmissionsSection = () => {
@@ -602,7 +772,7 @@ export const ChallengeRecordScreen = () => {
           data={submissions}
           renderItem={renderSubmissionCard}
           keyExtractor={(item) => item._id}
-          numColumns={2}
+          numColumns={isDesktop ? 3 : 2}
           columnWrapperStyle={styles.submissionsRow}
           showsVerticalScrollIndicator={false}
           scrollEnabled={false}
@@ -626,107 +796,21 @@ export const ChallengeRecordScreen = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+      <ScrollView style={styles.container} contentContainerStyle={[styles.contentContainer, {
+        maxWidth: isDesktop ? 1200 : undefined,
+        alignSelf: isDesktop ? 'center' : undefined,
+        width: isDesktop ? '100%' : undefined,
+      }]}>
         
-        {/* Challenge Info Section */}
-        <View style={styles.section}>
-          <Text style={[styles.challengeName, { color: theme.colors.text }]}>
-            {transformedChallengeData.title}
-          </Text>
-          
-          <View style={styles.statsContainer}>
-            <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-              <Text style={[styles.statValue, { color: theme.colors.tint }]}>
-                {transformedChallengeData.stats?.participants || 0}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
-                Participants
-              </Text>
-            </View>
-            
-            <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-              <Text style={[styles.statValue, { color: theme.colors.tint }]}>
-                {transformedChallengeData.stats?.averageScore || 0}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
-                Avg Score
-              </Text>
-            </View>
-            
-            <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-              <Text style={[styles.statValue, { color: theme.colors.tint }]}>
-                {transformedChallengeData.stats?.timeRemaining || "Unknown"}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
-                Time Left
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Submit and Get Score Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            Submit and get your score
-          </Text>
-          
-          {!selectedVideo ? (
-            <TouchableOpacity 
-              style={[styles.uploadButton, { borderColor: theme.colors.tint }]}
-              onPress={pickVideo}
-            >
-              <Icon icon="view" size={48} color={theme.colors.tint} />
-              <Text style={[styles.uploadText, { color: theme.colors.tint }]}>
-                Select Video from Gallery
-              </Text>
-              <Text style={[styles.uploadSubtext, { color: theme.colors.textDim }]}>
-                Max 5 minutes • MP4, MOV
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.videoContainer}>
-              <Video
-                ref={videoRef}
-                source={{ uri: selectedVideo.uri }}
-                style={styles.video}
-                resizeMode={ResizeMode.CONTAIN}
-                shouldPlay={false}
-                useNativeControls={true}
-              />
-              
-              <View style={styles.videoInfo}>
-                <Text style={[styles.videoName, { color: theme.colors.text }]}>
-                  {selectedVideo.name}
-                </Text>
-                <Text style={[styles.videoDetails, { color: theme.colors.textDim }]}>
-                  Duration: {Math.floor(selectedVideo.duration / 60)}:{(selectedVideo.duration % 60).toString().padStart(2, '0')}
-                </Text>
-                
-                <TouchableOpacity 
-                  style={[styles.changeVideoButton, { backgroundColor: theme.colors.tint }]}
-                  onPress={pickVideo}
-                >
-                  <Text style={[styles.changeVideoText, { color: theme.colors.palette.neutral100 }]}>
-                    Change Video
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Submit Button */}
-        <View style={styles.actionButtons}>
-          <Button
-            text={uploading ? "Getting Upload URL..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
-            onPress={uploadVideoForAnalysis}
-            disabled={!selectedVideo || uploading || analyzing}
-            style={styles.submitButton}
-          />
-        </View>
+        {/* Challenge Details and Upload Section */}
+        {renderChallengeDetailsAndUpload()}
 
         {/* Submissions Section */}
-        {renderSubmissionsSection()}
+        <View style={[styles.submissionsWrapper, {
+          marginTop: isDesktop ? 40 : 24,
+        }]}>
+          {renderSubmissionsSection()}
+        </View>
 
         {/* Loading Overlay */}
         {(uploading || analyzing) && (
@@ -1057,7 +1141,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   submissionCard: {
-    width: '48%',
     borderRadius: 12,
     overflow: 'hidden',
     marginBottom: 16,
@@ -1257,5 +1340,79 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  // New responsive layout styles
+  challengeDetailsContainer: {
+    marginBottom: 24,
+  },
+  challengeDetailsSection: {
+    // Styles will be applied dynamically
+  },
+  challengeInfoSection: {
+    marginBottom: 20,
+  },
+  challengeVideoSection: {
+    marginBottom: 20,
+  },
+  challengeVideoContainer: {
+    position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  challengeVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  challengeVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  uploadSection: {
+    // Styles will be applied dynamically
+  },
+  uploadCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  recordButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    marginBottom: 16,
+    gap: 12,
+  },
+  recordButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  recordButtonSubtext: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    marginVertical: 16,
+  },
+  submissionsWrapper: {
+    // Styles will be applied dynamically
   },
 }) 

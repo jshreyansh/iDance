@@ -85,7 +85,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                     ref={previewVideoRef}
                     source={{ uri: challenge.demoVideoURL }}
                     style={styles.videoPreview}
-                    resizeMode={ResizeMode.CONTAIN}
+                    resizeMode={ResizeMode.COVER}
                     shouldPlay={!previewPaused}
                     isMuted={previewMuted}
                     isLooping={true}
@@ -241,12 +241,15 @@ const styles = StyleSheet.create({
   videoPreviewSection: {
     flex: 1,
     maxWidth: '33%',
+    minWidth: 120,
   },
   videoPreviewContainer: {
     position: 'relative',
     borderRadius: 8,
     backgroundColor: '#000',
     aspectRatio: 9/16,
+    minHeight: 120,
+    maxHeight: 200,
   },
   videoPreview: {
     width: '100%',

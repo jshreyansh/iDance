@@ -25,8 +25,8 @@ interface AdvancedMovementIntelligenceProps {
 const defaultFeatures: FeatureData[] = [
   {
     icon: "psychology",
-    title: "Real-Time AI Form Coaching",
-    description: "Our cutting-edge computer vision technology tracks your body with pinpoint accuracy and provides instant feedback on form, posture, and technique across all movement types!",
+    title: "Real-Time Dance Coaching (Beta)",
+    description: "Our AI tracks rhythm, timing, posture, and flow with pinpoint accuracy—giving you instant feedback like a choreographer by your side",
     iconColor: '#F43F5E',
     gradientColors: ['#F43F5E', '#E91E63'],
     highlights: ['pinpoint accuracy', 'all movement types']
@@ -34,7 +34,7 @@ const defaultFeatures: FeatureData[] = [
   {
     icon: "format-list-bulleted",
     title: "Step-by-Step Breakdown",
-    description: "Complex movements are intelligently segmented into manageable steps, making learning faster and more effective than traditional methods!",
+    description: "Complex choreographies are intelligently split into clear sequences, making learning faster and less overwhelming",
     iconColor: '#8B5CF6',
     gradientColors: ['#8B5CF6', '#6366F1'],
     highlights: ['intelligently segmented', 'faster', 'more effective']
@@ -42,7 +42,7 @@ const defaultFeatures: FeatureData[] = [
   {
     icon: "loop",
     title: "Interactive Practice Mode",
-    description: "Loop, slow down, mirror, and follow along with on-screen guidance and rhythm training features that adapt to your perfect pace!",
+    description: "Loop tricky counts, slow down transitions, mirror routines, and train with rhythm guidance that adapts to your pace",
     iconColor: '#A855F7',
     gradientColors: ['#A855F7', '#8B5CF6'],
     highlights: ['on-screen guidance', 'your perfect pace']

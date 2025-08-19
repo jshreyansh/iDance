@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { View, Animated, Easing, TouchableOpacity, Dimensions, StyleSheet } from 'react-native'
 import { Text } from './Text'
 import { useAppTheme } from '@/theme/context'
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line, Rect } from 'react-native-svg'
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line, Rect, Text as SvgText } from 'react-native-svg'
 import { MaterialIcons } from '@expo/vector-icons'
 
 interface HeatmapData {
   date: string
-  sessionsCount: number
+  activitiesCount: number
   isActive: boolean
   caloriesBurned: number
 }
@@ -24,10 +24,17 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
   const pathAnimatedValue = useRef(new Animated.Value(0)).current
   const loadingSpinnerRotation = useRef(new Animated.Value(0)).current
 
-  // Graph dimensions
-  const graphWidth = Dimensions.get('window').width - 80 // Account for padding
-  const graphHeight = 140
-  const padding = { top: 25, right: 15, bottom: 35, left: 15 }
+  // Graph dimensions - improved for desktop
+  const screenWidth = Dimensions.get('window').width
+  const isDesktop = screenWidth >= 1024
+  const graphWidth = isDesktop ? Math.min(screenWidth - 120, 800) : screenWidth - 80
+  const graphHeight = isDesktop ? 160 : 140
+  const padding = { 
+    top: isDesktop ? 30 : 25, 
+    right: isDesktop ? 20 : 15, 
+    bottom: isDesktop ? 45 : 35, 
+    left: isDesktop ? 45 : 35 
+  }
 
   // Get date format (16/7, 17/7)
   const getDateLabel = (dateString: string) => {
@@ -35,17 +42,17 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
     return `${date.getDate()}/${date.getMonth() + 1}`
   }
 
-  // Calculate graph coordinates
+  // Calculate graph coordinates - now using activities count instead of calories
   const getCoordinates = (data: HeatmapData[]) => {
-    if (!data || data.length === 0) return { points: [], maxCalories: 0, pathData: '', fillPathData: '' }
+    if (!data || data.length === 0) return { points: [], maxActivities: 0, pathData: '', fillPathData: '' }
     
-    const maxCalories = Math.max(...data.map(d => d.caloriesBurned), 100) // Minimum 100 for scale
+    const maxActivities = Math.max(...data.map(d => d.activitiesCount), 1) // Minimum 1 for scale
     const stepX = (graphWidth - padding.left - padding.right) / (data.length - 1)
     
     const points = data.map((item, index) => {
       const x = padding.left + (index * stepX)
       const y = padding.top + (graphHeight - padding.top - padding.bottom) - 
-                ((item.caloriesBurned / maxCalories) * (graphHeight - padding.top - padding.bottom))
+                ((item.activitiesCount / maxActivities) * (graphHeight - padding.top - padding.bottom))
       return { x, y, ...item }
     })
 
@@ -61,10 +68,10 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
     const baselineY = padding.top + (graphHeight - padding.top - padding.bottom)
     const fillPathData = `${pathData} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
 
-    return { points, maxCalories, pathData, fillPathData }
+    return { points, maxActivities, pathData, fillPathData }
   }
 
-  const { points, maxCalories, pathData, fillPathData } = getCoordinates(data || [])
+  const { points, maxActivities, pathData, fillPathData } = getCoordinates(data || [])
 
   // Animate loading spinner
   useEffect(() => {
@@ -112,7 +119,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
         <View style={styles.header}>
           <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
           <Text style={[styles.title, { color: theme.colors.text }]}>
-            Weekly Calories Burned
+            Weekly Activity
           </Text>
         </View>
         <View style={[styles.loadingContainer, { height: graphHeight + 40 }]}>
@@ -142,14 +149,14 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
         <View style={styles.header}>
           <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
           <Text style={[styles.title, { color: theme.colors.text }]}>
-            Weekly Calories Burned
+            Weekly Activity
           </Text>
         </View>
         <View style={styles.emptyContainer}>
           <MaterialIcons name="show-chart" size={48} color={theme.colors.textDim} style={styles.emptyIcon} />
           <Text style={[styles.emptyText, { color: theme.colors.text }]}>No Data Available</Text>
           <Text style={[styles.emptySubtext, { color: theme.colors.textDim }]}>
-            Start dancing to see your weekly progress
+            Start your activities to see your weekly progress
           </Text>
         </View>
       </View>
@@ -161,7 +168,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
       <View style={styles.header}>
         <MaterialIcons name="local-fire-department" size={20} color={theme.colors.tint} />
         <Text style={[styles.title, { color: theme.colors.text }]}>
-          Weekly Calories Burned
+          Weekly Activity
         </Text>
       </View>
 
@@ -169,10 +176,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
       {selectedPoint !== null && (
         <View style={styles.tooltip}>
           <Text style={styles.tooltipValue}>
-            {data[selectedPoint].caloriesBurned} kcal
-          </Text>
-          <Text style={styles.tooltipLabel}>
-            {data[selectedPoint].sessionsCount} activities
+            {data[selectedPoint].activitiesCount} activities
           </Text>
         </View>
       )}
@@ -203,21 +207,34 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
             opacity="0.1"
           />
 
-          {/* Grid lines */}
+          {/* Grid lines with Y-axis labels */}
           {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => {
             const y = padding.top + (graphHeight - padding.top - padding.bottom) * ratio
+            const activityValue = Math.round(maxActivities * (1 - ratio))
             return (
-              <Line
-                key={index}
-                x1={padding.left}
-                y1={y}
-                x2={graphWidth - padding.right}
-                y2={y}
-                stroke={theme.colors.textDim}
-                strokeWidth="0.5"
-                opacity="0.15"
-                strokeDasharray={index % 2 === 0 ? "2,2" : "none"}
-              />
+              <React.Fragment key={index}>
+                <Line
+                  x1={padding.left}
+                  y1={y}
+                  x2={graphWidth - padding.right}
+                  y2={y}
+                  stroke={theme.colors.textDim}
+                  strokeWidth="0.5"
+                  opacity="0.15"
+                  strokeDasharray={index % 2 === 0 ? "2,2" : "none"}
+                />
+                {/* Y-axis labels */}
+                <SvgText
+                  x={padding.left - 8}
+                  y={y + 4}
+                  fontSize={isDesktop ? 10 : 8}
+                  fill={theme.colors.textDim}
+                  textAnchor="end"
+                  opacity="0.7"
+                >
+                  {activityValue}
+                </SvgText>
+              </React.Fragment>
             )
           })}
 
@@ -269,24 +286,32 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
           ))}
         </Svg>
 
-        {/* Enhanced X-axis labels */}
-        <View style={styles.xAxisContainer}>
-          {data.map((item, index) => (
-            <TouchableOpacity
-              key={index}
-              onPress={() => setSelectedPoint(selectedPoint === index ? null : index)}
-              style={styles.xAxisLabel}
-              accessibilityRole="button"
-              accessibilityLabel={`${getDateLabel(item.date)}: ${item.caloriesBurned} calories, ${item.sessionsCount} activities`}
-            >
-              <Text style={[styles.xAxisText, { 
-                color: selectedPoint === index ? theme.colors.tint : theme.colors.textDim,
-                fontWeight: selectedPoint === index ? 'bold' : '500'
-              }]}>
-                {getDateLabel(item.date)}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        {/* Enhanced X-axis labels - positioned to match data points */}
+        <View style={[styles.xAxisContainer, { position: 'relative' }]}>
+          {data.map((item, index) => {
+            const stepX = (graphWidth - padding.left - padding.right) / (data.length - 1)
+            const x = padding.left + (index * stepX)
+            return (
+              <TouchableOpacity
+                key={index}
+                onPress={() => setSelectedPoint(selectedPoint === index ? null : index)}
+                style={[styles.xAxisLabel, {
+                  position: 'absolute',
+                  left: x - 15, // Center the label on the data point
+                  transform: [{ translateX: 0 }]
+                }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${getDateLabel(item.date)}: ${item.activitiesCount} activities`}
+              >
+                <Text style={[styles.xAxisText, { 
+                  color: selectedPoint === index ? theme.colors.tint : theme.colors.textDim,
+                  fontWeight: selectedPoint === index ? 'bold' : '500'
+                }]}>
+                  {getDateLabel(item.date)}
+                </Text>
+              </TouchableOpacity>
+            )
+          })}
         </View>
       </View>
     </View>
@@ -304,6 +329,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 5,
+    maxWidth: 900,
+    alignSelf: 'center',
+    width: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -359,22 +387,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   graphContainer: {
-    height: 180,
+    height: 200,
+    alignItems: 'center',
   },
   xAxisContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 15,
-    marginTop: 8,
+    position: 'relative',
+    height: 40,
+    marginTop: 12,
+    width: '100%',
   },
   xAxisLabel: {
     alignItems: 'center',
-    flex: 1,
     paddingVertical: 8,
+    minWidth: 30,
   },
   xAxisText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
+    textAlign: 'center',
   },
   emptyContainer: {
     height: 180,

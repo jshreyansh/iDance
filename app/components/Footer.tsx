@@ -70,7 +70,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
               style={themed($logoImage)}
               resizeMode="contain"
             />
-            <Text text="Soltura" style={themed($logoText)} />
+            <Text text="Dansync" style={themed($logoText)} />
           </View>
           
           <Text 
@@ -136,7 +136,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
           </View>
           
           <Text 
-            text="By subscribing, you agree to receive updates from Soltura. Unsubscribe anytime."
+            text="By subscribing, you agree to receive updates from Dansync. Unsubscribe anytime."
             style={themed($disclaimerText)}
           />
         </View>
@@ -149,7 +149,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
           isDesktop ? themed($bottomContentDesktop) : themed($bottomContentMobile)
         ]}>
           {/* Copyright */}
-          <Text text="© 2025 Soltura. All rights reserved." style={themed($copyrightText)} />
+          <Text text="© 2025 Dansync. All rights reserved." style={themed($copyrightText)} />
           
           {/* Policy Links */}
           <View style={[

@@ -17,6 +17,7 @@ import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 
 const BACKGROUND_VIDEO_URL = "https://tanmay3188.s3.ap-south-1.amazonaws.com/new+(2).mp4"
+const OVERLAY_VIDEO_URL = "https://tanmay3188.s3.ap-south-1.amazonaws.com/coverlandingbg.mp4"
 
 interface LandingScreenProps extends AppStackScreenProps<"Landing"> {}
 
@@ -39,6 +40,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
     <Screen preset="scroll" contentContainerStyle={{ flex: 1 }}>
       {/* Full-screen background video (static while content scrolls) */}
       <View style={themed($backgroundLayer)} pointerEvents="none">
+        {/* Base background video */}
         <Video
           source={{ uri: BACKGROUND_VIDEO_URL }}
           style={themed($backgroundVideo)}
@@ -47,6 +49,16 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           isLooping
           isMuted
         />
+        
+        {/* Overlay video with 30% opacity */}
+        <Video
+          source={{ uri: OVERLAY_VIDEO_URL }}
+          style={themed($overlayVideo)}
+          resizeMode={ResizeMode.CONTAIN}
+          shouldPlay
+          isMuted
+        />
+        
         <View style={themed($backgroundOverlay)} />
       </View>
       {/* Header */}
@@ -64,7 +76,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
-              <Text text="Soltura" preset="subheading" style={themed($logoText)} />
+              <Text text="Dansync" preset="subheading" style={themed($logoText)} />
             </View>
               <View style={themed($headerButtons)}>
                 <TouchableOpacity 
@@ -90,7 +102,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
-              <Text text="Soltura" preset="heading" style={themed($logoText)} />
+              <Text text="Dansync" preset="heading" style={themed($logoText)} />
             </View>
             <View style={themed($headerButtons)}>
               <TouchableOpacity 
@@ -139,11 +151,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' }
               ]}
-              text="Worlds First Ai dance and fitness Studio"
+              text="The World’s First AI Dance Studio"
               preset="heading"
             />
             <Text 
-              text="Soltura turns your camera into an AI movement coach—scores your form, fixes it fast, and tracks visible progress your circle can’t ignore"
+              text="The home for dancers to create, explore styles, and master moves—learning 10x faster with AI and a global community"
               preset="formLabel" 
               style={[
                 themed($heroSubheading),
@@ -222,7 +234,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         <View style={themed($sectionSpacing)} />
 
         {/* Perfect for Every Movement Section */}
-        <PerfectForEveryMovementSection />
+        {/* <PerfectForEveryMovementSection /> */}
 
         {/* Spacing between Perfect for Every Movement and Join Movement Revolution */}
         <View style={themed($sectionSpacing)} />
@@ -290,11 +302,19 @@ const $backgroundLayer: ThemedStyle<ViewStyle> = () => ({
 
 const $backgroundVideo: ThemedStyle<ViewStyle> = () => ({
   position: 'absolute',
-  
   top: 0,
   left: 0,
   right: 0,
   bottom: 0,
+})
+
+const $overlayVideo: ThemedStyle<ViewStyle> = () => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  opacity: 0.3, // 30% opacity
 })
 
 const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({

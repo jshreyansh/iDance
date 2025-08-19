@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl } from 'react-native'
+import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -25,6 +25,8 @@ import { useNavigation } from '@react-navigation/native'
 import { TouchableOpacity } from 'react-native'
 
 export const ActivitiesScreen = () => {
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   const [tab, setTab] = useState(0) // 0: Progress, 1: Activities
   const [userData, setUserData] = useState<any | null>(null)
   const [userStats, setUserStats] = useState<any | null>(null)
@@ -225,7 +227,13 @@ export const ActivitiesScreen = () => {
   })
 
   return (
-          <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+          <View style={{ 
+            flex: 1, 
+            backgroundColor: theme.colors.background,
+            maxWidth: isDesktop ? 800 : undefined,
+            alignSelf: isDesktop ? 'center' : undefined,
+            width: isDesktop ? '100%' : undefined,
+          }}>
         {/* Custom Profile Header */}
         <View style={[
           $styles.container, 
@@ -377,7 +385,7 @@ export const ActivitiesScreen = () => {
             <Text preset="bold">Current app theme: {themeContext}</Text>
             <Button onPress={resetTheme} text={`Reset`} /> */}
 
-            <View style={{ marginVertical: 24 }}>
+            {/* <View style={{ marginVertical: 24 }}>
               <ListItem
                 LeftComponent={
                   <View style={{ marginBottom: 12 }}>
@@ -410,7 +418,7 @@ export const ActivitiesScreen = () => {
                   </View>
                 }
               />
-            </View>
+            </View> */}
           </View>
         ) : (
           <View style={{ flex: 1, paddingHorizontal: 10 }}>

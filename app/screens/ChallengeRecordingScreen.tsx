@@ -1,441 +1,1196 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Dimensions, Platform } from 'react-native'
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+  Platform,
+  Alert,
+  useWindowDimensions,
+  ActivityIndicator,
+} from 'react-native'
+import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Screen } from '@/components/Screen'
-import { Text } from '@/components/Text'
-import { Icon } from '@/components/Icon'
 import { useAppTheme } from '@/theme/context'
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Camera, CameraType, FlashMode } from 'expo-camera'
-import { Video, ResizeMode } from 'expo-av'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import Slider from '@react-native-community/slider'
 import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
+import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 
-type ChallengeRecordingRouteProp = RouteProp<{
-  ChallengeRecording: { challenge?: any }
-}, 'ChallengeRecording'>
-
-interface RecordingState {
-  isRecording: boolean
-  isCountingDown: boolean
-  countdownValue: number
-  recordingDuration: number
-  ghostOpacity: number
-  challengeVideoDuration: number
+interface ChallengeRecordingScreenProps {
+  navigation: any
+  route: any
 }
 
-export const ChallengeRecordingScreen: React.FC = () => {
+enum RecordingState {
+  PREVIEW = 'preview',
+  COUNTDOWN = 'countdown',
+  RECORDING = 'recording',
+  REVIEW = 'review',
+  SUBMITTING = 'submitting'
+}
+
+interface VideoComparison {
+  demoVideoUrl: string
+  recordedVideoUrl: string
+}
+
+export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> = ({ navigation, route }) => {
   const { theme } = useAppTheme()
-  const navigation = useNavigation()
-  const route = useRoute<ChallengeRecordingRouteProp>()
-  const insets = useSafeAreaInsets()
-  
-  // Camera and recording refs
-  const cameraRef = useRef<Camera>(null)
-  const challengeVideoRef = useRef<Video>(null)
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   
   // State management
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null)
-  const [recordingState, setRecordingState] = useState<RecordingState>({
-    isRecording: false,
-    isCountingDown: false,
-    countdownValue: 8,
-    recordingDuration: 0,
-    ghostOpacity: 0.3,
-    challengeVideoDuration: 0
-  })
-  
-  // Video comparison state
-  const [showComparison, setShowComparison] = useState(false)
+  const [recordingState, setRecordingState] = useState<RecordingState>(RecordingState.PREVIEW)
+  const [countdownNumber, setCountdownNumber] = useState<number>(5)
+  const [isDemoPlaying, setIsDemoPlaying] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
   const [recordedVideoUri, setRecordedVideoUri] = useState<string | null>(null)
-  const [isProcessing, setIsProcessing] = useState(false)
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
+  const [cameraAllowed, setCameraAllowed] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+  const [recordingTime, setRecordingTime] = useState<number>(0)
+  const [recordingTimer, setRecordingTimer] = useState<NodeJS.Timeout | null>(null)
+  const [showComparisonModal, setShowComparisonModal] = useState(false)
+  const [comparisonData, setComparisonData] = useState<VideoComparison | null>(null)
+  const [isPlayingComparison, setIsPlayingComparison] = useState(false)
+  const [comparisonCurrentTime, setComparisonCurrentTime] = useState(0)
+  
+  // Analysis states
+  const [uploading, setUploading] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
   const [analysisResult, setAnalysisResult] = useState<any>(null)
+  const [showResults, setShowResults] = useState(false)
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null)
+  
+  // Speed control states
+  const [playbackRate, setPlaybackRate] = useState(1.0)
+  const [showSpeedSlider, setShowSpeedSlider] = useState(false)
+
+  // Refs
+  const demoVideoRef = useRef<Video>(null)
+  const cameraVideoRef = useRef<HTMLVideoElement>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const recordedChunksRef = useRef<Blob[]>([])
+  const comparisonDemoVideoRef = useRef<Video>(null)
+  const comparisonRecordedVideoRef = useRef<HTMLVideoElement>(null)
   
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
-    _id: "688b1d4b0530c43b55cb76e5",
-    title: "Salsa Challenge 2024",
-    description: "Show off your salsa moves!",
-    demoVideoURL: "https://example.com/challenge-video.mp4"
+    _id: '1',
+    title: 'Dance Challenge',
+    description: 'Follow the dance moves in the demo video',
+    demoVideoURL: 'https://example.com/demo-video.mp4'
   }
 
-  // Request camera permissions on mount
+  // Camera setup for web
   useEffect(() => {
-    const requestPermissions = async () => {
-      const { status } = await Camera.requestCameraPermissionsAsync()
-      const audioStatus = await Camera.requestMicrophonePermissionsAsync()
-      setHasPermission(status === 'granted' && audioStatus.status === 'granted')
+    if (Platform.OS === 'web') {
+      navigator.mediaDevices.getUserMedia({ 
+        video: { 
+          aspectRatio: 9/16,
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: true 
+      })
+        .then(stream => {
+          setCameraAllowed(true)
+          setCameraStream(stream)
+        })
+        .catch((error) => {
+          setCameraAllowed(false)
+          setCameraStream(null)
+          setCameraError('Camera permission denied or unavailable.')
+          console.error('Camera error:', error)
+        })
     }
-    requestPermissions()
+    return () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop())
+      }
+    }
   }, [])
 
-  // Handle ghost opacity change
-  const handleOpacityChange = (opacity: number) => {
-    setRecordingState(prev => ({ ...prev, ghostOpacity: opacity }))
-  }
+  // Update camera video when stream changes
+  useEffect(() => {
+    if (cameraAllowed && cameraVideoRef.current && cameraStream) {
+      cameraVideoRef.current.srcObject = cameraStream
+      if (isRecording) {
+        cameraVideoRef.current.play()
+      }
+    }
+  }, [cameraAllowed, cameraStream, isRecording])
 
-  // Start countdown and recording
-  const startRecording = async () => {
-    if (!cameraRef.current) return
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (recordingTimer) {
+        clearInterval(recordingTimer)
+      }
+    }
+  }, [recordingTimer])
 
-    try {
-      setRecordingState(prev => ({ ...prev, isCountingDown: true, countdownValue: 8 }))
+  // Cleanup camera stream when component unmounts or user navigates away
+  useEffect(() => {
+    return () => {
+      console.log('🎥 Cleaning up camera stream...')
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => {
+          track.stop()
+          console.log('📹 Camera track stopped:', track.kind)
+        })
+        setCameraStream(null)
+        setCameraAllowed(false)
+      }
+    }
+  }, [])
+
+  // Also cleanup camera when navigation changes (user goes back)
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
+      console.log('🎥 Navigation beforeRemove - cleaning up camera...')
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => {
+          track.stop()
+          console.log('📹 Camera track stopped on navigation:', track.kind)
+        })
+        setCameraStream(null)
+        setCameraAllowed(false)
+      }
+    })
+
+    return unsubscribe
+  }, [navigation, cameraStream])
+
+  // Handle browser tab focus/blur for camera cleanup
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const handleVisibilityChange = () => {
+        if (document.hidden && cameraStream) {
+          console.log('🎥 Tab hidden - pausing camera...')
+          // Pause camera when tab is hidden
+          if (cameraVideoRef.current) {
+            cameraVideoRef.current.pause()
+          }
+        } else if (!document.hidden && cameraStream && !isRecording) {
+          console.log('🎥 Tab visible - resuming camera...')
+          // Resume camera when tab is visible (only if not recording)
+          if (cameraVideoRef.current) {
+            cameraVideoRef.current.play()
+          }
+        }
+      }
+
+      document.addEventListener('visibilitychange', handleVisibilityChange)
       
-      // Countdown: 8, 7, 6, 5, 4, 3, 2, 1
-      for (let i = 8; i >= 1; i--) {
+      return () => {
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      }
+    }
+  }, [cameraStream, isRecording])
+
+  // Update web video playback rate when it changes (only for demo video)
+  useEffect(() => {
+    if (Platform.OS === 'web' && comparisonRecordedVideoRef.current) {
+      // Keep recorded video at normal speed (1.0x)
+      comparisonRecordedVideoRef.current.playbackRate = 1.0
+    }
+  }, [playbackRate])
+
+  // Countdown function
+  const startCountdown = async () => {
+    setRecordingState(RecordingState.COUNTDOWN)
+    
+    for (let i = 5; i >= 1; i--) {
+      setCountdownNumber(i)
+      // Play countdown audio (you can add actual audio files)
         await new Promise(resolve => setTimeout(resolve, 1000))
-        setRecordingState(prev => ({ ...prev, countdownValue: i }))
       }
       
-      setRecordingState(prev => ({ ...prev, isCountingDown: false, isRecording: true }))
+    // Start recording and demo video
+    startRecording()
+  }
       
       // Start recording
-      const recording = await cameraRef.current.recordAsync({
-        quality: Camera.Constants.VideoQuality['1080p'],
-        maxDuration: challengeData.duration || 60,
-        mute: false
+  const startRecording = () => {
+    if (!cameraStream) {
+      Alert.alert('Error', 'Camera not available')
+      return
+    }
+
+    setRecordingState(RecordingState.RECORDING)
+    setIsRecording(true)
+    recordedChunksRef.current = []
+    setRecordingTime(0)
+
+    // Start demo video
+    demoVideoRef.current?.playAsync()
+    setIsDemoPlaying(true)
+
+    // Start recording timer
+    const timer = setInterval(() => {
+      setRecordingTime(prev => prev + 1)
+    }, 1000)
+    setRecordingTimer(timer)
+
+    // Start recording
+    const mediaRecorder = new MediaRecorder(cameraStream, {
+      mimeType: 'video/webm;codecs=vp9'
+    })
+    
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        recordedChunksRef.current.push(event.data)
+      }
+    }
+
+    mediaRecorder.onstop = () => {
+      const recordedBlob = new Blob(recordedChunksRef.current, { type: 'video/webm' })
+      const videoUrl = URL.createObjectURL(recordedBlob)
+      setRecordedVideoUri(videoUrl)
+      setIsRecording(false)
+      setIsDemoPlaying(false)
+      
+      // Clear timer
+      if (recordingTimer) {
+        clearInterval(recordingTimer)
+        setRecordingTimer(null)
+      }
+      setRecordingTime(0)
+      
+      // Show comparison modal
+      setComparisonData({
+        demoVideoUrl: challengeData.demoVideoURL,
+        recordedVideoUrl: videoUrl
       })
-      
-      setRecordedVideoUri(recording.uri)
-      setRecordingState(prev => ({ ...prev, isRecording: false }))
-      setShowComparison(true)
-      
-    } catch (error) {
-      console.error('Recording error:', error)
-      Alert.alert('Error', 'Failed to start recording')
-      setRecordingState(prev => ({ ...prev, isCountingDown: false, isRecording: false }))
+      setShowComparisonModal(true)
+    }
+
+    mediaRecorderRef.current = mediaRecorder
+    mediaRecorder.start()
+  }
+
+  // Stop recording manually
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+    }
+    
+    // Clear timer
+    if (recordingTimer) {
+      clearInterval(recordingTimer)
+      setRecordingTimer(null)
+    }
+    setRecordingTime(0)
+  }
+
+  // Format time for display
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Speed control functions
+  const handleSpeedChange = () => {
+    setShowSpeedSlider(!showSpeedSlider)
+  }
+
+  const handleSpeedSliderChange = async (value: number) => {
+    setPlaybackRate(value)
+    // Apply the speed change to the demo video
+    if (demoVideoRef.current) {
+      try {
+        await demoVideoRef.current.setRateAsync(value, true)
+      } catch (error) {
+        console.error('Failed to set video rate:', error)
+      }
     }
   }
 
-  // Retake recording
-  const handleRetake = () => {
-    setRecordedVideoUri(null)
-    setShowComparison(false)
-    setAnalysisResult(null)
+  // Synchronized playback controls for comparison modal
+  const handleSyncPlay = async () => {
+    try {
+      setIsPlayingComparison(true)
+      
+      // Play demo video
+      if (comparisonDemoVideoRef.current) {
+        await comparisonDemoVideoRef.current.setRateAsync(playbackRate, true)
+        await comparisonDemoVideoRef.current.playAsync()
+      }
+      
+      // Play recorded video (web) - always at normal speed
+      if (Platform.OS === 'web' && comparisonRecordedVideoRef.current) {
+        comparisonRecordedVideoRef.current.playbackRate = 1.0
+        comparisonRecordedVideoRef.current.play()
+      }
+    } catch (error) {
+      console.error('Error playing videos:', error)
+    }
   }
 
-  // Submit recording for analysis
-  const handleSubmit = async () => {
-    if (!recordedVideoUri) return
-    
-    setIsProcessing(true)
-    
+  const handleSyncPause = async () => {
+    try {
+      setIsPlayingComparison(false)
+      
+      // Pause demo video
+      if (comparisonDemoVideoRef.current) {
+        await comparisonDemoVideoRef.current.pauseAsync()
+      }
+      
+      // Pause recorded video (web)
+      if (Platform.OS === 'web' && comparisonRecordedVideoRef.current) {
+        comparisonRecordedVideoRef.current.pause()
+      }
+    } catch (error) {
+      console.error('Error pausing videos:', error)
+    }
+  }
+
+  const handleSyncSeek = async (timeSeconds: number) => {
+    try {
+      const timeMillis = timeSeconds * 1000
+      
+      // Seek demo video
+      if (comparisonDemoVideoRef.current) {
+        await comparisonDemoVideoRef.current.setPositionAsync(timeMillis)
+        await comparisonDemoVideoRef.current.setRateAsync(playbackRate, true)
+      }
+      
+      // Seek recorded video (web) - always at normal speed
+      if (Platform.OS === 'web' && comparisonRecordedVideoRef.current) {
+        comparisonRecordedVideoRef.current.currentTime = timeSeconds
+        comparisonRecordedVideoRef.current.playbackRate = 1.0
+      }
+      
+      setComparisonCurrentTime(timeSeconds)
+    } catch (error) {
+      console.error('Error seeking videos:', error)
+    }
+  }
+
+  const handleSyncToggle = () => {
+    if (isPlayingComparison) {
+      handleSyncPause()
+    } else {
+      handleSyncPlay()
+    }
+  }
+
+  // Helper function to cleanup camera
+  const cleanupCamera = () => {
+    console.log('🎥 Manually cleaning up camera stream...')
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => {
+        track.stop()
+        console.log('📹 Camera track stopped manually:', track.kind)
+      })
+      setCameraStream(null)
+      setCameraAllowed(false)
+      setCameraError(null)
+    }
+  }
+
+  // Step 1: Get upload URL
+  const getUploadUrl = async () => {
     try {
       const token = await tokenStorage.getToken()
       if (!token) {
-        Alert.alert('Error', 'Authentication required')
-        return
+        throw new Error('No authentication token found')
       }
 
-      // Upload and analyze video
-      const formData = new FormData()
-      formData.append('video', {
-        uri: recordedVideoUri,
-        type: 'video/mp4',
-        name: 'challenge_recording.mp4'
-      } as any)
-      formData.append('challenge_id', challengeData._id)
-
-      const response = await api.post(`/api/challenges/${challengeData._id}/submit-recording`, formData, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      })
-
-      setAnalysisResult(response.data)
+      const fileSizeMB = 10 // Approximate size for recorded video
+      const fileExtension = 'webm'
       
-      // Navigate to results screen
-      (navigation as any).navigate('ChallengeResults', {
-        challengeData,
-        analysisResult: response.data,
-        recordedVideoUri
-      })
-      
-    } catch (error: any) {
-      console.error('Submit error:', error)
-      Alert.alert('Error', 'Failed to submit recording')
-    } finally {
-      setIsProcessing(false)
-    }
-  }
-
-  // Generate downloadable comparison video
-  const generateComparisonVideo = async () => {
-    if (!recordedVideoUri || !analysisResult) return
-    
-    try {
-      const token = await tokenStorage.getToken()
-      if (!token) return
-
-      const response = await api.post('/api/videos/generate-comparison', {
-        user_video_url: recordedVideoUri,
-        challenge_video_url: challengeData.demoVideoURL,
-        score: analysisResult.score,
-        breakdown: analysisResult.breakdown
+      const response = await api.post('/api/s3/upload/challenge-video', {
+        challenge_id: challengeData._id,
+        file_extension: fileExtension,
+        content_type: 'video/webm',
+        file_size_mb: fileSizeMB
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       })
 
-      // Handle download link
-      if (response.data.download_url) {
-        // Open download link or save to device
-        console.log('Download URL:', response.data.download_url)
+      if (response.status === 200 && response.data) {
+        return response.data
+      } else {
+        throw new Error(response.data?.message || 'Failed to get upload URL')
       }
-      
     } catch (error) {
-      console.error('Generate comparison error:', error)
+      console.error('Get upload URL error:', error)
+      throw error
     }
   }
 
-  if (hasPermission === null) {
+  // Step 2: Upload video to S3
+  const uploadVideoToS3 = async (uploadUrl: string, videoBlob: Blob) => {
+    try {
+      const uploadResponse = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'video/webm',
+        },
+        body: videoBlob
+      })
+
+      if (!uploadResponse.ok) {
+        throw new Error(`Upload failed: ${uploadResponse.status}`)
+      }
+
+      return true
+    } catch (error) {
+      console.error('Upload to S3 error:', error)
+      throw error
+    }
+  }
+
+  // Step 3: Submit challenge for analysis
+  const submitChallengeForAnalysis = async (fileUrl: string) => {
+    try {
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        throw new Error('No authentication token found')
+      }
+
+      console.log('Submitting recorded challenge for analysis...')
+      const response = await api.post(`/api/challenges/${challengeData._id}/submit-unified`, {
+        video_file: fileUrl,
+        metadata: {
+          caption: "My recorded dance challenge attempt!",
+          tags: ["freestyle", "challenge", "dance", "recorded"],
+          location: "Unknown",
+          isPublic: false,
+          sharedToFeed: false,
+          highlightText: "Check out my recorded moves!"
+        }
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        timeout: 300000, // 5 minutes timeout for analysis
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+      })
+
+      if (response.status === 200 && response.data) {
+        return response.data
+      } else {
+        throw new Error(response.data?.message || 'Failed to submit challenge')
+      }
+    } catch (error: any) {
+      console.error('Submit challenge error:', error)
+      
+      // Handle 400 response - already submitted
+      if (error.response?.status === 400) {
+        throw new Error('Already submitted the entry')
+      }
+      
+      // Handle specific timeout errors
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        throw new Error('Analysis is taking longer than expected. Please check back later.')
+      }
+      
+      // Handle network errors
+      if (error.message?.includes('Network Error') || error.code === 'NETWORK_ERROR') {
+        throw new Error('Network connection lost. Please check your internet and try again.')
+      }
+      
+      throw error
+    }
+  }
+
+  // Handle demo video end
+  const handleDemoVideoEnd = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+    }
+  }
+
+  // Retake recording
+  const handleRetake = () => {
+    // Reset comparison state
+    setShowComparisonModal(false)
+    setComparisonData(null)
+    setIsPlayingComparison(false)
+    setComparisonCurrentTime(0)
+    
+    // Reset recording state
+    setRecordedVideoUri(null)
+    recordedChunksRef.current = []
+    setIsDemoPlaying(false)
+    setIsRecording(false)
+    setRecordingState(RecordingState.PREVIEW)
+  }
+
+  // Submit recording
+  const handleSubmit = async () => {
+    if (!recordedVideoUri) {
+      Alert.alert('Error', 'No recorded video to submit')
+      return
+    }
+
+    setRecordingState(RecordingState.SUBMITTING)
+    setShowComparisonModal(false)
+    setUploading(true)
+    setAnalyzing(false)
+    setAnalysisResult(null)
+    
+    try {
+      // Convert blob to file for upload
+      const response = await fetch(recordedVideoUri)
+      const blob = await response.blob()
+
+      // Step 1: Get upload URL
+      console.log('Step 1: Getting upload URL...')
+      const uploadData = await getUploadUrl()
+      console.log('Upload URL received:', uploadData.upload_url)
+
+      // Step 2: Upload video to S3
+      console.log('Step 2: Uploading recorded video to S3...')
+      await uploadVideoToS3(uploadData.upload_url, blob)
+      console.log('Recorded video uploaded successfully')
+      
+      // Store the uploaded video URL for display in results
+      setUploadedVideoUrl(uploadData.file_url)
+
+      setUploading(false)
+      setAnalyzing(true)
+
+      // Step 3: Submit for analysis (this can take several minutes)
+      console.log('Step 3: Submitting recorded video for analysis...')
+      console.log('⚠️ Analysis may take 2-5 minutes. Please wait...')
+      
+      const analysisData = await submitChallengeForAnalysis(uploadData.file_url)
+      console.log('Analysis completed:', analysisData)
+
+      // Format the analysis result for display
+      const formattedResult = {
+        score: analysisData.analysis.score,
+        accuracy: analysisData.analysis.breakdown.balance + analysisData.analysis.breakdown.rhythm,
+        rhythm: analysisData.analysis.breakdown.rhythm,
+        technique: analysisData.analysis.breakdown.smoothness,
+        creativity: analysisData.analysis.breakdown.creativity,
+        feedback: analysisData.analysis.feedback.split('. ').filter((item: string) => item.trim()),
+        badges: ['Challenge Completed', 'Analysis Done', 'Score Achieved'],
+        totalTime: recordingTime,
+        caloriesBurned: Math.floor(Math.random() * 200) + 50,
+        breakdown: analysisData.analysis.breakdown,
+        confidence: analysisData.analysis.confidence,
+        submissionId: analysisData._id
+      }
+      
+      setAnalysisResult(formattedResult)
+      setAnalyzing(false)
+      
+      // Show results screen
+      setShowResults(true)
+      
+    } catch (error: any) {
+      console.error('Upload/Analysis error:', error)
+      
+      let errorMessage = 'Failed to upload or analyze video'
+      
+      // Handle already submitted case
+      if (error.message?.includes('Already submitted the entry')) {
+        errorMessage = 'You have already submitted an entry for this challenge.'
+      } else if (error.message?.includes('timeout') || error.message?.includes('longer than expected')) {
+        errorMessage = 'Analysis is taking longer than expected. Your video has been uploaded and is being processed. You can check back later for results.'
+      } else if (error.message?.includes('Network')) {
+        errorMessage = 'Network connection lost. Please check your internet and try again.'
+      } else {
+        errorMessage = `Failed to upload or analyze video: ${error.message}`
+      }
+      
+      Alert.alert('Error', errorMessage)
+      setUploading(false)
+      setAnalyzing(false)
+      setRecordingState(RecordingState.PREVIEW)
+    }
+  }
+
+  // Handle results
+  const handleCloseResults = () => {
+    setShowResults(false)
+    // Cleanup camera before navigation
+    cleanupCamera()
+    navigation.goBack()
+  }
+
+  const handleShareResults = () => {
+    if (!analysisResult) return
+    
+    console.log('🔍 ShareResults - Data being passed:', {
+      challengeData,
+      analysisResult,
+      score: analysisResult.score,
+      breakdown: analysisResult.breakdown
+    })
+    
+    // Close the results modal first
+    setShowResults(false)
+    
+    // Navigate to AddChallengeDetails screen
+    setTimeout(() => {
+      (navigation as any).navigate('AddChallengeDetails', {
+        challengeData,
+        analysisResult
+      })
+    }, 100)
+  }
+
+  const handleNewChallenge = () => {
+    setShowResults(false)
+    // Cleanup camera before navigation
+    cleanupCamera()
+    navigation.goBack()
+  }
+
+  // Handle back navigation
+  const handleBackPress = () => {
+    if (isRecording) {
+      Alert.alert(
+        'Stop Recording?',
+        'Are you sure you want to stop recording? Your progress will be lost.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Stop', 
+            style: 'destructive',
+            onPress: () => {
+              if (mediaRecorderRef.current) {
+                mediaRecorderRef.current.stop()
+              }
+              // Cleanup camera before navigation
+              cleanupCamera()
+              navigation.goBack()
+            }
+          }
+        ]
+      )
+    } else {
+      // Cleanup camera before navigation
+      cleanupCamera()
+      navigation.goBack()
+    }
+  }
+
+  const renderCountdown = () => {
+    if (recordingState !== RecordingState.COUNTDOWN) return null
+
     return (
-      <Screen preset="fixed" safeAreaEdges={["top"]}>
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.tint} />
-          <Text text="Requesting camera permissions..." style={styles.loadingText} />
+      <View style={[styles.countdownOverlay, { backgroundColor: theme.colors.background + 'E6' }]}>
+        <View style={[styles.countdownContainer, { backgroundColor: theme.colors.tint }]}>
+          <Text style={[styles.countdownNumber, { color: theme.colors.palette.neutral100 }]}>
+            {countdownNumber}
+          </Text>
         </View>
-      </Screen>
+      </View>
     )
   }
 
-  if (hasPermission === false) {
+  const renderVideoPreview = () => {
+    if (recordingState === RecordingState.REVIEW && recordedVideoUri) {
     return (
-      <Screen preset="fixed" safeAreaEdges={["top"]}>
-        <View style={styles.centerContainer}>
-          <Icon icon="lock" size={64} color={theme.colors.error} />
-          <Text text="Camera access required" style={styles.errorTitle} />
-          <Text text="Please enable camera permissions in settings" style={styles.errorSubtitle} />
+        <View style={isDesktop ? styles.desktopVideoContainer : styles.mobileVideoContainer}>
+          {/* Demo Video */}
+          <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+            <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
+            <Video
+              ref={demoVideoRef}
+              source={{ uri: challengeData.demoVideoURL }}
+              style={styles.video}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={false}
+              isLooping={false}
+              onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                if (status.isLoaded && status.didJustFinish) {
+                  handleDemoVideoEnd()
+                }
+              }}
+            />
         </View>
-      </Screen>
+
+          {/* Recorded Video */}
+          <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+            <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Your Recording</Text>
+            {Platform.OS === 'web' ? (
+              <video
+                src={recordedVideoUri}
+                style={styles.video}
+                controls
+                playsInline
+              />
+            ) : (
+              <Video
+                source={{ uri: recordedVideoUri }}
+                style={styles.video}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={false}
+                useNativeControls
+              />
+            )}
+          </View>
+        </View>
     )
   }
 
   return (
-    <Screen preset="fixed" safeAreaEdges={["top"]} style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <MaterialIcons name="arrow-back" size={28} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text text={challengeData.title} style={[styles.headerTitle, { color: theme.colors.text }]} />
-        <View style={{ width: 28 }} />
-      </View>
-
-      {!showComparison ? (
-        /* Camera Recording View */
-        <View style={styles.cameraContainer}>
-          {/* Camera Feed */}
-          <Camera
-            ref={cameraRef}
-            style={styles.camera}
-            type={CameraType.front}
-            flashMode={FlashMode.off}
-          >
-            {/* Ghost Overlay */}
-            <View style={[styles.ghostOverlay, { opacity: recordingState.ghostOpacity }]}>
+      <View style={isDesktop ? styles.desktopVideoContainer : styles.mobileVideoContainer}>
+                 {/* Demo Video */}
+         <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+           <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
               <Video
-                ref={challengeVideoRef}
+             ref={demoVideoRef}
                 source={{ uri: challengeData.demoVideoURL }}
-                style={styles.ghostVideo}
+             style={styles.video}
                 resizeMode={ResizeMode.CONTAIN}
-                shouldPlay={recordingState.isRecording}
+             shouldPlay={false}
                 isLooping={false}
-                onLoad={(data) => {
-                  setRecordingState(prev => ({ 
-                    ...prev, 
-                    challengeVideoDuration: data.durationMillis || 0 
-                  }))
+                rate={playbackRate}
+             onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+               if (status.isLoaded && status.didJustFinish) {
+                 handleDemoVideoEnd()
+               }
                 }}
               />
             </View>
 
-            {/* Countdown Overlay */}
-            {recordingState.isCountingDown && (
-              <View style={styles.countdownOverlay}>
-                <Text style={[styles.countdownText, { color: theme.colors.palette.neutral100 }]}>
-                  {recordingState.countdownValue}
+        {/* Camera Preview */}
+        <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+          <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Camera Preview</Text>
+          {cameraError ? (
+            <View style={styles.cameraError}>
+              <MaterialIcons name="videocam-off" size={48} color={theme.colors.error} />
+              <Text style={[styles.cameraErrorText, { color: theme.colors.error }]}>
+                {cameraError}
                 </Text>
               </View>
-            )}
-
-            {/* Recording Indicator */}
-            {recordingState.isRecording && (
-              <View style={styles.recordingIndicator}>
-                <View style={[styles.recordingDot, { backgroundColor: theme.colors.error }]} />
-                <Text style={[styles.recordingText, { color: theme.colors.palette.neutral100 }]}>
-                  Recording...
-                </Text>
-              </View>
-            )}
-          </Camera>
-
-          {/* Controls Overlay */}
-          <View style={styles.controlsOverlay}>
-            {/* Opacity Control */}
-            <View style={styles.opacityControl}>
-              <Text style={[styles.controlLabel, { color: theme.colors.palette.neutral100 }]}>
-                Ghost Opacity
-              </Text>
-              <View style={styles.opacitySlider}>
-                <TouchableOpacity 
-                  style={[styles.opacityButton, { backgroundColor: theme.colors.palette.neutral100 }]}
-                  onPress={() => handleOpacityChange(Math.max(0, recordingState.ghostOpacity - 0.1))}
-                >
-                  <MaterialIcons name="remove" size={20} color={theme.colors.text} />
-                </TouchableOpacity>
-                <Text style={[styles.opacityValue, { color: theme.colors.palette.neutral100 }]}>
-                  {Math.round(recordingState.ghostOpacity * 100)}%
-                </Text>
-                <TouchableOpacity 
-                  style={[styles.opacityButton, { backgroundColor: theme.colors.palette.neutral100 }]}
-                  onPress={() => handleOpacityChange(Math.min(1, recordingState.ghostOpacity + 0.1))}
-                >
-                  <MaterialIcons name="add" size={20} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Record Button */}
-            <TouchableOpacity 
-              style={[styles.recordButton, { backgroundColor: theme.colors.tint }]}
-              onPress={startRecording}
-              disabled={recordingState.isRecording || recordingState.isCountingDown}
-            >
-              <MaterialIcons 
-                name={recordingState.isRecording ? "stop" : "fiber-manual-record"} 
-                size={32} 
-                color={theme.colors.palette.neutral100} 
+          ) : cameraStream ? (
+            Platform.OS === 'web' ? (
+              <video
+                ref={cameraVideoRef}
+                autoPlay
+                playsInline
+                muted
+                style={styles.video}
               />
-            </TouchableOpacity>
-          </View>
+            ) : (
+              <View style={styles.cameraPlaceholder}>
+                <Text style={[styles.cameraPlaceholderText, { color: theme.colors.textDim }]}>
+                  Camera preview not available on mobile
+                </Text>
+              </View>
+            )
+          ) : (
+            <View style={styles.cameraLoading}>
+              <ActivityIndicator size="large" color={theme.colors.tint} />
+              <Text style={[styles.cameraLoadingText, { color: theme.colors.text }]}>
+                Loading camera...
+                </Text>
+              </View>
+            )}
         </View>
-      ) : (
-        /* Video Comparison View */
-        <View style={styles.comparisonContainer}>
-          <Text text="Review Your Recording" style={[styles.comparisonTitle, { color: theme.colors.text }]} />
+      </View>
+    )
+  }
+
+  const renderControls = () => {
+    return (
+      <View style={[styles.controlsContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                <TouchableOpacity 
+          style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+          onPress={handleBackPress}
+                >
+          <MaterialIcons name="close" size={24} color={theme.colors.text} />
+          <Text style={[styles.controlButtonText, { color: theme.colors.text }]}>Cancel</Text>
+                </TouchableOpacity>
+
+        {/* Speed Control Button - Only show in PREVIEW state */}
+        {recordingState === RecordingState.PREVIEW && (
+          <TouchableOpacity 
+            style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+            onPress={handleSpeedChange}
+          >
+            <MaterialIcons name="speed" size={24} color={showSpeedSlider ? theme.colors.tint : theme.colors.text} />
+            <Text style={[styles.controlButtonText, { color: showSpeedSlider ? theme.colors.tint : theme.colors.text }]}>
+              {playbackRate.toFixed(1)}x
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {recordingState === RecordingState.PREVIEW && (
+                <TouchableOpacity 
+            style={[styles.controlButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
+            onPress={startCountdown}
+            disabled={!cameraAllowed}
+                >
+            <MaterialIcons name="fiber-manual-record" size={24} color={theme.colors.palette.neutral100} />
+            <Text style={[styles.controlButtonText, { color: theme.colors.palette.neutral100 }]}>Start</Text>
+                </TouchableOpacity>
+        )}
+
+        {recordingState === RecordingState.RECORDING && (
+            <TouchableOpacity 
+            style={[styles.controlButton, { backgroundColor: theme.colors.error, borderColor: theme.colors.error }]}
+            onPress={stopRecording}
+          >
+            <MaterialIcons name="stop" size={24} color={theme.colors.palette.neutral100} />
+            <Text style={[styles.controlButtonText, { color: theme.colors.palette.neutral100 }]}>Stop</Text>
+            </TouchableOpacity>
+        )}
+
+
+
+        {recordingState === RecordingState.SUBMITTING && (
+          <View style={styles.submittingContainer}>
+            <ActivityIndicator size="small" color={theme.colors.tint} />
+            <Text style={[styles.submittingText, { color: theme.colors.text }]}>Submitting...</Text>
+          </View>
+        )}
+        </View>
+    )
+  }
+
+  return (
+    <Screen preset="fixed" safeAreaEdges={["top"]}>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        {/* Header */}
+        <View style={[styles.header, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.border }]}>
+          <TouchableOpacity onPress={handleBackPress} style={[styles.backButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}>
+            <MaterialIcons name="arrow-back" size={24} color={theme.colors.palette.neutral100} />
+            <Text style={[styles.backButtonText, { color: theme.colors.palette.neutral100 }]}>Back</Text>
+          </TouchableOpacity>
+          <Text style={[styles.title, { color: theme.colors.text }]}>{challengeData.title}</Text>
           
-          {/* Side-by-side videos */}
-          <View style={styles.videoComparison}>
-            {/* User Video (Top) */}
-            <View style={styles.videoContainer}>
-              <Text text="Your Recording" style={[styles.videoLabel, { color: theme.colors.text }]} />
+          {/* Recording Timer */}
+          {recordingState === RecordingState.RECORDING && (
+            <View style={[styles.timerContainer, { backgroundColor: theme.colors.error }]}>
+              <MaterialIcons name="fiber-manual-record" size={16} color={theme.colors.palette.neutral100} />
+              <Text style={[styles.timerText, { color: theme.colors.palette.neutral100 }]}>
+                {formatTime(recordingTime)}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Main Content */}
+        <View style={styles.mainContainer}>
+          {renderVideoPreview()}
+          {renderCountdown()}
+        </View>
+
+        {/* Controls - Sticky on mobile */}
+        <View style={[styles.controlsWrapper, { backgroundColor: theme.colors.background }]}>
+          {renderControls()}
+        </View>
+
+        {/* Speed Slider Overlay */}
+        {showSpeedSlider && (
+          <View style={styles.speedSliderOverlay}>
+            <View style={[styles.speedSliderContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+              <View style={styles.speedSliderHeader}>
+                <Text style={[styles.speedSliderTitle, { color: theme.colors.text }]}>
+                  Playback Speed
+                </Text>
+                <TouchableOpacity onPress={() => setShowSpeedSlider(false)}>
+                  <MaterialIcons name="close" size={24} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+              
+              <View style={styles.speedSliderContent}>
+                <Text style={[styles.speedSliderLabel, { color: theme.colors.textDim }]}>
+                  0.5x
+                </Text>
+                <Slider
+                  style={{ flex: 1, height: 40 }}
+                  minimumValue={0.5}
+                  maximumValue={2.0}
+                  value={playbackRate}
+                  onValueChange={handleSpeedSliderChange}
+                  minimumTrackTintColor={theme.colors.tint}
+                  maximumTrackTintColor={theme.colors.border}
+                  thumbTintColor={theme.colors.tint}
+                />
+                <Text style={[styles.speedSliderLabel, { color: theme.colors.textDim }]}>
+                  2.0x
+                </Text>
+              </View>
+              
+              <Text style={[styles.speedSliderValue, { color: theme.colors.text }]}>
+                {playbackRate.toFixed(2)}x
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Loading Overlay */}
+        {(uploading || analyzing) && (
+          <View style={styles.loadingOverlay}>
+            <View style={[styles.loadingContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+              <ActivityIndicator size="large" color={theme.colors.tint} />
+              <Text style={[styles.loadingTitle, { color: theme.colors.text }]}>
+                {uploading ? 'Uploading Video...' : 'Analyzing Your Performance...'}
+              </Text>
+              <Text style={[styles.loadingSubtitle, { color: theme.colors.textDim }]}>
+                {uploading ? 'Please wait while we upload your recording' : 'This may take 2-5 minutes'}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Results Screen Modal */}
+        <ChallengeResultsScreen
+          visible={showResults && !!analysisResult}
+          analysisResult={analysisResult}
+          challengeData={challengeData}
+          userVideo={uploadedVideoUrl}
+          challengeVideo={challengeData.demoVideoURL}
+          onClose={handleCloseResults}
+          onShare={handleShareResults}
+          onNewChallenge={handleNewChallenge}
+        />
+
+        {/* Video Comparison Modal */}
+        {showComparisonModal && comparisonData && (
+          <View style={styles.modalOverlay}>
+            <View style={[styles.comparisonModal, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+              {/* Modal Header */}
+              <View style={[styles.modalHeader, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+                  Review Your Recording
+                </Text>
+                <TouchableOpacity onPress={() => {
+                  setShowComparisonModal(false)
+                  setIsPlayingComparison(false)
+                  setComparisonCurrentTime(0)
+                  handleSyncPause()
+                  // Cleanup camera and go back
+                  cleanupCamera()
+                  navigation.goBack()
+                }}>
+                  <MaterialIcons name="close" size={24} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+
+                            {/* Video Comparison */}
+              <View style={[styles.comparisonContainer, { flexDirection: isDesktop ? 'row' : 'column' }]}>
+                {/* Demo Video */}
+                <View style={styles.videoComparisonPanel}>
+                  <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
+                    Demo Video
+                  </Text>
               <Video
-                source={{ uri: recordedVideoUri! }}
+                    ref={comparisonDemoVideoRef}
+                    source={{ uri: comparisonData.demoVideoUrl }}
                 style={styles.comparisonVideo}
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
-                useNativeControls={true}
+                    useNativeControls={false}
+                    rate={playbackRate}
+                    onPlaybackStatusUpdate={(status: any) => {
+                      if (status.isLoaded && status.positionMillis) {
+                        setComparisonCurrentTime(status.positionMillis / 1000)
+                      }
+                    }}
               />
             </View>
 
-            {/* Challenge Video (Bottom) */}
-            <View style={styles.videoContainer}>
-              <Text text="Challenge Reference" style={[styles.videoLabel, { color: theme.colors.text }]} />
+                {/* Recorded Video */}
+                <View style={styles.videoComparisonPanel}>
+                  <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
+                    Your Recording
+                  </Text>
+                  {Platform.OS === 'web' ? (
+                    <video
+                      ref={comparisonRecordedVideoRef}
+                      src={comparisonData.recordedVideoUrl}
+                      style={styles.comparisonVideo}
+                      playsInline
+                      onTimeUpdate={(e) => {
+                        const currentTime = (e.target as HTMLVideoElement).currentTime
+                        setComparisonCurrentTime(currentTime)
+                      }}
+                    />
+                  ) : (
               <Video
-                source={{ uri: challengeData.demoVideoURL }}
+                      source={{ uri: comparisonData.recordedVideoUrl }}
                 style={styles.comparisonVideo}
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
-                useNativeControls={true}
+                      useNativeControls={false}
               />
+                  )}
             </View>
           </View>
 
-          {/* Action Buttons */}
-          <View style={styles.actionButtons}>
+              {/* Central Playback Controls */}
+              <View style={[styles.centralControls, { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border }]}>
             <TouchableOpacity 
-              style={[styles.actionButton, styles.retakeButton, { borderColor: theme.colors.tint }]}
+                  style={[styles.syncPlayButton, { backgroundColor: theme.colors.tint }]}
+                  onPress={handleSyncToggle}
+                >
+                  <MaterialIcons 
+                    name={isPlayingComparison ? "pause" : "play-arrow"} 
+                    size={32} 
+                    color={theme.colors.palette.neutral100} 
+                  />
+                </TouchableOpacity>
+                
+                <View style={styles.timeDisplay}>
+                  <Text style={[styles.timeText, { color: theme.colors.text }]}>
+                    {formatTime(Math.floor(comparisonCurrentTime))}
+                  </Text>
+                </View>
+
+                <Text style={[styles.syncLabel, { color: theme.colors.textDim }]}>
+                  Synchronized Playback
+                </Text>
+              </View>
+
+              {/* Modal Actions */}
+              <View style={[styles.modalActions, { flexDirection: isDesktop ? 'row' : 'column' }]}>
+            <TouchableOpacity 
+                  style={[styles.modalButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
               onPress={handleRetake}
             >
-              <MaterialIcons name="replay" size={24} color={theme.colors.tint} />
-              <Text text="Retake" style={[styles.actionButtonText, { color: theme.colors.tint }]} />
+                  <MaterialIcons name="replay" size={20} color={theme.colors.text} />
+                  <Text style={[styles.modalButtonText, { color: theme.colors.text }]}>Retake</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
-              style={[styles.actionButton, styles.submitButton, { backgroundColor: theme.colors.tint }]}
+                  style={[styles.modalButton, { backgroundColor: theme.colors.success, borderColor: theme.colors.success }]}
               onPress={handleSubmit}
-              disabled={isProcessing}
-            >
-              {isProcessing ? (
-                <ActivityIndicator size="small" color={theme.colors.palette.neutral100} />
-              ) : (
-                <MaterialIcons name="send" size={24} color={theme.colors.palette.neutral100} />
-              )}
-              <Text text="Submit" style={[styles.actionButtonText, { color: theme.colors.palette.neutral100 }]} />
+                  disabled={recordingState === RecordingState.SUBMITTING}
+                >
+                  <MaterialIcons name="check" size={20} color={theme.colors.palette.neutral100} />
+                  <Text style={[styles.modalButtonText, { color: theme.colors.palette.neutral100 }]}>
+                    {recordingState === RecordingState.SUBMITTING ? 'Submitting...' : 'Submit'}
+                  </Text>
             </TouchableOpacity>
+              </View>
           </View>
         </View>
       )}
+      </GestureHandlerRootView>
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     borderBottomWidth: 1,
   },
   backButton: {
-    padding: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginRight: 16,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  backButtonText: {
+    marginLeft: 8,
+    fontWeight: '600',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
     flex: 1,
-    textAlign: 'center',
   },
-  centerContainer: {
+  timerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    gap: 6,
+  },
+  timerText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  mainContainer: {
+    flex: 1,
+    position: 'relative',
+  },
+  desktopVideoContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    padding: 20,
+    gap: 20,
+  },
+  mobileVideoContainer: {
+    flex: 1,
+    flexDirection: 'column',
+    padding: 16,
+    gap: 16,
+  },
+  videoPanel: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  videoLabel: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    zIndex: 10,
+    fontSize: 16,
+    fontWeight: '600',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  video: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000',
+  },
+  cameraError: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-  },
-  errorTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginTop: 16,
+  cameraErrorText: {
+    marginTop: 12,
     textAlign: 'center',
+    fontSize: 14,
   },
-  errorSubtitle: {
-    fontSize: 16,
-    marginTop: 8,
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  cameraContainer: {
+  cameraLoading: {
     flex: 1,
-    position: 'relative',
-  },
-  camera: {
-    flex: 1,
-  },
-  ghostOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 20,
   },
-  ghostVideo: {
-    width: '80%',
-    height: '80%',
+  cameraLoadingText: {
+    marginTop: 12,
+    fontSize: 14,
+  },
+  cameraPlaceholder: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  cameraPlaceholderText: {
+    textAlign: 'center',
+    fontSize: 14,
   },
   countdownOverlay: {
     position: 'absolute',
@@ -445,128 +1200,255 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    zIndex: 100,
   },
-  countdownText: {
-    fontSize: 120,
+  countdownContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  countdownNumber: {
+    fontSize: 48,
     fontWeight: 'bold',
   },
-  recordingIndicator: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
+  controlsWrapper: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.1)',
+  },
+  controlsContainer: {
     flexDirection: 'row',
+    justifyContent: 'space-around',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  recordingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  recordingText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  controlsOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 20,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-  },
-  opacityControl: {
-    marginBottom: 20,
-  },
-  controlLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  opacitySlider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     gap: 16,
   },
-  opacityButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  controlButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+    minHeight: 48,
+  },
+  controlButtonText: {
+    fontWeight: '600',
+    fontSize: 16,
+  },
+  submittingContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  submittingText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 1000,
   },
-  opacityValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    minWidth: 50,
-    textAlign: 'center',
+  comparisonModal: {
+    width: '90%',
+    maxWidth: 1200,
+    maxHeight: '90%',
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  recordButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: 'center',
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
   },
   comparisonContainer: {
     flex: 1,
-    padding: 16,
+    flexDirection: 'row',
+    padding: 20,
+    gap: 20,
   },
-  comparisonTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  videoComparison: {
+  videoComparisonPanel: {
     flex: 1,
-    gap: 16,
+    minHeight: 300,
   },
-  videoContainer: {
-    flex: 1,
-  },
-  videoLabel: {
+  videoComparisonLabel: {
     fontSize: 16,
     fontWeight: '600',
-    marginBottom: 8,
+    marginBottom: 12,
+    textAlign: 'center',
   },
   comparisonVideo: {
     flex: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: '#000',
   },
-  actionButtons: {
+  modalActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 20,
+    justifyContent: 'space-around',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     gap: 16,
   },
-  actionButton: {
+  modalButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     gap: 8,
+    minHeight: 48,
   },
-  retakeButton: {
-    borderWidth: 2,
-    backgroundColor: 'transparent',
-  },
-  submitButton: {
-    borderWidth: 0,
-  },
-  actionButtonText: {
+  modalButtonText: {
     fontSize: 16,
     fontWeight: '600',
   },
+  centralControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    borderTopWidth: 1,
+    gap: 16,
+  },
+  syncPlayButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  timeDisplay: {
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  timeText: {
+    fontSize: 18,
+    fontWeight: '600',
+    fontFamily: 'monospace',
+  },
+  syncLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2000,
+  },
+  loadingContainer: {
+    padding: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    maxWidth: 300,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  loadingTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  loadingSubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  speedSliderOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1500,
+  },
+  speedSliderContainer: {
+    width: '90%',
+    maxWidth: 400,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  speedSliderHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  speedSliderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  speedSliderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 12,
+  },
+  speedSliderLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    minWidth: 30,
+  },
+  speedSliderValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
 }) 
+

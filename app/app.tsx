@@ -46,7 +46,6 @@ const config = {
     },
     Login: "login",
     SignUp: "signup",
-    Welcome: "welcome",
     Demo: {
       screens: {
         DemoShowroom: {

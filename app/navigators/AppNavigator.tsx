@@ -13,7 +13,6 @@ import { useAuth } from "@/context/AuthContext"
 import { ErrorBoundary } from "@/screens/ErrorScreen/ErrorBoundary"
 import { LandingScreen } from "@/screens/LandingScreen"
 import { LoginScreen } from "@/screens/LoginScreen"
-import { WelcomeScreen } from "@/screens/WelcomeScreen"
 import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
@@ -43,7 +42,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
  */
 export type AppStackParamList = {
   Landing: undefined
-  Welcome: undefined
   Login: undefined
   SignUp: undefined // <-- Added SignUp screen
   Demo: NavigatorScreenParams<DemoTabParamList>
@@ -92,7 +90,6 @@ const AppStack = () => {
     >
       {isAuthenticated ? (
         <>
-          <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="Demo" component={DemoNavigator} />
           
           <Stack.Screen name="Settings" component={SettingsScreen} />

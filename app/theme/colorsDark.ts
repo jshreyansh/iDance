@@ -52,4 +52,8 @@ export const colors = {
   errorBackground: palette.angry100,
   success: palette.success500,
   globalBackground: palette.neutral100,
+  /**
+   * Shadow color for components.
+   */
+  shadow: palette.neutral100,
 } as const

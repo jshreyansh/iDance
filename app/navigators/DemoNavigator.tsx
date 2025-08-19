@@ -1,12 +1,15 @@
-import { TextStyle, ViewStyle, Platform } from "react-native"
+import { TextStyle, ViewStyle, Platform, useWindowDimensions, TouchableOpacity } from "react-native"
+import { useState, useRef } from "react"
 import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CompositeScreenProps } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useNavigation, CommonActions } from "@react-navigation/native"
 
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { View } from 'react-native'
 import { Icon } from "@/components/Icon"
+import { Text } from "@/components/Text"
 import { EpisodeProvider } from "@/context/EpisodeContext"
 import { translate } from "@/i18n/translate"
 import { DemoCommunityScreen } from "@/screens/DemoCommunityScreen"
@@ -42,6 +45,15 @@ export type DemoTabScreenProps<T extends keyof DemoTabParamList> = CompositeScre
 
 const Tab = createBottomTabNavigator<DemoTabParamList>()
 
+// Wrapper components for desktop navigation
+const HomeWrapper = () => <FeedScreen />
+const RecordWrapper = () => <RecordScreen />
+const DebugWrapper = () => <ActivitiesScreen />
+
+// Basic wrappers for screens that need navigation props
+const CommunityWrapper = () => <DemoCommunityScreen navigation={{} as any} route={{} as any} />
+const PodcastWrapper = () => <DemoPodcastListScreen navigation={{} as any} route={{} as any} />
+
 /**
  * This is the main navigator for the demo screens with a bottom tab bar.
  * Each tab is a stack navigator with its own set of screens.
@@ -51,6 +63,11 @@ const Tab = createBottomTabNavigator<DemoTabParamList>()
  */
 export function DemoNavigator() {
   const { bottom } = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
+  const navigation = useNavigation()
+  const [activeTab, setActiveTab] = useState('Home')
+  const tabNavigatorRef = useRef(null)
   const {
     themed,
     theme: { colors, isDark },
@@ -88,6 +105,125 @@ export function DemoNavigator() {
     }
   }
 
+  // Desktop Sidebar Navigation
+  if (isDesktop) {
+    return (
+      <EpisodeProvider>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          {/* Sidebar */}
+          <View style={themed($sidebar)}>
+            <View style={themed($sidebarHeader)}>
+              <MaterialIcons name="music-note" size={32} color={colors.tint} />
+              <Text style={themed($sidebarTitle)}>Dansync</Text>
+            </View>
+            
+            <View style={themed($sidebarContent)}>
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'Home' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('Home')}
+              >
+                <MaterialIcons 
+                  name="home" 
+                  color={activeTab === 'Home' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'Home' && themed($sidebarItemTextActive)
+                ]}>Home</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'DemoCommunity' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('DemoCommunity')}
+              >
+                <MaterialIcons 
+                  name="emoji-people" 
+                  color={activeTab === 'DemoCommunity' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'DemoCommunity' && themed($sidebarItemTextActive)
+                ]}>Move</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'Record' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('Record')}
+              >
+                <MaterialIcons 
+                  name="psychology" 
+                  color={activeTab === 'Record' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'Record' && themed($sidebarItemTextActive)
+                ]}>AI Coach</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'DemoPodcastList' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('DemoPodcastList')}
+              >
+                <MaterialIcons 
+                  name="auto-stories" 
+                  color={activeTab === 'DemoPodcastList' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'DemoPodcastList' && themed($sidebarItemTextActive)
+                ]}>Learn</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'DemoDebug' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('DemoDebug')}
+              >
+                <MaterialIcons 
+                  name="person" 
+                  color={activeTab === 'DemoDebug' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'DemoDebug' && themed($sidebarItemTextActive)
+                ]}>You</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          
+          {/* Main Content Area */}
+          <View style={themed($mainContent)}>
+            {activeTab === 'Home' && <HomeWrapper />}
+            {activeTab === 'DemoCommunity' && <CommunityWrapper />}
+            {activeTab === 'Record' && <RecordWrapper />}
+            {activeTab === 'DemoPodcastList' && <PodcastWrapper />}
+            {activeTab === 'DemoDebug' && <DebugWrapper />}
+          </View>
+        </View>
+      </EpisodeProvider>
+    )
+  }
+
+  // Mobile Bottom Tab Navigation
   return (
     <EpisodeProvider>
       <Tab.Navigator
@@ -190,4 +326,67 @@ const $tabBarLabel: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
   fontFamily: typography.primary.medium,
   lineHeight: 16,
   color: colors.text,
+})
+
+// Desktop Sidebar Styles
+const $sidebar: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  width: 280,
+  backgroundColor: colors.background,
+  borderRightWidth: 1,
+  borderRightColor: colors.separator,
+  paddingTop: spacing.xl,
+  paddingHorizontal: spacing.md,
+})
+
+const $sidebarHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: spacing.xl,
+  paddingBottom: spacing.lg,
+  borderBottomWidth: 1,
+  borderBottomColor: 'rgba(255,255,255,0.1)',
+})
+
+const $sidebarTitle: ThemedStyle<TextStyle> = ({ colors, typography, spacing }) => ({
+  fontSize: 20,
+  fontWeight: 'bold',
+  color: colors.text,
+  marginLeft: spacing.sm,
+})
+
+const $sidebarContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+})
+
+const $sidebarItem: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingVertical: spacing.md,
+  paddingHorizontal: spacing.sm,
+  borderRadius: 8,
+  marginBottom: spacing.xs,
+  backgroundColor: 'transparent',
+})
+
+const $sidebarItemText: ThemedStyle<TextStyle> = ({ colors, typography, spacing }) => ({
+  fontSize: 16,
+  fontWeight: '500',
+  color: colors.text,
+  marginLeft: spacing.md,
+})
+
+const $sidebarItemActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.tint + '20', // 20% opacity
+  borderLeftWidth: 3,
+  borderLeftColor: colors.tint,
+})
+
+const $sidebarItemTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.tint,
+  fontWeight: '600',
+})
+
+const $mainContent: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  flex: 1,
+  backgroundColor: colors.background,
 })

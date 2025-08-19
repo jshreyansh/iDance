@@ -272,7 +272,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   ref={videoRef}
                   source={{ uri: post.videoURL }}
                   style={styles.videoPlayer}
-                  resizeMode={undefined}
+                  resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={!paused}
                   isMuted={muted}
                   onError={() => setVideoError(true)}
@@ -383,16 +383,19 @@ const styles = StyleSheet.create({
   },
   videoThumbContainer: {
     width: '100%',
-    height: Platform.OS === 'ios' ? 400 : 380,
+    aspectRatio: 1, // Square container like Instagram
     borderRadius: 0,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   videoThumb: {
     width: '100%',
     height: '100%',
     borderRadius: 0,
+    alignSelf: 'center',
   },
   durationOverlay: {
     position: 'absolute',
@@ -477,6 +480,7 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#000',
     borderRadius: 12,
+    alignSelf: 'center',
   },
   videoControls: {
     position: 'absolute',

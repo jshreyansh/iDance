@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { View, ActivityIndicator, Animated } from 'react-native'
+import { View, ActivityIndicator, Animated, useWindowDimensions } from 'react-native'
 import { getFeed } from '@/infra/api/endpoints/feed.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { FeedCard } from '@/components/FeedCard'
@@ -12,6 +12,8 @@ export const FeedScreen = () => {
   const [feed, setFeed] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const { theme } = useAppTheme()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   const scrollY = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
@@ -30,8 +32,8 @@ export const FeedScreen = () => {
     })()
   }, [])
 
-  const headerHeight = 80
-  const headerMargin = 16
+  const headerHeight = isDesktop ? 0 : 80
+  const headerMargin = isDesktop ? 0 : 16
   const headerOpacity = scrollY.interpolate({
     inputRange: [0, headerHeight],
     outputRange: [1, 0],
@@ -49,27 +51,54 @@ export const FeedScreen = () => {
   }
 
   return (
-    <Screen preset="fixed" style={{ backgroundColor: theme.colors.globalBackground }}>
-      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, opacity: headerOpacity }}>
-        <FeedHeader />
-      </Animated.View>
-      <Animated.FlatList
-        data={feed}
-        ItemSeparatorComponent={() => <View style={{ height: 40 }} />}
-        keyExtractor={item => item._id}
-        renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
-        ListHeaderComponent={<ActionCards />}
-        contentContainerStyle={{ paddingTop: headerHeight + headerMargin + 30, paddingBottom: 32 }}
-        style={{ backgroundColor: theme.colors.background, flex: 1 }}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
+    <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+      <View style={{ 
+        flex: 1, 
+        alignItems: 'center',
+        maxWidth: 600,
+        alignSelf: 'center',
+        width: '100%',
+      }}>
+        {!isDesktop && (
+          <Animated.View style={{ 
+            position: 'absolute', 
+            top: 0, 
+            left: 0, 
+            right: 0, 
+            zIndex: 10, 
+            opacity: headerOpacity,
+            maxWidth: 600,
+            alignSelf: 'center',
+          }}>
+            <FeedHeader />
+          </Animated.View>
         )}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={true}
-        bounces={true}
-        overScrollMode="always"
-      />
+        <Animated.FlatList
+          data={feed}
+          ItemSeparatorComponent={() => <View style={{ height: 40 }} />}
+          keyExtractor={item => item._id}
+          renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
+          ListHeaderComponent={<ActionCards />}
+          contentContainerStyle={{ 
+            paddingTop: isDesktop ? 30 : headerHeight + headerMargin + 30, 
+            paddingBottom: 32 
+          }}
+          style={{ 
+            backgroundColor: theme.colors.background, 
+            flex: 1,
+            maxWidth: 600,
+            width: '100%',
+          }}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true }
+          )}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={true}
+          bounces={true}
+          overScrollMode="always"
+        />
+      </View>
     </Screen>
   )
 } 

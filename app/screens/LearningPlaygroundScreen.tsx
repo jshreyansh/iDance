@@ -7,6 +7,8 @@ import {
   Dimensions,
   TouchableOpacity,
   Animated,
+  Platform,
+  useWindowDimensions,
 } from 'react-native'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Screen } from '@/components/Screen'
@@ -16,6 +18,7 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Slider from '@react-native-community/slider'
+import { DesktopLearningPlaygroundScreen } from './DesktopLearningPlaygroundScreen'
 
 interface DanceStep {
   step_number: number
@@ -89,6 +92,13 @@ export const LearningPlaygroundScreen = () => {
   const { theme } = useAppTheme()
   const navigation = useNavigation()
   const route = useRoute()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
+  
+  // If on web and desktop, render the desktop version
+  if (Platform.OS === 'web' && isDesktop) {
+    return <DesktopLearningPlaygroundScreen />
+  }
   const [breakdownData, setBreakdownData] = useState<DanceBreakdownResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -28,8 +28,8 @@ interface HowItWorksSectionProps {
 const defaultSteps: StepData[] = [
   {
     number: 1,
-    title: "Set Camera or Add video",
-    description: "let our AI capture your movements with any camera or add video from your library - no special equipment needed!",
+    title: "Upload or Record",
+    description: "Turn any dance video—or your own recording—into a class",
     icon: "camera-alt",
     gradientColors: ['#F43F5E', '#E91E63'] as [string, string],
     numberColor: '#F43F5E',
@@ -38,8 +38,8 @@ const defaultSteps: StepData[] = [
   },
   {
     number: 2,
-    title: "AI Analyzes Form",
-    description: "Advanced computer vision tracks your body and analyzes your form with 99% accuracy in real-time!",
+    title: "AI-Powered Tools",
+    description: "Break moves into steps, slow them down, mirror, and loop until you’ve got it",
     icon: "visibility",
     gradientColors: ['#6366F1', '#8B5CF6'] as [string, string],
     numberColor: '#6366F1',
@@ -48,8 +48,8 @@ const defaultSteps: StepData[] = [
   },
   {
     number: 3,
-    title: "Get Instant Feedback",
-    description: "Receive crystal-clear voice and visual guidance for immediate corrections - it's like having a personal coach!",
+    title: "Practice & Get Feedback",
+    description: "Get performance scores + feedback + visual corrections",
     icon: "chat-bubble-outline",
     gradientColors: ['#F43F5E', '#EC4899'] as [string, string],
     numberColor: '#F43F5E',
@@ -58,8 +58,8 @@ const defaultSteps: StepData[] = [
   },
   {
     number: 4,
-    title: "Perfect & Progress",
-    description: "Practice with precision, track your improvements, and share your progress with the world!",
+    title: "Challenges & Community",
+    description: "Take on trending routines, share progress, and connect with dancers worldwide",
     icon: "emoji-events",
     gradientColors: ['#6366F1', '#F43F5E'] as [string, string],
     numberColor: '#6366F1',
@@ -69,7 +69,7 @@ const defaultSteps: StepData[] = [
 ]
 
 export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
-  title = "How Soltura Works",
+  title = "How Dansync Works",
   description = "Our AI-powered movement analysis breaks down the most complex movements into simple, manageable steps while providing real-time feedback to help you achieve perfect form!",
   steps = defaultSteps,
   style
