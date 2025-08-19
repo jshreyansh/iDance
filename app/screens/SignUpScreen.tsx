@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, View, Dimensions, TouchableOpacity, Platform } from "react-native"
+import { TextInput, TextStyle, ViewStyle, View, Dimensions, TouchableOpacity, Platform, Image, ImageStyle } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -166,7 +166,11 @@ export const SignUpScreen: FC = () => {
         {/* Content Section */}
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
-            <MaterialIcons name="person-add" size={isDesktop ? 64 : 48} color={colors.tint} />
+            <Image 
+              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+              style={themed($logoImage)}
+              resizeMode="contain"
+            />
           </View>
           <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
         </View>
@@ -329,6 +333,11 @@ const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   justifyContent: 'center',
   alignItems: 'center',
   marginBottom: spacing.lg,
+})
+
+const $logoImage: ThemedStyle<ImageStyle> = () => ({
+  width: 48,
+  height: 48,
 })
 
 const $welcomeTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({

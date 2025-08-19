@@ -1,9 +1,10 @@
-import { TextStyle, ViewStyle, Platform, useWindowDimensions, TouchableOpacity } from "react-native"
+import { TextStyle, ViewStyle, ImageStyle, Platform, useWindowDimensions, TouchableOpacity, Image } from "react-native"
 import { useState, useRef } from "react"
 import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CompositeScreenProps } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useNavigation, CommonActions } from "@react-navigation/native"
+import { LinearGradient } from 'expo-linear-gradient'
 
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
@@ -21,6 +22,7 @@ import type { ThemedStyle } from "@/theme/types"
 import { RecordScreen } from "@/screens/RecordScreen"
 import { FeedScreen } from '@/screens/FeedScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
+import { useAuth } from "@/context/AuthContext"
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
@@ -67,7 +69,9 @@ export function DemoNavigator() {
   const isDesktop = width >= 1024
   const navigation = useNavigation()
   const [activeTab, setActiveTab] = useState('Home')
+  const [showUserMenu, setShowUserMenu] = useState(false)
   const tabNavigatorRef = useRef(null)
+  const { user, logout } = useAuth()
   const {
     themed,
     theme: { colors, isDark },
@@ -113,7 +117,11 @@ export function DemoNavigator() {
           {/* Sidebar */}
           <View style={themed($sidebar)}>
             <View style={themed($sidebarHeader)}>
-              <MaterialIcons name="music-note" size={32} color={colors.tint} />
+              <Image 
+                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                style={themed($sidebarLogo)}
+                resizeMode="contain"
+              />
               <Text style={themed($sidebarTitle)}>Dansync</Text>
             </View>
             
@@ -207,6 +215,63 @@ export function DemoNavigator() {
                   activeTab === 'DemoDebug' && themed($sidebarItemTextActive)
                 ]}>You</Text>
               </TouchableOpacity>
+            </View>
+            
+            {/* User Profile Section at Bottom */}
+            <View style={themed($userProfileSection)}>
+              <LinearGradient
+                colors={[colors.tint, colors.palette.neutral200]}
+                style={themed($userProfileGradient)}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+              >
+                <View style={themed($userProfileContent)}>
+                  <View style={themed($userProfileInfo)}>
+                    <Image 
+                      source={{ 
+                        uri: user?.picture || "https://via.placeholder.com/40x40?text=U" 
+                      }}
+                      style={themed($userProfileImage)}
+                      resizeMode="cover"
+                    />
+                    <View style={themed($userProfileText)}>
+                      <Text style={themed($userProfileName)}>
+                        {user?.name || 'User'}
+                      </Text>
+                    </View>
+                  </View>
+                  {/* <TouchableOpacity 
+                    style={themed($hamburgerButton)}
+                    onPress={() => setShowUserMenu(!showUserMenu)}
+                  >
+                    <MaterialIcons 
+                      name="more-vert" 
+                      color={colors.text} 
+                      size={24} 
+                    />
+                  </TouchableOpacity> */}
+                </View>
+                
+                {/* User Menu Dropdown */}
+                {showUserMenu && (
+                  <View style={themed($userMenuDropdown)}>
+                    <TouchableOpacity 
+                      style={themed($userMenuItem)}
+                      onPress={() => {
+                        logout()
+                        setShowUserMenu(false)
+                      }}
+                    >
+                      <MaterialIcons 
+                        name="logout" 
+                        color={colors.text} 
+                        size={20} 
+                      />
+                      <Text style={themed($userMenuItemText)}>Logout</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </LinearGradient>
             </View>
           </View>
           
@@ -347,6 +412,11 @@ const $sidebarHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   borderBottomColor: 'rgba(255,255,255,0.1)',
 })
 
+const $sidebarLogo: ThemedStyle<ImageStyle> = () => ({
+  width: 32,
+  height: 32,
+})
+
 const $sidebarTitle: ThemedStyle<TextStyle> = ({ colors, typography, spacing }) => ({
   fontSize: 20,
   fontWeight: 'bold',
@@ -389,4 +459,87 @@ const $sidebarItemTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
 const $mainContent: ThemedStyle<ViewStyle> = ({ colors }) => ({
   flex: 1,
   backgroundColor: colors.background,
+})
+
+// User Profile Section Styles
+const $userProfileSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginTop: 'auto',
+  paddingTop: spacing.lg,
+  borderTopWidth: 1,
+  borderTopColor: 'rgba(255,255,255,0.1)',
+})
+
+const $userProfileGradient: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  borderRadius: 12,
+  padding: spacing.md,
+})
+
+const $userProfileContent: ThemedStyle<ViewStyle> = () => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+})
+
+const $userProfileInfo: ThemedStyle<ViewStyle> = () => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  flex: 1,
+})
+
+const $userProfileImage: ThemedStyle<ImageStyle> = () => ({
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  marginRight: 12,
+})
+
+const $userProfileText: ThemedStyle<ViewStyle> = () => ({
+  flex: 1,
+})
+
+const $userProfileName: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
+  fontSize: 14,
+  fontWeight: '600',
+  color: colors.text,
+})
+
+const $hamburgerButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  padding: spacing.xs,
+  borderRadius: 6,
+  backgroundColor: colors.palette.neutral200,
+  justifyContent: 'center',
+  alignItems: 'center',
+})
+
+const $userMenuDropdown: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  position: 'absolute',
+  top: '100%',
+  right: 0,
+  backgroundColor: colors.background,
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: colors.separator,
+  shadowColor: colors.text,
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  elevation: 4,
+  zIndex: 1000,
+  marginTop: spacing.xs,
+})
+
+const $userMenuItem: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+  minWidth: 120,
+})
+
+const $userMenuItemText: ThemedStyle<TextStyle> = ({ colors, typography, spacing }) => ({
+  fontSize: 14,
+  fontWeight: '500',
+  color: colors.text,
+  marginLeft: spacing.sm,
 })

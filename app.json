@@ -1,7 +1,7 @@
 {
-  "name": "iDance",
-  "slug": "iDance",
-  "scheme": "idance",
+  "name": "Dansync",
+  "slug": "dansync",
+  "scheme": "dansync",
   "version": "1.0.0",
   "orientation": "portrait",
   "userInterfaceStyle": "automatic",
@@ -30,8 +30,9 @@
     "bundleIdentifier": "com.shreyansh.imove"
   },
   "web": {
-    "favicon": "./assets/images/app-icon-web-favicon.png",
-    "bundler": "metro"
+    "favicon": "./assets/images/logo.png",
+    "bundler": "metro",
+    "name": "Dansync"
   },
 
   "plugins": [
