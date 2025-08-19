@@ -23,8 +23,19 @@ export const FeedScreen = () => {
       if (token) {
         try {
           const res = await getFeed(token)
+          console.log('FeedScreen: Received feed data:', res.data)
+          
+          // Log video URLs for debugging
+          if (res.data && Array.isArray(res.data)) {
+            res.data.forEach((post, index) => {
+              console.log(`FeedScreen: Post ${index} - videoURL:`, post.videoURL)
+              console.log(`FeedScreen: Post ${index} - videoThumbnailUrl:`, post.videoThumbnailUrl)
+            })
+          }
+          
           setFeed(res.data)
         } catch (e) {
+          console.error('FeedScreen: Error fetching feed:', e)
           setFeed([])
         }
       }

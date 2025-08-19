@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator } from 'react-native'
+import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -85,7 +85,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                     ref={previewVideoRef}
                     source={{ uri: challenge.demoVideoURL }}
                     style={styles.videoPreview}
-                    resizeMode={ResizeMode.COVER}
+                    resizeMode={ResizeMode.CONTAIN}
                     shouldPlay={!previewPaused}
                     isMuted={previewMuted}
                     isLooping={true}
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     borderRadius: 8,
     backgroundColor: '#000',
-    aspectRatio: 9/16,
+    aspectRatio: 16/9,
     minHeight: 120,
     maxHeight: 200,
   },
@@ -255,6 +255,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     borderRadius: 8,
+    
   },
   videoLoadingContainer: {
     position: 'absolute',
@@ -421,25 +422,37 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.9)',
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 20,
   },
   videoModalContent: {
     width: '100%',
-    height: '60%',
+    maxWidth: 800,
+    height: '80%',
+    maxHeight: 600,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
+    backgroundColor: '#000',
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   videoModalClose: {
     position: 'absolute',
-    top: 16,
-    right: 16,
+    top: 12,
+    right: 12,
     zIndex: 2,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   videoPlayer: {
     width: '100%',
     height: '100%',
     backgroundColor: '#000',
-    borderRadius: 12,
+    borderRadius: 16,
   },
   videoLoading: {
     position: 'absolute',

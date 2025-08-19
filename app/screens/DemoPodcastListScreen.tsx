@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Modal,
 } from "react-native"
 import * as DocumentPicker from 'expo-document-picker'
 
@@ -22,7 +23,7 @@ import { useAppTheme } from "@/theme/context"
 import { $styles } from "@/theme/styles"
 import type { ThemedStyle } from "@/theme/types"
 import { useNavigation } from "@react-navigation/native"
-import { getDanceBreakdown, getDanceBreakdowns, getS3UploadUrl, uploadVideoToS3 } from "@/infra/api/endpoints/auth.api"
+import { getDanceBreakdown, /* getDanceBreakdowns, */ getS3UploadUrl, uploadVideoToS3 } from "@/infra/api/endpoints/auth.api"
 import { getToken } from "@/infra/storage/tokenStorage"
 import { MaterialIcons } from '@expo/vector-icons'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -58,6 +59,16 @@ interface DanceBreakdownsResponse {
   hasMore: boolean
 }
 
+interface TrendyVideo {
+  id: string
+  title: string
+  youtubeUrl: string
+  thumbnailUrl: string
+  duration: string
+  views: string
+  difficulty: string
+}
+
 export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = (_props) => {
   const { themed } = useAppTheme()
   const navigation = useNavigation()
@@ -66,12 +77,54 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const [videoUrl, setVideoUrl] = useState("")
   const [selectedDifficulty, setSelectedDifficulty] = useState("beginner")
   const [loading, setLoading] = useState(false)
-  const [breakdowns, setBreakdowns] = useState<DanceBreakdown[]>([])
-  const [breakdownsLoading, setBreakdownsLoading] = useState(false)
+  // const [breakdowns, setBreakdowns] = useState<DanceBreakdown[]>([])
+  // const [breakdownsLoading, setBreakdownsLoading] = useState(false)
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
   const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url')
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
+  const [trendyVideoLoading, setTrendyVideoLoading] = useState<string | null>(null) // Track which video is loading
+  const [screenLoading, setScreenLoading] = useState(false) // Screen-level loading state
+
+  // Trendy Videos Data
+  const trendyVideos: TrendyVideo[] = [
+    {
+      id: '1',
+      title: 'Hip Hop Dance Tutorial - Beginner Moves',
+      youtubeUrl: 'https://www.youtube.com/shorts/12x96qsPT0o',
+      thumbnailUrl: 'https://img.youtube.com/vi/12x96qsPT0o/maxresdefault.jpg',
+      duration: '0:45',
+      views: '2.5M',
+      difficulty: 'Beginner'
+    },
+    {
+      id: '2',
+      title: 'Salsa Dance Steps - Intermediate Level',
+      youtubeUrl: 'https://www.youtube.com/shorts/gR9cJfVipkU',
+      thumbnailUrl: 'https://img.youtube.com/vi/gR9cJfVipkU/maxresdefault.jpg',
+      duration: '0:52',
+      views: '1.8M',
+      difficulty: 'Intermediate'
+    },
+    {
+      id: '3',
+      title: 'Breakdance Moves - Advanced Techniques',
+      youtubeUrl: 'https://www.youtube.com/shorts/4ybhF5fK2bo',
+      thumbnailUrl: 'https://img.youtube.com/vi/4ybhF5fK2bo/maxresdefault.jpg',
+      duration: '0:38',
+      views: '3.2M',
+      difficulty: 'Advanced'
+    },
+    {
+      id: '4',
+      title: 'Contemporary Dance Flow',
+      youtubeUrl: 'https://www.youtube.com/shorts/u-3mBTHlpCg',
+      thumbnailUrl: 'https://img.youtube.com/vi/u-3mBTHlpCg/maxresdefault.jpg',
+      duration: '0:41',
+      views: '1.1M',
+      difficulty: 'Intermediate'
+    }
+  ]
 
   // URL validation regex
   const validateVideoUrl = (url: string): boolean => {
@@ -254,38 +307,38 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   }
   
   // Fetch breakdowns on component mount
-  useEffect(() => {
-    fetchBreakdowns()
-  }, [])
+  // useEffect(() => {
+  //   fetchBreakdowns()
+  // }, [])
 
-  const fetchBreakdowns = async () => {
-    setBreakdownsLoading(true)
-    try {
-      const token = await getToken()
-      if (!token) {
-        console.log("No token available")
-        setBreakdownsLoading(false)
-        return
-      }
+  // const fetchBreakdowns = async () => {
+  //   setBreakdownsLoading(true)
+  //   try {
+  //     const token = await getToken()
+  //     if (!token) {
+  //       console.log("No token available")
+  //       setBreakdownsLoading(false)
+  //       return
+  //     }
       
-      const response = await getDanceBreakdowns(token)
-      if (response.data.breakdowns) {
-        console.log(`Fetched ${response.data.breakdowns.length} breakdowns`)
-        response.data.breakdowns.forEach((breakdown: DanceBreakdown, index: number) => {
-          console.log(`Breakdown ${index + 1}:`, {
-            videoUrl: breakdown.videoUrl,
-            thumbnailUrl: breakdown.thumbnailUrl,
-            title: breakdown.title
-          })
-        })
-        setBreakdowns(response.data.breakdowns)
-      }
-    } catch (error: any) {
-      console.error("Failed to fetch breakdowns:", error)
-    } finally {
-      setBreakdownsLoading(false)
-    }
-  }
+  //     const response = await getDanceBreakdowns(token)
+  //     if (response.data.breakdowns) {
+  //       console.log(`Fetched ${response.data.breakdowns.length} breakdowns`)
+  //       response.data.breakdowns.forEach((breakdown: DanceBreakdown, index: number) => {
+  //         console.log(`Breakdown ${index + 1}:`, {
+  //           videoUrl: breakdown.videoUrl,
+  //           thumbnailUrl: breakdown.thumbnailUrl,
+  //           title: breakdown.title
+  //         })
+  //       })
+  //       setBreakdowns(response.data.breakdowns)
+  //     }
+  //   } catch (error: any) {
+  //     console.error("Failed to fetch breakdowns:", error)
+  //   } finally {
+  //     setBreakdownsLoading(false)
+  //   }
+  // }
 
   // Handle breakdown selection
   const handleBreakdownPress = (breakdown: DanceBreakdown) => {
@@ -311,6 +364,50 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     })
   }
 
+  // Handle trendy video selection
+  const handleTrendyVideoPress = async (video: TrendyVideo) => {
+    console.log("Selected trendy video:", video.title)
+    
+    // Set loading states
+    setTrendyVideoLoading(video.id)
+    setScreenLoading(true)
+    
+    try {
+      const token = await getToken()
+      if (!token) {
+        Alert.alert("Error", "Please log in to use this feature")
+        setTrendyVideoLoading(null)
+        setScreenLoading(false)
+        return
+      }
+      
+      // Start the dance breakdown analysis
+      const response = await getDanceBreakdown(token, {
+        video_url: video.youtubeUrl,
+        mode: "manual",
+        target_difficulty: video.difficulty.toLowerCase()
+      })
+      
+      if (response.data.success) {
+        // Navigate to LearningPlayground with the breakdown data
+        ;(navigation as any).navigate("LearningPlayground", {
+          breakdownData: response.data
+        })
+      } else {
+        Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
+      }
+    } catch (error: any) {
+      console.error("Trendy video analysis error:", error)
+      Alert.alert(
+        "Analysis Failed", 
+        error.response?.data?.message || error.message || "Failed to analyze the video"
+      )
+    } finally {
+      setTrendyVideoLoading(null)
+      setScreenLoading(false)
+    }
+  }
+
 
 
   const difficultyOptions = [
@@ -321,6 +418,22 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
 
   return (
     <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$styles.flex1}>
+      {/* Screen Loading Modal */}
+      <Modal
+        visible={screenLoading}
+        transparent={true}
+        animationType="fade"
+        statusBarTranslucent={true}
+      >
+        <View style={themed($screenLoadingOverlay)}>
+          <View style={themed($screenLoadingContent)}>
+            <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
+            <Text text="Analyzing Video..." style={themed($screenLoadingTitle)} />
+            <Text text="This may take a few moments" style={themed($screenLoadingSubtitle)} />
+          </View>
+        </View>
+      </Modal>
+      
       <View style={themed($container)}>
         {/* Main Card Container */}
         <View style={themed($mainCardContainer)}>
@@ -461,52 +574,62 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           </View>
         </View>
 
-        {/* Dance Breakdowns Section */}
+        {/* Trendy Videos Section */}
         <View style={themed($trendyVideosSection)}>
-          {/* <Text preset="subheading" text="Recent Dance Breakdowns" style={themed($trendyVideosTitle)} /> */}
+          <Text preset="subheading" text="Trendy Videos" style={themed($trendyVideosTitle)} />
           
-          {breakdownsLoading ? (
-            <View style={{ paddingVertical: 20, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
-              <Text text="Loading breakdowns..." style={{ marginTop: 8, color: themed({ colors: { textDim: '' } }).colors.textDim }} />
-            </View>
-          ) : (
-            <View style={themed($gridContainer)}>
-              {breakdowns.map((breakdown) => (
-                <TouchableOpacity
-                  key={breakdown.id}
-                  style={themed($gridCard)}
-                  onPress={() => handleBreakdownPress(breakdown)}
-                >
-                  <Image 
-                    source={{ 
-                      uri: breakdown.thumbnailUrl 
-                    }} 
-                    style={themed($gridThumbnail)}
-                    resizeMode="cover"
-                    defaultSource={rnrImage1}
-                    onError={(error) => {
-                      console.log(`Failed to load thumbnail for ${breakdown.videoUrl}:`, error)
-                    }}
-                    onLoad={() => {
-                      console.log(`Successfully loaded thumbnail for ${breakdown.videoUrl}`)
-                    }}
-                  />
-                  <View style={themed($gridCardInfo)}>
-                    <Text text={breakdown.title} style={themed($gridCardTitle)} numberOfLines={2} />
-                    <Text text={`${breakdown.totalSteps} steps • ${breakdown.durationFormatted}`} style={themed($gridCardSubtitle)} />
-                    <Text text={breakdown.difficultyLevel} style={themed($gridCardDifficulty)} />
-                    <TouchableOpacity
-                      style={themed($gridLearnButton)}
-                      onPress={() => handleBreakdownPress(breakdown)}
-                    >
-                      <Text text="Learn" style={themed($gridLearnButtonText)} />
-                    </TouchableOpacity>
+          <View style={themed($gridContainer)}>
+            {trendyVideos.map((video) => (
+              <TouchableOpacity
+                key={video.id}
+                style={themed($gridCard)}
+                onPress={() => handleTrendyVideoPress(video)}
+                disabled={trendyVideoLoading === video.id}
+              >
+                <Image 
+                  source={{ 
+                    uri: video.thumbnailUrl 
+                  }} 
+                  style={themed($gridThumbnail)}
+                  resizeMode="cover"
+                  defaultSource={rnrImage1}
+                  onError={(error) => {
+                    console.log(`Failed to load thumbnail for ${video.youtubeUrl}:`, error)
+                  }}
+                  onLoad={() => {
+                    console.log(`Successfully loaded thumbnail for ${video.youtubeUrl}`)
+                  }}
+                />
+                
+                {/* Loading Overlay */}
+                {trendyVideoLoading === video.id && (
+                  <View style={themed($gridLoadingOverlay)}>
+                    <View style={themed($gridLoadingContent)}>
+                      <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
+                      <Text text="Analyzing..." style={themed($gridLoadingText)} />
+                    </View>
                   </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+                )}
+                
+                <View style={themed($gridCardInfo)}>
+                  <Text text={video.title} style={themed($gridCardTitle)} numberOfLines={2} />
+                  <Text text={`${video.duration} • ${video.views} views`} style={themed($gridCardSubtitle)} />
+                  <Text text={video.difficulty} style={themed($gridCardDifficulty)} />
+                  <TouchableOpacity
+                    style={themed($gridLearnButton)}
+                    onPress={() => handleTrendyVideoPress(video)}
+                    disabled={trendyVideoLoading === video.id}
+                  >
+                    {trendyVideoLoading === video.id ? (
+                      <ActivityIndicator size="small" color={themed({ colors: { palette: { neutral100: '' } } }).colors.palette.neutral100} />
+                    ) : (
+                      <Text text="Learn" style={themed($gridLearnButtonText)} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </View>
     </Screen>
@@ -944,6 +1067,7 @@ const $gridCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   borderWidth: 1,
   borderColor: colors.border,
   overflow: 'hidden',
+  position: 'relative', // Ensure proper positioning for overlay
 })
 
 const $gridThumbnail: ImageStyle = {
@@ -987,6 +1111,72 @@ const $gridLearnButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
   fontSize: 11,
   fontWeight: 'bold',
+})
+
+const $gridLoadingOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0,0,0,0.8)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  zIndex: 10,
+})
+
+const $gridLoadingContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: spacing.md,
+  borderRadius: 12,
+  backgroundColor: 'rgba(0,0,0,0.9)',
+})
+
+const $gridLoadingText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontSize: 14,
+  fontWeight: '600',
+  marginTop: 12,
+  textAlign: 'center',
+})
+
+// Screen Loading Modal Styles
+const $screenLoadingOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.6)',
+  justifyContent: 'center',
+  alignItems: 'center',
+})
+
+const $screenLoadingContent: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.background,
+  borderRadius: 16,
+  padding: spacing.xl,
+  alignItems: 'center',
+  justifyContent: 'center',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 8,
+  minWidth: 280,
+  maxWidth: 320,
+})
+
+const $screenLoadingTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  fontSize: 18,
+  fontWeight: 'bold',
+  marginTop: spacing.md,
+  textAlign: 'center',
+})
+
+const $screenLoadingSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.textDim,
+  fontSize: 14,
+  marginTop: spacing.xs,
+  textAlign: 'center',
 })
 
 // Upload Section Styles

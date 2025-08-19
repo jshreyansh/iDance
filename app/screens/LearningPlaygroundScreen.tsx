@@ -444,6 +444,8 @@ export const LearningPlaygroundScreen = () => {
         paddingHorizontal: 16,
         paddingVertical: 8,
         marginBottom: 0, // No bottom margin
+        width: '100%', // Ensure full width
+        overflow: 'hidden', // Prevent overflow
       }}>
         {/* Progress bar */}
         <View style={{
@@ -487,13 +489,14 @@ export const LearningPlaygroundScreen = () => {
 
     return (
       <View style={{
-        height: 50,
+        height: 60,
         backgroundColor: theme.colors.background,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
-        paddingHorizontal: 16,
         paddingVertical: 8,
         marginBottom: 0, // No bottom margin
+        width: '100%', // Ensure full width
+        overflow: 'hidden', // Prevent overflow
       }}>
         <ScrollView 
           horizontal 
@@ -501,8 +504,16 @@ export const LearningPlaygroundScreen = () => {
           contentContainerStyle={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 8,
+            paddingHorizontal: 16,
+            gap: 12,
+            minWidth: '100%',
           }}
+          style={{
+            flex: 1,
+            width: '100%', // Ensure ScrollView takes full width
+          }}
+          bounces={false}
+          decelerationRate="fast"
         >
           {stepInfo.map((step, index) => {
             const isActive = index === currentStep
@@ -512,9 +523,9 @@ export const LearningPlaygroundScreen = () => {
                 key={index}
                 onPress={() => handleStepSelect(index)}
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
                   backgroundColor: isActive ? theme.colors.tint : theme.colors.background,
                   borderWidth: 2,
                   borderColor: theme.colors.tint,
@@ -525,11 +536,12 @@ export const LearningPlaygroundScreen = () => {
                   shadowOpacity: 0.2,
                   shadowRadius: 2,
                   elevation: 2,
+                  flexShrink: 0, // Prevent shrinking
                 }}
               >
                 <Text style={{
                   color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: 'bold',
                 }}>
                   {index + 1}
@@ -688,6 +700,7 @@ export const LearningPlaygroundScreen = () => {
           flex: 1, 
           flexDirection: 'column',
           alignItems: 'center', // Center the video container
+          overflow: 'hidden', // Prevent content from overflowing
         }}>
           {/* Video Player Container */}
           <View style={{ 
@@ -816,6 +829,10 @@ export const LearningPlaygroundScreen = () => {
             style={{ 
               width: '100%',
               height: '100%',
+              display :"flex",
+              justifyContent :"center",
+              alignItems :"center",
+              alignSelf :"center",
               backgroundColor: '#000',
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
@@ -1023,13 +1040,16 @@ export const LearningPlaygroundScreen = () => {
         
         {/* Bottom Controls Section - Always Visible */}
         {!isFullScreen && (
-          <>
+          <View style={{
+            width: '100%',
+            overflow: 'hidden',
+          }}>
             {/* Timeline Bar */}
             <TimelineBar />
             
             {/* Step Navigation Dots */}
             <StepNavigationDots />
-          </>
+          </View>
         )}
       </View>
 

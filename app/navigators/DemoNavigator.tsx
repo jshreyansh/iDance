@@ -23,6 +23,7 @@ import { RecordScreen } from "@/screens/RecordScreen"
 import { FeedScreen } from '@/screens/FeedScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 import { useAuth } from "@/context/AuthContext"
+import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
@@ -63,12 +64,12 @@ const PodcastWrapper = () => <DemoPodcastListScreen navigation={{} as any} route
  * More info: https://reactnavigation.org/docs/bottom-tab-navigator/
  * @returns {JSX.Element} The rendered `DemoNavigator`.
  */
-export function DemoNavigator() {
+function DemoNavigatorContent() {
   const { bottom } = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
   const navigation = useNavigation()
-  const [activeTab, setActiveTab] = useState('Home')
+  const { activeTab, setActiveTab } = useDesktopNavigation()
   const [showUserMenu, setShowUserMenu] = useState(false)
   const tabNavigatorRef = useRef(null)
   const { user, logout } = useAuth()
@@ -375,6 +376,14 @@ export function DemoNavigator() {
         />
       </Tab.Navigator>
     </EpisodeProvider>
+  )
+}
+
+export function DemoNavigator() {
+  return (
+    <DesktopNavigationProvider>
+      <DemoNavigatorContent />
+    </DesktopNavigationProvider>
   )
 }
 

@@ -67,6 +67,54 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     return `${Math.floor(diff / 86400)}d ago`
   })()
 
+  // Video URL validation and fallback
+  const getVideoUrl = () => {
+    if (!post.videoURL) {
+      console.log('FeedCard: No videoURL provided for post:', post._id)
+      return null
+    }
+    
+    // Log the video URL for debugging
+    console.log('FeedCard: Video URL for post:', post._id, ':', post.videoURL)
+    
+    // More permissive video URL validation
+    const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.mkv', '.m4v', '.3gp']
+    const isVideoUrl = videoExtensions.some(ext => post.videoURL.toLowerCase().includes(ext)) || 
+                      post.videoURL.includes('blob:') ||
+                      post.videoURL.startsWith('data:video') ||
+                      post.videoURL.includes('video') ||
+                      post.videoURL.includes('media')
+    
+    if (!isVideoUrl) {
+      console.log('FeedCard: Invalid video URL format:', post.videoURL, 'for post:', post._id)
+    }
+    
+    // If it's a relative URL, make it absolute
+    let finalUrl = post.videoURL
+    if (isVideoUrl && !post.videoURL.startsWith('http') && !post.videoURL.startsWith('data:')) {
+      // Try different base URLs
+      const baseUrls = [
+        'http://localhost:8000',
+        'http://localhost:3000', 
+        'http://localhost:8081',
+        'https://movesai.club'
+      ]
+      
+      // Use the first base URL that matches the API configuration
+      const apiBaseUrl = 'http://localhost:8000' // This should match your API config
+      finalUrl = `${apiBaseUrl}${post.videoURL.startsWith('/') ? '' : '/'}${post.videoURL}`
+      console.log('FeedCard: Converted relative URL to absolute:', finalUrl)
+    }
+    
+    // For testing purposes, if no valid video URL, try a sample video
+    if (!isVideoUrl && !post.videoThumbnailUrl) {
+      console.log('FeedCard: Using test video URL for post:', post._id)
+      return 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
+    }
+    
+    return isVideoUrl ? finalUrl : null
+  }
+
   // Video thumbnail fallback
   const videoThumb = post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
 
@@ -156,9 +204,9 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             </View>
             <Text style={[styles.meta, { color: theme.colors.textDim }]}> {post.userProfile.location} • {timeAgo} </Text>
           </View>
-          <TouchableOpacity>
+          {/* <TouchableOpacity>
             <Icon icon="more" size={20} color={theme.colors.textDim} />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
 
         {/* Highlight Text */}
@@ -166,18 +214,71 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       </View>
 
       {/* Edge-to-Edge Video Container */}
-      {post.videoURL && (
+      {(getVideoUrl() || post.videoThumbnailUrl) && (
         <View style={styles.edgeToEdgeMedia}>
-          <TouchableOpacity style={styles.videoThumbContainer} onPress={() => { setShowVideo(true); setPaused(false); setMuted(false); setVideoError(false); setVideoLoading(true); }}>
-            <Video
-              source={{ uri: post.videoURL }}
-              style={styles.videoThumb}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay={true}
-              isLooping={true}
-              isMuted={true}
-              useNativeControls={false}
-            />
+          <TouchableOpacity 
+            style={[styles.videoThumbContainer, { backgroundColor: theme.colors.background }]} 
+            onPress={() => { 
+              if (getVideoUrl()) {
+                setShowVideo(true); 
+                setPaused(false); 
+                setMuted(false); 
+                setVideoError(false); 
+                setVideoLoading(true);
+              }
+            }}
+            activeOpacity={getVideoUrl() ? 0.8 : 1}
+          >
+            {getVideoUrl() ? (
+              <Video
+                source={{ uri: getVideoUrl()! }}
+                style={styles.videoThumb}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={true}
+                isLooping={true}
+                isMuted={true}
+                useNativeControls={false}
+                onError={(error) => {
+                  console.log('FeedCard: Video error for post:', post._id, error)
+                  setVideoError(true)
+                  setVideoLoading(false)
+                }}
+                onLoadStart={() => {
+                  console.log('FeedCard: Video loading started for post:', post._id)
+                  setVideoLoading(true)
+                  setVideoError(false)
+                }}
+                onLoad={() => {
+                  console.log('FeedCard: Video loaded successfully for post:', post._id)
+                  setVideoLoading(false)
+                  setVideoError(false)
+                }}
+              />
+            ) : (
+              <AutoImage
+                source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
+                fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
+                style={styles.videoThumb}
+              />
+            )}
+            {videoLoading && (
+              <View style={styles.videoLoadingOverlay}>
+                <ActivityIndicator size="large" color="#fff" />
+              </View>
+            )}
+            {videoError && (
+              <View style={styles.videoErrorOverlay}>
+                <Icon icon="view" size={32} color="#fff" />
+                <Text style={styles.videoErrorText}>Video unavailable</Text>
+              </View>
+            )}
+            
+            {/* Play button overlay for thumbnail images */}
+            {!getVideoUrl() && (
+              <View style={styles.playButtonOverlay}>
+                <Icon icon="view" size={32} color="#fff" />
+              </View>
+            )}
 
             {/* Gradient Overlay for Stats - Only show if calories > 0 */}
 
@@ -232,6 +333,18 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           </TouchableOpacity>
         </View>
       )}
+      
+      {/* Fallback for posts without video content */}
+      {!getVideoUrl() && !post.videoThumbnailUrl && (
+        <View style={styles.edgeToEdgeMedia}>
+          <View style={[styles.videoThumbContainer, { backgroundColor: theme.colors.background }]}>
+            <View style={styles.noVideoOverlay}>
+              <Icon icon="view" size={48} color={theme.colors.textDim} />
+              <Text style={[styles.noVideoText, { color: theme.colors.textDim }]}>No video content</Text>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* Bottom Content with Padding */}
       <View style={styles.bottomContent}>
@@ -270,7 +383,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               <>
                 <Video
                   ref={videoRef}
-                  source={{ uri: post.videoURL }}
+                  source={{ uri: getVideoUrl()! }}
                   style={styles.videoPlayer}
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={!paused}
@@ -381,21 +494,24 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
-  videoThumbContainer: {
-    width: '100%',
-    aspectRatio: 1, // Square container like Instagram
-    borderRadius: 0,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#000',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+      videoThumbContainer: {
+      width: '100%',
+      display: 'flex',
+      aspectRatio: 14/16, // Square container like Instagram
+      borderRadius: 0,
+      overflow: 'hidden',
+      position: 'relative',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
   videoThumb: {
     width: '100%',
     height: '100%',
     borderRadius: 0,
     alignSelf: 'center',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   durationOverlay: {
     position: 'absolute',
@@ -568,5 +684,58 @@ const styles = StyleSheet.create({
   bottomContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
+  },
+  videoLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    zIndex: 2,
+  },
+  videoErrorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    zIndex: 2,
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 14,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  playButtonOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    zIndex: 1,
+  },
+  noVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noVideoText: {
+    fontSize: 16,
+    marginTop: 8,
+    textAlign: 'center',
   },
 }) 

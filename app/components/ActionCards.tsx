@@ -1,23 +1,43 @@
 import React from 'react'
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native'
+import { View, TouchableOpacity, Text, StyleSheet, useWindowDimensions } from 'react-native'
 import { useAppTheme } from '@/theme/context'
 import { useNavigation } from '@react-navigation/native'
 import { DemoTabParamList } from '@/navigators/DemoNavigator'
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { MaterialIcons } from '@expo/vector-icons'
+import { useDesktopNavigation } from '@/context/DesktopNavigationContext'
 
 type ActionCardsProps = {}
 
 export const ActionCards: React.FC<ActionCardsProps> = () => {
   const { theme } = useAppTheme()
   const navigation = useNavigation<BottomTabNavigationProp<DemoTabParamList>>()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
+  
+  // Try to use desktop navigation context (will throw error if not in desktop mode)
+  let setActiveTab: ((tab: string) => void) | null = null
+  try {
+    const desktopNav = useDesktopNavigation()
+    setActiveTab = desktopNav.setActiveTab
+  } catch (error) {
+    // Not in desktop mode, use regular navigation
+  }
 
   const handleTryChallenges = () => {
-    navigation.navigate('DemoCommunity')
+    if (isDesktop && setActiveTab) {
+      setActiveTab('DemoCommunity')
+    } else {
+      navigation.navigate('DemoCommunity')
+    }
   }
 
   const handleLearnFromVideos = () => {
-    navigation.navigate('DemoPodcastList')
+    if (isDesktop && setActiveTab) {
+      setActiveTab('DemoPodcastList')
+    } else {
+      navigation.navigate('DemoPodcastList')
+    }
   }
 
   return (
@@ -38,7 +58,7 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           <MaterialIcons name="emoji-events" size={24} color={theme.colors.tint} />
         </View>
         <Text style={[styles.title, { color: theme.colors.text }]}>
-          Try Challenges
+          Move
         </Text>
         <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
           55 people doing challenges
@@ -62,7 +82,7 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           <MaterialIcons name="play-circle-outline" size={24} color={theme.colors.tint} />
         </View>
         <Text style={[styles.title, { color: theme.colors.text }]}>
-          Learn from Videos
+          Learn
         </Text>
         <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
           100 people learning from videos

@@ -592,14 +592,14 @@ export const ChallengeRecordScreen = () => {
                 </Text>
               </View>
               
-              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+              {/* <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
                 <Text style={[styles.statValue, { color: theme.colors.tint }]}>
                   {transformedChallengeData.stats?.timeRemaining || "Unknown"}
                 </Text>
                 <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
                   Time Left
                 </Text>
-              </View>
+              </View> */}
             </View>
           </View>
 

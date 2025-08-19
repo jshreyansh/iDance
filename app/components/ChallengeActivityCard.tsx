@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     padding: 16,
-    marginBottom: 12,
+    marginBottom: 24, // Increased from 12 to 24 for more spacing like FeedCard
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -423,9 +423,9 @@ const styles = StyleSheet.create({
   videoPreview: {
     flex: 1,
     position: 'relative',
-    borderRadius: 8,
+    borderRadius: 12, // Increased from 8 to 12 for more rounded corners like FeedCard
     overflow: 'hidden',
-    height: 120,
+    aspectRatio: 1, // Square container like FeedCard
     backgroundColor: '#000',
   },
   videoContainer: {
