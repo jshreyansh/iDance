@@ -1,5 +1,5 @@
-import { FC } from "react"
-import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions, Image, ImageStyle } from "react-native"
+import { FC, useEffect, useRef } from "react"
+import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions, Image, ImageStyle, Animated } from "react-native"
 import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { Video, ResizeMode } from 'expo-av'
@@ -27,6 +27,91 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const $bottomContainerInsets = useSafeAreaInsetsStyle(["bottom"])
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+
+  // Animation refs
+  const fadeAnim = useRef(new Animated.Value(0)).current
+  const slideUpAnim = useRef(new Animated.Value(30)).current
+  const scaleAnim = useRef(new Animated.Value(0.95)).current
+  const imageFadeAnim = useRef(new Animated.Value(0)).current
+  const imageScaleAnim = useRef(new Animated.Value(0.9)).current
+  const logoFloatAnim = useRef(new Animated.Value(0)).current
+  const headerFadeAnim = useRef(new Animated.Value(0)).current
+  const trustPulseAnim = useRef(new Animated.Value(1)).current
+
+  useEffect(() => {
+    // Staggered entrance animations
+    const animations = [
+      // Header animations
+      Animated.timing(headerFadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      // Logo floating animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(logoFloatAnim, {
+            toValue: 1,
+            duration: 3000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(logoFloatAnim, {
+            toValue: 0,
+            duration: 3000,
+            useNativeDriver: true,
+          }),
+        ])
+      ),
+      // Trust strip pulse animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(trustPulseAnim, {
+            toValue: 1.05,
+            duration: 2000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(trustPulseAnim, {
+            toValue: 1,
+            duration: 2000,
+            useNativeDriver: true,
+          }),
+        ])
+      ),
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideUpAnim, {
+          toValue: 0,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(imageFadeAnim, {
+          toValue: 1,
+          duration: 1000,
+          delay: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(imageScaleAnim, {
+          toValue: 1,
+          duration: 1000,
+          delay: 300,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]
+
+    Animated.stagger(200, animations).start()
+  }, [])
 
   function goToLogin() {
     navigation.navigate("Login")
@@ -62,7 +147,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         <View style={themed($backgroundOverlay)} />
       </View>
       {/* Header */}
-      <View style={themed($header)}>
+      <Animated.View style={[
+        themed($header),
+        { opacity: headerFadeAnim }
+      ]}>
         {Platform.OS === 'ios' ? (
           <BlurView
             tint={theme.isDark ? "dark" : "light"}
@@ -70,57 +158,97 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             style={themed($headerBlur)}
           >
                       <View style={themed($headerContent)}>
-            <View style={themed($logoSection)}>
+            <Animated.View style={[
+              themed($logoSection),
+              {
+                transform: [{
+                  translateY: logoFloatAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -3],
+                  })
+                }]
+              }
+            ]}>
               <Image 
                 source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
               <Text text="Dansync" preset="subheading" style={themed($logoText)} />
-            </View>
+            </Animated.View>
               <View style={themed($headerButtons)}>
-                <TouchableOpacity 
-                  style={themed($headerButton)}
-                  onPress={goToLogin}
-                >
-                  <Text text="Sign In" style={themed($headerButtonText)} />
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={themed($headerSignUpButton)}
-                  onPress={goToSignUp}
-                >
-                  <Text text="Get the app" style={themed($headerSignUpButtonText)} />
-                </TouchableOpacity>
+                <Animated.View style={{
+                  transform: [{ scale: scaleAnim }]
+                }}>
+                  <TouchableOpacity 
+                    style={themed($headerButton)}
+                    onPress={goToLogin}
+                    activeOpacity={0.7}
+                  >
+                    <Text text="Sign In" style={themed($headerButtonText)} />
+                  </TouchableOpacity>
+                </Animated.View>
+                <Animated.View style={{
+                  transform: [{ scale: scaleAnim }]
+                }}>
+                  <TouchableOpacity 
+                    style={themed($headerSignUpButton)}
+                    onPress={goToSignUp}
+                    activeOpacity={0.8}
+                  >
+                    <Text text="Get the app" style={themed($headerSignUpButtonText)} />
+                  </TouchableOpacity>
+                </Animated.View>
               </View>
             </View>
           </BlurView>
         ) : (
           <View style={themed($headerContent)}>
-            <View style={themed($logoSection)}>
+            <Animated.View style={[
+              themed($logoSection),
+              {
+                transform: [{
+                  translateY: logoFloatAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -3],
+                  })
+                }]
+              }
+            ]}>
               <Image 
                 source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
               <Text text="Dansync" preset="heading" style={themed($logoText)} />
-            </View>
+            </Animated.View>
             <View style={themed($headerButtons)}>
-              <TouchableOpacity 
-                style={themed($headerButton)}
-                onPress={goToLogin}
-              >
-                <Text text="Sign In" style={themed($headerButtonText)} />
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={themed($headerSignUpButton)}
-                onPress={goToSignUp}
-              >
-                <Text text="Get the app" style={themed($headerSignUpButtonText)} />
-              </TouchableOpacity>
+              <Animated.View style={{
+                transform: [{ scale: scaleAnim }]
+              }}>
+                <TouchableOpacity 
+                  style={themed($headerButton)}
+                  onPress={goToLogin}
+                  activeOpacity={0.7}
+                >
+                  <Text text="Sign In" style={themed($headerButtonText)} />
+                </TouchableOpacity>
+              </Animated.View>
+              <Animated.View style={{
+                transform: [{ scale: scaleAnim }]
+              }}>
+                <TouchableOpacity 
+                  style={themed($headerSignUpButton)}
+                  onPress={goToSignUp}
+                  activeOpacity={0.8}
+                >
+                  <Text text="Get the app" style={themed($headerSignUpButtonText)} />
+                </TouchableOpacity>
+              </Animated.View>
             </View>
           </View>
         )}
-      </View>
+      </Animated.View>
 
       <ScrollView 
         style={themed($scrollView)}
@@ -139,11 +267,16 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             paddingHorizontal: 16 // Small padding for mobile
           }
         ]}>
-          <View style={[{ 
+          <Animated.View style={[{ 
             flex: isDesktop ? 1 : undefined, 
             width: isDesktop ? '50%' : '100%',
             alignItems: isDesktop ? 'flex-start' : 'flex-start',
-            justifyContent: 'center'
+            justifyContent: 'center',
+            opacity: fadeAnim,
+            transform: [
+              { translateY: slideUpAnim },
+              { scale: scaleAnim }
+            ]
           }]}>
             <Text
               testID="landing-heading"
@@ -151,7 +284,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' }
               ]}
-              text="The World’s First AI Dance Studio"
+              text="The World's First AI Dance Studio"
               preset="heading"
             />
             <Text 
@@ -170,18 +303,37 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               justifyContent: isDesktop ? 'flex-start' : 'flex-start',
               alignSelf: 'flex-start'
             }}>
-              <TouchableOpacity style={themed($primaryCta)} onPress={goToSignUp}>
-                <Text style={themed($primaryCtaText)}>Get the app</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={themed($secondaryCta)} onPress={goToLogin}>
-                <Text style={themed($secondaryCtaText)}>Try a demo</Text>
-              </TouchableOpacity>
+              <Animated.View style={{
+                transform: [{ scale: scaleAnim }]
+              }}>
+                <TouchableOpacity 
+                  style={themed($primaryCta)} 
+                  onPress={goToSignUp}
+                  activeOpacity={0.8}
+                >
+                  <Text style={themed($primaryCtaText)}>Get the app</Text>
+                </TouchableOpacity>
+              </Animated.View>
+              <Animated.View style={{
+                transform: [{ scale: scaleAnim }]
+              }}>
+                {/* <TouchableOpacity 
+                  style={themed($secondaryCta)} 
+                  onPress={goToLogin}
+                  activeOpacity={0.8}
+                >
+                  <Text style={themed($secondaryCtaText)}>Try a demo</Text>
+                </TouchableOpacity> */}
+              </Animated.View>
             </View>
 
             {/* Trust strip */}
-            <View style={[
+            <Animated.View style={[
               themed($trustStrip),
-              isDesktop ? { alignSelf: 'flex-start', maxWidth: '100%' } : { alignSelf: 'flex-start', maxWidth: '100%' }
+              isDesktop ? { alignSelf: 'flex-start', maxWidth: '100%' } : { alignSelf: 'flex-start', maxWidth: '100%' },
+              {
+                transform: [{ scale: trustPulseAnim }]
+              }
             ]}>
               <Text style={[
                 themed($trustText),
@@ -189,30 +341,42 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               ]}>
                 10,000+ challenges • Curated Dance Library 
               </Text>
-            </View>
-          </View>
+            </Animated.View>
+          </Animated.View>
 
           {/* Desktop Video Demo Section */}
           {isDesktop && (
-            <View style={themed($videoSection)}>
+            <Animated.View style={[
+              themed($videoSection),
+              {
+                opacity: imageFadeAnim,
+                transform: [{ scale: imageScaleAnim }]
+              }
+            ]}>
               <Image 
-                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo123.png" }}
+                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo12345.png" }}
                 style={themed($demoImage)}
                 resizeMode="contain"
               />
-            </View>
+            </Animated.View>
           )}
         </View>
 
         {/* Mobile Video Demo - appears after hero content */}
         {!isDesktop && (
-          <View style={themed($mobileVideoSection)}>
+          <Animated.View style={[
+            themed($mobileVideoSection),
+            {
+              opacity: imageFadeAnim,
+              transform: [{ scale: imageScaleAnim }]
+            }
+          ]}>
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo123.png" }}
+              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo12345.png" }}
               style={themed($mobileDemoImage)}
               resizeMode="contain"
             />
-          </View>
+          </Animated.View>
         )}
 
         {/* Spacing between Hero and How It Works */}
@@ -284,7 +448,7 @@ const $heroHeading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
 const $heroSubheading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.sm,
   textAlign: "left",
-  color: colors.textDim,
+  color: colors.text,
 })
 
 
@@ -314,7 +478,7 @@ const $overlayVideo: ThemedStyle<ViewStyle> = () => ({
   left: 0,
   right: 0,
   bottom: 0,
-  opacity: 0.3, // 30% opacity
+  opacity: 0.2, // 30% opacity
 })
 
 const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
@@ -358,8 +522,8 @@ const $logoSection: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $logoImage: ThemedStyle<ImageStyle> = () => ({
-  width: 42,
-  height: 42,
+  width: 36,
+  height: 36,
   marginRight: 2,
 })
 
@@ -367,7 +531,7 @@ const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   marginLeft: spacing.xxxs,
   color: colors.text,
   fontWeight: '600',
-  fontSize: 28,
+  fontSize: 24,
 })
 
 const $headerButtons: ThemedStyle<ViewStyle> = () => ({

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { View, ViewStyle, ActivityIndicator, Alert, TextStyle, TouchableOpacity, Modal, Platform, ScrollView, ToastAndroid } from 'react-native'
+import { View, ViewStyle, ActivityIndicator, Alert, TextStyle, TouchableOpacity, Modal, Platform, ScrollView, ToastAndroid, useWindowDimensions } from 'react-native'
 import { Screen } from '@/components/Screen'
 import { Header } from '@/components/Header'
 import { Text } from '@/components/Text'
@@ -31,6 +31,8 @@ export const ProfileScreen = () => {
 
   const { theme, themed } = useAppTheme()
   const navigation = useNavigation()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
 
   // Toast helper function
   const showToast = (message: string) => {
@@ -220,70 +222,80 @@ export const ProfileScreen = () => {
         onRightPress={handleSave}
       />
       
-      <View style={$content}>
-        <Text preset="heading" style={{ marginBottom: 20 }}>Edit Profile Information</Text>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>Username</Text>
-          <TextField
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Enter username"
-          />
-        </View>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>Display Name</Text>
-          <TextField
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="Enter display name"
-          />
-        </View>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>Bio</Text>
-          <TextField
-            value={bio}
-            onChangeText={setBio}
-            placeholder="Tell us about yourself..."
-            multiline
-            style={$bioField}
-          />
-        </View>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>Gender</Text>
-          <TextField
-            value={gender}
-            onChangeText={setGender}
-            placeholder="Enter gender"
-          />
-        </View>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>Birth Year</Text>
-          <TouchableOpacity 
-            style={themed($yearPickerButton)} 
-            onPress={() => {
-              setTempYear(birthYear || currentYear - 25)
-              setShowYearPicker(true)
-            }}
-          >
-            <Text style={themed($yearPickerText)}>
-              {birthYear || 'Select birth year'}
-            </Text>
-            <Text style={themed($yearPickerArrow)}>▼</Text>
-          </TouchableOpacity>
-        </View>
-        
-        <View style={$field}>
-          <Text preset="bold" style={$fieldLabel}>City</Text>
-          <TextField
-            value={city}
-            onChangeText={setCity}
-            placeholder="Enter city"
-          />
+      <View style={isDesktop ? $desktopContainer : $mobileContainer}>
+        <View style={isDesktop ? $desktopCard : $mobileContent}>
+          <Text preset="heading" style={isDesktop ? $desktopTitle : $mobileTitle}>
+            Edit Profile Information
+          </Text>
+          
+          <View style={$formContainer}>
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>Username</Text>
+              <TextField
+                value={username}
+                onChangeText={setUsername}
+                placeholder="Enter username"
+                style={isDesktop ? $desktopField : undefined}
+              />
+            </View>
+            
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>Display Name</Text>
+              <TextField
+                value={displayName}
+                onChangeText={setDisplayName}
+                placeholder="Enter display name"
+                style={isDesktop ? $desktopField : undefined}
+              />
+            </View>
+            
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>Bio</Text>
+              <TextField
+                value={bio}
+                onChangeText={setBio}
+                placeholder="Tell us about yourself..."
+                multiline
+                style={isDesktop ? [$desktopField, $bioField] : $bioField}
+              />
+            </View>
+            
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>Gender</Text>
+              <TextField
+                value={gender}
+                onChangeText={setGender}
+                placeholder="Enter gender"
+                style={isDesktop ? $desktopField : undefined}
+              />
+            </View>
+            
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>Birth Year</Text>
+              <TouchableOpacity 
+                style={isDesktop ? themed($desktopYearPickerButton) : themed($yearPickerButton)} 
+                onPress={() => {
+                  setTempYear(birthYear || currentYear - 25)
+                  setShowYearPicker(true)
+                }}
+              >
+                <Text style={themed($yearPickerText)}>
+                  {birthYear || 'Select birth year'}
+                </Text>
+                <Text style={themed($yearPickerArrow)}>▼</Text>
+              </TouchableOpacity>
+            </View>
+            
+            <View style={$field}>
+              <Text preset="bold" style={$fieldLabel}>City</Text>
+              <TextField
+                value={city}
+                onChangeText={setCity}
+                placeholder="Enter city"
+                style={isDesktop ? $desktopField : undefined}
+              />
+            </View>
+          </View>
         </View>
       </View>
 
@@ -360,9 +372,63 @@ const $centerContainer: ViewStyle = {
   padding: 20,
 }
 
-const $content: ViewStyle = {
+// Desktop Layout
+const $desktopContainer: ViewStyle = {
+  flex: 1,
+  justifyContent: 'center',
+  alignItems: 'center',
+  paddingHorizontal: 40,
+  paddingVertical: 20,
+}
+
+const $desktopCard: ViewStyle = {
+  width: '100%',
+  maxWidth: 600,
+  backgroundColor: 'rgba(255, 255, 255, 0.03)',
+  borderRadius: 24,
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0.08)',
+  padding: 40,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 8 },
+  shadowOpacity: 0.3,
+  shadowRadius: 16,
+  elevation: 8,
+}
+
+const $desktopTitle: TextStyle = {
+  fontSize: 28,
+  fontWeight: '900',
+  marginBottom: 32,
+  textAlign: 'center',
+  letterSpacing: -0.5,
+}
+
+const $desktopField: ViewStyle = {
+  height: 56,
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0)',
+  backgroundColor: 'rgba(255, 255, 255, 0)',
+}
+
+// Mobile Layout
+const $mobileContainer: ViewStyle = {
+  flex: 1,
+}
+
+const $mobileContent: ViewStyle = {
   padding: 20,
   paddingBottom: 20,
+}
+
+const $mobileTitle: TextStyle = {
+  marginBottom: 20,
+}
+
+// Common Styles
+const $formContainer: ViewStyle = {
+  gap: 20,
 }
 
 const $field: ViewStyle = {
@@ -371,6 +437,8 @@ const $field: ViewStyle = {
 
 const $fieldLabel: TextStyle = {
   marginBottom: 8,
+  fontSize: 16,
+  fontWeight: '600',
 }
 
 const $bioField: ViewStyle = {
@@ -388,6 +456,19 @@ const $yearPickerButton: ThemedStyle<ViewStyle> = (theme) => ({
   paddingHorizontal: 16,
   paddingVertical: 12,
   minHeight: 48,
+})
+
+const $desktopYearPickerButton: ThemedStyle<ViewStyle> = (theme) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  backgroundColor: 'rgba(255, 255, 255, 0.02)',
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0.1)',
+  paddingHorizontal: 20,
+  paddingVertical: 16,
+  minHeight: 56,
 })
 
 const $yearPickerText: ThemedStyle<TextStyle> = (theme) => ({

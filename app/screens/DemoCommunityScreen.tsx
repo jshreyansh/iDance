@@ -1,5 +1,5 @@
 import { FC, useState, useEffect } from "react"
-import { View, ViewStyle, ActivityIndicator, FlatList, RefreshControl, TextStyle, Alert, Platform, ToastAndroid, TouchableOpacity, ScrollView } from "react-native"
+import { View, ViewStyle, ActivityIndicator, FlatList, RefreshControl, TextStyle, Alert, Platform, ToastAndroid, TouchableOpacity, ScrollView, useWindowDimensions } from "react-native"
 import { Screen } from "@/components/Screen"
 import { Header } from "@/components/Header"
 import { Text } from "@/components/Text"
@@ -20,6 +20,8 @@ import * as MediaLibrary from 'expo-media-library'
 export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = function DemoCommunityScreen(_props) {
   const { themed, theme } = useAppTheme()
   const navigation = useNavigation()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [allChallenges, setAllChallenges] = useState<Challenge[]>([])
   const [loading, setLoading] = useState(true)
@@ -162,7 +164,6 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
       challenge={item} 
       onPress={handleChallengePress}
       onTryChallenge={handleTryChallenge}
-      onRecordChallenge={handleRecordChallenge}
     />
   )
 
@@ -210,6 +211,8 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
         data={challenges}
         renderItem={renderChallengeItem}
         keyExtractor={(item) => item._id}
+        numColumns={isDesktop ? 2 : 1}
+        columnWrapperStyle={isDesktop ? $columnWrapper : undefined}
         contentContainerStyle={$listContent}
         showsVerticalScrollIndicator={true}
         bounces={true}
@@ -321,3 +324,8 @@ const $categoryTabsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $categoryTabsContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.sm,
 })
+
+const $columnWrapper: ViewStyle = {
+  justifyContent: 'space-between',
+  gap: 8,
+}

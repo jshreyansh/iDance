@@ -10,6 +10,7 @@ import { Button } from '@/components/Button'
 import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
+import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 
 interface Challenge {
   _id: string
@@ -812,24 +813,7 @@ export const ChallengeRecordScreen = () => {
           {renderSubmissionsSection()}
         </View>
 
-        {/* Loading Overlay */}
-        {(uploading || analyzing) && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color={theme.colors.tint} />
-            <Text style={[styles.loadingText, { color: theme.colors.text }]}>
-              {uploading ? "Uploading video to cloud..." : "Analyzing your dance moves..."}
-            </Text>
-            <Text style={[styles.loadingSubtext, { color: theme.colors.textDim }]}>
-              {uploading ? "Step 1/3: Getting upload URL" : "Step 3/3: Processing analysis (may take 2-5 minutes)"}
-            </Text>
-            {analyzing && (
-              <Text style={[styles.loadingNote, { color: theme.colors.textDim }]}>
-                Please don't close the app while analysis is in progress
-              </Text>
-            )}
-          </View>
-        )}
-      </ScrollView>
+              </ScrollView>
 
       {/* Video Preview Modal */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
@@ -908,6 +892,13 @@ export const ChallengeRecordScreen = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Animated Loading Screen - Rendered at root level */}
+      <AnimatedLoadingScreen
+        visible={uploading || analyzing}
+        isAnalyzing={analyzing}
+        uploadProgress={uploading ? "Step 1/3: Getting upload URL" : undefined}
+      />
     </Screen>
   )
 }

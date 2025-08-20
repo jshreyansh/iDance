@@ -32,6 +32,11 @@ export const completeSession = async (token: string, sessionId: string, completi
   rating: number
   highlightText: string
   tags: string[]
+  cropData?: {
+    aspectRatio: number
+    videoDimensions: { width: number; height: number }
+    cropTemplate: string
+  }
 }) => {
   const response = await api.post('/api/sessions/complete', completionData, {
     headers: {

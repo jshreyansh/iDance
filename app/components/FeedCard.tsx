@@ -83,15 +83,16 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                       post.videoURL.includes('blob:') ||
                       post.videoURL.startsWith('data:video') ||
                       post.videoURL.includes('video') ||
-                      post.videoURL.includes('media')
+                      post.videoURL.includes('media') ||
+                      post.videoURL.includes('s3.amazonaws.com') // Add S3 support
     
     if (!isVideoUrl) {
       console.log('FeedCard: Invalid video URL format:', post.videoURL, 'for post:', post._id)
     }
     
-    // If it's a relative URL, make it absolute
+    // If it's a relative URL, make it absolute (but don't modify S3 URLs)
     let finalUrl = post.videoURL
-    if (isVideoUrl && !post.videoURL.startsWith('http') && !post.videoURL.startsWith('data:')) {
+    if (isVideoUrl && !post.videoURL.startsWith('http') && !post.videoURL.startsWith('data:') && !post.videoURL.includes('s3.amazonaws.com')) {
       // Try different base URLs
       const baseUrls = [
         'http://localhost:8000',
@@ -202,7 +203,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
               )}
             </View>
-            <Text style={[styles.meta, { color: theme.colors.textDim }]}> {post.userProfile.location} • {timeAgo} </Text>
+            <Text style={[styles.meta, { color: theme.colors.textDim }]}>{post.userProfile.location} • {timeAgo}</Text>
           </View>
           {/* <TouchableOpacity>
             <Icon icon="more" size={20} color={theme.colors.textDim} />
@@ -233,23 +234,26 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               <Video
                 source={{ uri: getVideoUrl()! }}
                 style={styles.videoThumb}
-                resizeMode={ResizeMode.CONTAIN}
+                resizeMode={ResizeMode.COVER}
                 shouldPlay={true}
                 isLooping={true}
                 isMuted={true}
                 useNativeControls={false}
                 onError={(error) => {
                   console.log('FeedCard: Video error for post:', post._id, error)
+                  console.log('FeedCard: Video URL that failed:', getVideoUrl())
                   setVideoError(true)
                   setVideoLoading(false)
                 }}
                 onLoadStart={() => {
                   console.log('FeedCard: Video loading started for post:', post._id)
+                  console.log('FeedCard: Loading video URL:', getVideoUrl())
                   setVideoLoading(true)
                   setVideoError(false)
                 }}
                 onLoad={() => {
                   console.log('FeedCard: Video loaded successfully for post:', post._id)
+                  console.log('FeedCard: Successfully loaded video URL:', getVideoUrl())
                   setVideoLoading(false)
                   setVideoError(false)
                 }}
@@ -388,9 +392,21 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={!paused}
                   isMuted={muted}
-                  onError={() => setVideoError(true)}
-                  onLoadStart={() => setVideoLoading(true)}
-                  onLoad={() => setVideoLoading(false)}
+                  onError={(error) => {
+                    console.log('Video modal error:', error)
+                    setVideoError(true)
+                    setVideoLoading(false)
+                  }}
+                  onLoadStart={() => {
+                    console.log('Video modal loading started')
+                    setVideoLoading(true)
+                    setVideoError(false)
+                  }}
+                  onLoad={(data) => {
+                    console.log('Video modal loaded successfully:', data)
+                    setVideoLoading(false)
+                    setVideoError(false)
+                  }}
                   useNativeControls={false}
                 />
                 {videoLoading && (
@@ -497,7 +513,7 @@ const styles = StyleSheet.create({
       videoThumbContainer: {
       width: '100%',
       display: 'flex',
-      aspectRatio: 14/16, // Square container like Instagram
+      aspectRatio: 14/16, // More flexible aspect ratio for various video formats
       borderRadius: 0,
       overflow: 'hidden',
       position: 'relative',
@@ -580,10 +596,12 @@ const styles = StyleSheet.create({
   },
   videoModalContent: {
     width: '100%',
-    height: '60%',
+    height: '80%',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
+    maxWidth: 800,
+    maxHeight: 600,
   },
   videoModalClose: {
     position: 'absolute',
@@ -597,6 +615,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
     borderRadius: 12,
     alignSelf: 'center',
+    // Optimize for large videos
+    maxWidth: 800,
+    maxHeight: 600,
   },
   videoControls: {
     position: 'absolute',

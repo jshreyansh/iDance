@@ -9,6 +9,7 @@ import {
   Alert,
   useWindowDimensions,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Screen } from '@/components/Screen'
@@ -20,6 +21,7 @@ import Slider from '@react-native-community/slider'
 import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
+import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 
 interface ChallengeRecordingScreenProps {
   navigation: any
@@ -930,22 +932,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           </View>
         )}
 
-        {/* Loading Overlay */}
-        {(uploading || analyzing) && (
-          <View style={styles.loadingOverlay}>
-            <View style={[styles.loadingContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-              <ActivityIndicator size="large" color={theme.colors.tint} />
-              <Text style={[styles.loadingTitle, { color: theme.colors.text }]}>
-                {uploading ? 'Uploading Video...' : 'Analyzing Your Performance...'}
-              </Text>
-              <Text style={[styles.loadingSubtitle, { color: theme.colors.textDim }]}>
-                {uploading ? 'Please wait while we upload your recording' : 'This may take 2-5 minutes'}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Results Screen Modal */}
+            {/* Results Screen Modal */}
         <ChallengeResultsScreen
           visible={showResults && !!analysisResult}
           analysisResult={analysisResult}
@@ -979,8 +966,10 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 </TouchableOpacity>
               </View>
 
-                            {/* Video Comparison */}
-              <View style={[styles.comparisonContainer, { flexDirection: isDesktop ? 'row' : 'column' }]}>
+              {/* Scrollable Content */}
+              <ScrollView style={styles.modalScrollContent} showsVerticalScrollIndicator={false}>
+                {/* Video Comparison */}
+                <View style={[styles.comparisonContainer, { flexDirection: isDesktop ? 'row' : 'column' }]}>
                 {/* Demo Video */}
                 <View style={styles.videoComparisonPanel}>
                   <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
@@ -1029,6 +1018,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   )}
             </View>
           </View>
+              </ScrollView>
 
               {/* Central Playback Controls */}
               <View style={[styles.centralControls, { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border }]}>
@@ -1078,6 +1068,13 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           </View>
         </View>
       )}
+
+      {/* Animated Loading Screen - Rendered at root level */}
+      <AnimatedLoadingScreen
+        visible={uploading || analyzing}
+        isAnalyzing={analyzing}
+        uploadProgress={uploading ? "Uploading your recording..." : undefined}
+      />
       </GestureHandlerRootView>
     </Screen>
   )
@@ -1269,19 +1266,22 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   comparisonModal: {
-    width: '90%',
+    width: '95%',
     maxWidth: 1200,
-    maxHeight: '90%',
+    maxHeight: '95%',
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  modalScrollContent: {
+    flex: 1,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
   modalTitle: {
@@ -1289,14 +1289,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   comparisonContainer: {
-    flex: 1,
     flexDirection: 'row',
-    padding: 20,
-    gap: 20,
+    padding: 16,
+    gap: 12,
   },
   videoComparisonPanel: {
+    minHeight: 550,
     flex: 1,
-    minHeight: 300,
   },
   videoComparisonLabel: {
     fontSize: 16,
@@ -1308,13 +1307,14 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     backgroundColor: '#000',
+    minHeight: 500,
   },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 12,
   },
   modalButton: {
     flex: 1,
@@ -1323,10 +1323,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     gap: 8,
-    minHeight: 48,
+    minHeight: 44,
   },
   modalButtonText: {
     fontSize: 16,
@@ -1336,10 +1336,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 20,
-    paddingHorizontal: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     borderTopWidth: 1,
-    gap: 16,
+    gap: 12,
   },
   syncPlayButton: {
     width: 64,

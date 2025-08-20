@@ -1,11 +1,12 @@
 import React from 'react'
-import { View, TouchableOpacity, Text, StyleSheet, useWindowDimensions } from 'react-native'
+import { View, TouchableOpacity, Text, StyleSheet, useWindowDimensions, Animated } from 'react-native'
 import { useAppTheme } from '@/theme/context'
 import { useNavigation } from '@react-navigation/native'
 import { DemoTabParamList } from '@/navigators/DemoNavigator'
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useDesktopNavigation } from '@/context/DesktopNavigationContext'
+import { LinearGradient } from 'expo-linear-gradient'
 
 type ActionCardsProps = {}
 
@@ -42,52 +43,108 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Move Card */}
       <TouchableOpacity
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.background,
-            borderColor: theme.colors.border,
-            shadowColor: theme.colors.shadow,
-          }
-        ]}
+        style={[styles.card, { backgroundColor: theme.colors.background }]}
         onPress={handleTryChallenges}
-        activeOpacity={0.8}
+        activeOpacity={0.9}
       >
-        <View style={styles.iconContainer}>
-          <MaterialIcons name="emoji-events" size={24} color={theme.colors.tint} />
+        {/* Glowing Background Effect */}
+        <LinearGradient
+          colors={['rgba(244, 63, 94, 0.08)', 'rgba(244, 63, 94, 0.02)', 'transparent']}
+          style={styles.gradientBackground}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        />
+        
+        {/* Icon with Glow Effect */}
+        <View style={styles.iconWrapper}>
+          <View style={[styles.iconGlow, { backgroundColor: 'rgba(244, 63, 94, 0.3)' }]} />
+          <View style={[styles.iconContainer, { backgroundColor: 'rgba(244, 63, 94, 0.15)' }]}>
+            <MaterialIcons name="emoji-events" size={28} color="#F43F5E" />
+          </View>
         </View>
-        <Text style={[styles.title, { color: theme.colors.text }]}>
-          Move
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
-          55 people doing challenges
-        </Text>
-        <View style={[styles.highlight, { backgroundColor: theme.colors.tint }]} />
+        
+        {/* Content */}
+        <View style={styles.contentContainer}>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            Compete & Win
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
+            Join 2.4K+ dancers in daily challenges
+          </Text>
+          
+          {/* Stats Row */}
+          <View style={styles.statsRow}>
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: '#F43F5E' }]}>55</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Active</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: '#F43F5E' }]}>12</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Live</Text>
+            </View>
+          </View>
+        </View>
+        
+        {/* Shimmer Effect */}
+        <View style={[styles.shimmer, { backgroundColor: 'rgba(244, 63, 94, 0.1)' }]} />
+        
+        {/* Bottom Accent */}
+        <View style={[styles.bottomAccent, { backgroundColor: '#F43F5E' }]} />
       </TouchableOpacity>
 
+      {/* Learn Card */}
       <TouchableOpacity
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.background,
-            borderColor: theme.colors.border,
-            shadowColor: theme.colors.shadow,
-          }
-        ]}
+        style={[styles.card, { backgroundColor: theme.colors.background }]}
         onPress={handleLearnFromVideos}
-        activeOpacity={0.8}
+        activeOpacity={0.9}
       >
-        <View style={styles.iconContainer}>
-          <MaterialIcons name="play-circle-outline" size={24} color={theme.colors.tint} />
+        {/* Glowing Background Effect */}
+        <LinearGradient
+          colors={['rgba(99, 102, 241, 0.08)', 'rgba(99, 102, 241, 0.02)', 'transparent']}
+          style={styles.gradientBackground}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        />
+        
+        {/* Icon with Glow Effect */}
+        <View style={styles.iconWrapper}>
+          <View style={[styles.iconGlow, { backgroundColor: 'rgba(99, 102, 241, 0.3)' }]} />
+          <View style={[styles.iconContainer, { backgroundColor: 'rgba(99, 102, 241, 0.15)' }]}>
+            <MaterialIcons name="school" size={28} color="#6366F1" />
+          </View>
         </View>
-        <Text style={[styles.title, { color: theme.colors.text }]}>
-          Learn
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
-          100 people learning from videos
-        </Text>
-        <View style={[styles.highlight, { backgroundColor: theme.colors.tint }]} />
+        
+        {/* Content */}
+        <View style={styles.contentContainer}>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            Learn & Master
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>
+            AI-powered dance breakdowns
+          </Text>
+          
+          {/* Stats Row */}
+          <View style={styles.statsRow}>
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: '#6366F1' }]}>Any</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Video</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: '#6366F1' }]}>500+</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Step Breakdowns</Text>
+            </View>
+          </View>
+        </View>
+        
+        {/* Shimmer Effect */}
+        <View style={[styles.shimmer, { backgroundColor: 'rgba(99, 102, 241, 0.1)' }]} />
+        
+        {/* Bottom Accent */}
+        <View style={[styles.bottomAccent, { backgroundColor: '#6366F1' }]} />
       </TouchableOpacity>
     </View>
   )
@@ -97,53 +154,117 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     paddingHorizontal: 20,
-    paddingVertical: 20,
-    paddingTop: 24,
-    gap: 16,
-    marginTop: 16,
+    paddingVertical: 16,
+    gap: 12,
+    marginTop: 28,
+    marginBottom :20
   },
   card: {
     flex: 1,
-    padding: 20,
-    borderRadius: 16,
+    padding: 16,
+    borderRadius: 20,
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 120,
+    minHeight: 140,
     position: 'relative',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 8,
+    overflow: 'hidden',
+  },
+  gradientBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 20,
+  },
+  iconWrapper: {
+    position: 'relative',
+    marginBottom: 12,
+  },
+  iconGlow: {
+    position: 'absolute',
+    top: -8,
+    left: -8,
+    right: -8,
+    bottom: -8,
+    borderRadius: 32,
+    opacity: 0.6,
   },
   iconContainer: {
-    marginBottom: 12,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(244, 63, 94, 0.1)',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  contentContainer: {
+    alignItems: 'center',
+    width: '100%',
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 6,
+    fontWeight: '800',
+    marginBottom: 4,
     textAlign: 'center',
+    letterSpacing: 0.5,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 16,
     opacity: 0.8,
+    marginBottom: 12,
+    fontWeight: '500',
   },
-  highlight: {
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 18,
+    fontWeight: '900',
+    lineHeight: 20,
+  },
+  statLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    opacity: 0.7,
+    marginTop: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  shimmer: {
+    position: 'absolute',
+    top: 0,
+    left: -100,
+    width: 50,
+    height: '100%',
+    opacity: 0.3,
+    transform: [{ skewX: '-20deg' }],
+  },
+  bottomAccent: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 3,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    height: 2,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
 }) 

@@ -1,14 +1,15 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { 
-  View, 
-  ScrollView, 
-  ActivityIndicator, 
-  Alert, 
+import {
+  View,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
   Dimensions,
   TouchableOpacity,
   Animated,
   Platform,
   useWindowDimensions,
+  StyleSheet,
 } from 'react-native'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Screen } from '@/components/Screen'
@@ -487,68 +488,92 @@ export const LearningPlaygroundScreen = () => {
   const StepNavigationDots = () => {
     if (videoDuration === 0) return null
 
+    // Calculate how many steps can fit in one row based on screen width
+    const screenWidth = Dimensions.get('window').width
+    const stepSize = 28 // Further reduced for better fit
+    const gap = 6 // Reduced gap
+    const padding = 16
+    const availableWidth = screenWidth - (padding * 2)
+    const stepsPerRow = Math.max(1, Math.floor(availableWidth / (stepSize + gap)))
+    
+    // Group steps into rows
+    const rows = []
+    for (let i = 0; i < stepInfo.length; i += stepsPerRow) {
+      rows.push(stepInfo.slice(i, i + stepsPerRow))
+    }
+
     return (
       <View style={{
-        height: 60,
+        minHeight: 60,
+        maxHeight: rows.length > 1 ? 120 : 60,
         backgroundColor: theme.colors.background,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
         paddingVertical: 8,
-        marginBottom: 0, // No bottom margin
-        width: '100%', // Ensure full width
-        overflow: 'hidden', // Prevent overflow
+        marginBottom: 0,
+        width: '100%',
+        overflow: 'hidden',
       }}>
         <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            flexDirection: 'row',
-            alignItems: 'center',
             paddingHorizontal: 16,
-            gap: 12,
-            minWidth: '100%',
+            paddingVertical: 4,
           }}
           style={{
             flex: 1,
-            width: '100%', // Ensure ScrollView takes full width
           }}
           bounces={false}
-          decelerationRate="fast"
         >
-          {stepInfo.map((step, index) => {
-            const isActive = index === currentStep
-            
-            return (
-              <TouchableOpacity
-                key={index}
-                onPress={() => handleStepSelect(index)}
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: isActive ? theme.colors.tint : theme.colors.background,
-                  borderWidth: 2,
-                  borderColor: theme.colors.tint,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.2,
-                  shadowRadius: 2,
-                  elevation: 2,
-                  flexShrink: 0, // Prevent shrinking
-                }}
-              >
-                <Text style={{
-                  color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
-                  fontSize: 13,
-                  fontWeight: 'bold',
-                }}>
-                  {index + 1}
-                </Text>
-              </TouchableOpacity>
-            )
-          })}
+          {rows.map((row, rowIndex) => (
+            <View
+              key={rowIndex}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: gap,
+                marginBottom: rowIndex < rows.length - 1 ? 8 : 0,
+                paddingVertical: 2,
+              }}
+            >
+              {row.map((step, stepIndex) => {
+                const globalIndex = rowIndex * stepsPerRow + stepIndex
+                const isActive = globalIndex === currentStep
+                
+                return (
+                  <TouchableOpacity
+                    key={globalIndex}
+                    onPress={() => handleStepSelect(globalIndex)}
+                    style={{
+                      width: stepSize,
+                      height: stepSize,
+                      borderRadius: stepSize / 2,
+                      backgroundColor: isActive ? theme.colors.tint : theme.colors.background,
+                      borderWidth: 2,
+                      borderColor: theme.colors.tint,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      shadowColor: '#000',
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.2,
+                      shadowRadius: 2,
+                      elevation: 2,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Text style={{
+                      color: isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
+                      fontSize: 10,
+                      fontWeight: 'bold',
+                    }}>
+                      {globalIndex + 1}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
+          ))}
         </ScrollView>
       </View>
     )
@@ -947,42 +972,46 @@ export const LearningPlaygroundScreen = () => {
             bottom: 0,
             left: 0,
             right: 0,
-            backgroundColor: 'rgba(0,0,0,0.8)',
+            backgroundColor: 'rgba(0,0,0,0.4)',
             padding: 16,
             flexDirection: 'row',
             justifyContent: 'space-around',
             alignItems: 'center',
           }}>
-            <TouchableOpacity onPress={handlePlayPause}>
+            <TouchableOpacity onPress={handlePlayPause} style={styles.controlButton}>
               <MaterialIcons 
                 name={isPlaying ? "pause" : "play-arrow"} 
                 size={32} 
                 color="white" 
               />
+              <Text style={styles.controlButtonText}>Play</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity onPress={handleSpeedChange}>
+            <TouchableOpacity onPress={handleSpeedChange} style={styles.controlButton}>
               <MaterialIcons 
                 name="speed" 
                 size={24} 
                 color={showSpeedSlider ? theme.colors.tint : "white"} 
               />
+              <Text style={styles.controlButtonText}>Speed</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity onPress={handleMirrorToggle}>
+            <TouchableOpacity onPress={handleMirrorToggle} style={styles.controlButton}>
               <MaterialIcons 
                 name="flip" 
                 size={24} 
                 color={isMirrored ? theme.colors.tint : "white"} 
               />
+              <Text style={styles.controlButtonText}>Mirror</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity onPress={handleMuteToggle}>
+            <TouchableOpacity onPress={handleMuteToggle} style={styles.controlButton}>
               <MaterialIcons 
                 name={isMuted ? "volume-off" : "volume-up"} 
                 size={24} 
                 color="white" 
               />
+              <Text style={styles.controlButtonText}>Mute</Text>
             </TouchableOpacity>
             
             <TouchableOpacity onPress={async () => {
@@ -1026,15 +1055,14 @@ export const LearningPlaygroundScreen = () => {
                 }
                 setLoopStepIndex(null)
               }
-            }}>
+            }} style={styles.controlButton}>
               <MaterialIcons 
                 name="repeat" 
                 size={24} 
                 color={isLooping ? theme.colors.tint : "white"} 
               />
+              <Text style={styles.controlButtonText}>Loop</Text>
             </TouchableOpacity>
-            
-
           </View>
         </View>
         
@@ -1442,4 +1470,19 @@ export const LearningPlaygroundScreen = () => {
       </GestureHandlerRootView>
     </Screen>
   )
-} 
+}
+
+const styles = StyleSheet.create({
+  controlButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  controlButtonText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+})

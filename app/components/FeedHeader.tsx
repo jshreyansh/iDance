@@ -18,7 +18,7 @@ export const FeedHeader: React.FC = () => {
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
   const topPadding = insets.top || (Platform.OS === 'android' ? 24 : 44)
-  const totalHeight = topPadding + 120 // Increased height to accommodate profile section
+  const totalHeight = topPadding + 100 // Increased height to accommodate profile section
 
   return (
     <View style={{ position: 'relative' }}>
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   headerContainer: {
     width: '100%',
     flexDirection: 'column',
-    paddingBottom: 16,
+    paddingBottom: 0,
     paddingHorizontal: 20,
     position: 'relative',
     overflow: 'hidden',
@@ -75,10 +75,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 2,
   },
   iconButton: {
-    padding: 4,
+    padding: 1,
     borderRadius: 20,
   },
 }) 

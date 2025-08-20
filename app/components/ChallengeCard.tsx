@@ -221,7 +221,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
 const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
     borderRadius: 12,
     borderWidth: 1,
     shadowColor: '#000',
@@ -229,6 +229,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+    flex: 1,
   },
   cardContent: {
     padding: 12,

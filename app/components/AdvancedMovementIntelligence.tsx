@@ -96,7 +96,7 @@ export const AdvancedMovementIntelligence: React.FC<AdvancedMovementIntelligence
           <View style={themed($demoImageContainer)}>
             {/* Demo image */}
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo101.png" }}
+              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo102.png" }}
               style={themed($demoImage)}
               resizeMode="contain"
             />
@@ -214,7 +214,7 @@ const $demoImageContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $demoImage: ThemedStyle<ImageStyle> = ({ colors, spacing }) => ({
   backgroundColor: colors.palette.neutral800,
   borderRadius: 16,
-  aspectRatio: 4/3,
+  aspectRatio: 1,
   width: '100%',
   height: '100%',
  

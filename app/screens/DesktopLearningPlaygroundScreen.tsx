@@ -453,7 +453,7 @@ export const DesktopLearningPlaygroundScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} onPress={handleLoopToggle}>
                   <MaterialIcons name="repeat" size={20} color={isLooping ? theme.colors.tint : theme.colors.text} />
-                  <Text style={[styles.controlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>Loop</Text>
+                  <Text style={[styles.controlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>Click to loop the step</Text>
                 </TouchableOpacity>
               </View>
 

@@ -19,7 +19,22 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
   const { sessionId, sessionData } = route.params
   
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
+  const [processedVideoData, setProcessedVideoData] = useState<any>(null)
   const [gettingUploadUrl, setGettingUploadUrl] = useState(false)
+
+  // Handle processed video data from crop screen
+  useEffect(() => {
+    if (route.params?.processedVideoData) {
+      setProcessedVideoData(route.params.processedVideoData)
+      const videoFile = {
+        uri: route.params.processedVideoData.videoUri,
+        name: `video_${Date.now()}.mp4`,
+        type: 'video/mp4',
+        size: 25 * 1024 * 1024, // Default size
+      }
+      setSelectedVideo(videoFile)
+    }
+  }, [route.params?.processedVideoData])
   const [uploadUrlReady, setUploadUrlReady] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
@@ -41,21 +56,19 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       // Launch video picker
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-        allowsEditing: true,
+        allowsEditing: false, // We'll handle editing in our crop screen
         quality: 1,
       })
 
       if (!result.canceled && result.assets[0]) {
         const video = result.assets[0]
-        const videoFile = {
-          uri: video.uri,
-          name: video.fileName || `video_${Date.now()}.mp4`,
-          type: video.type || 'video/mp4',
-          size: video.fileSize || 25 * 1024 * 1024, // Default to 25MB if size not available
-        }
         
-        setSelectedVideo(videoFile)
-        Alert.alert('Success', 'Video selected successfully!')
+        // Navigate to crop screen instead of directly setting the video
+        ;(navigation as any).navigate('VideoCrop', {
+          videoUri: video.uri,
+          sessionId,
+          sessionData
+        })
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to pick video')
