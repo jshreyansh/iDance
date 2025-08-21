@@ -269,6 +269,7 @@ const $loadingText: TextStyle = {
 const $listContent: ViewStyle = {
   padding: 16,
   paddingBottom: 32,
+  alignItems: 'center',
 }
 
 const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -327,5 +328,6 @@ const $categoryTabsContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $columnWrapper: ViewStyle = {
   justifyContent: 'space-between',
-  gap: 8,
+  gap: 16,
+  alignItems: 'flex-start',
 }

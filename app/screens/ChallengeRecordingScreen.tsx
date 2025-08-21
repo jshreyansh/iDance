@@ -18,6 +18,8 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Slider from '@react-native-community/slider'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Icon } from '@/components/Icon'
 import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
@@ -68,6 +70,12 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   const [analysisResult, setAnalysisResult] = useState<any>(null)
   const [showResults, setShowResults] = useState(false)
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null)
+  
+  // Practice scoring states
+  const [practiceScoring, setPracticeScoring] = useState(false)
+  const [practiceScore, setPracticeScore] = useState<any>(null)
+  const [practiceScoreError, setPracticeScoreError] = useState<string | null>(null)
+  const [scoringStep, setScoringStep] = useState<string>('Getting your score with AI...')
   
   // Speed control states
   const [playbackRate, setPlaybackRate] = useState(1.0)
@@ -508,6 +516,112 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     }
   }
 
+  // Practice scoring function
+  const scorePracticeAttempt = async () => {
+    if (!recordedVideoUri) {
+      setPracticeScoreError('No recorded video available')
+      return
+    }
+
+    let stepInterval: NodeJS.Timeout | null = null
+
+    try {
+      setPracticeScoring(true)
+      setPracticeScoreError(null)
+      setPracticeScore(null)
+      
+      // Update scoring step messages
+      const scoringSteps = [
+        'Getting your score with AI...',
+        'Rhythm AI getting your rhythm...',
+        'Evaluating technique...',
+        'Calculating final score...'
+      ]
+      
+      let stepIndex = 0
+      stepInterval = setInterval(() => {
+        if (stepIndex < scoringSteps.length - 1) {
+          stepIndex++
+          setScoringStep(scoringSteps[stepIndex])
+        }
+      }, 2000)
+
+      // Convert blob URL to file
+      const response = await fetch(recordedVideoUri)
+      const blob = await response.blob()
+      
+      // Create form data
+      const formData = new FormData()
+      
+      // For web platform, we need to handle the blob differently
+      if (Platform.OS === 'web') {
+        formData.append('practice_video', blob, 'practice_attempt.webm')
+      } else {
+        formData.append('practice_video', {
+          uri: recordedVideoUri,
+          type: 'video/webm',
+          name: 'practice_attempt.webm'
+        } as any)
+      }
+
+      // Get token
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        throw new Error('No authentication token found')
+      }
+
+      // Call practice scoring API
+      const scoreResponse = await api.post(
+        `/api/challenges/${challengeData._id}/practice-score`,
+        formData,
+        {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'multipart/form-data',
+          },
+          timeout: 120000, // 2 minutes timeout for practice scoring
+        }
+      )
+
+      if (stepInterval) {
+        clearInterval(stepInterval)
+      }
+      
+      if (scoreResponse.status === 200 && scoreResponse.data) {
+        setPracticeScore(scoreResponse.data)
+        console.log('Practice score received:', scoreResponse.data)
+      } else {
+        throw new Error(scoreResponse.data?.message || 'Failed to score practice attempt')
+      }
+
+    } catch (error: any) {
+      console.error('Practice scoring error:', error)
+      if (stepInterval) {
+        clearInterval(stepInterval)
+      }
+      
+      let errorMessage = 'Failed to score practice attempt'
+      
+      if (error.response?.status === 400) {
+        errorMessage = 'Invalid video format or size'
+      } else if (error.response?.status === 401) {
+        errorMessage = 'Authentication required'
+      } else if (error.response?.status === 404) {
+        errorMessage = 'Challenge not found'
+      } else if (error.message?.includes('timeout')) {
+        errorMessage = 'Scoring is taking longer than expected'
+      } else if (error.message?.includes('Network')) {
+        errorMessage = 'Network connection lost'
+      } else {
+        errorMessage = error.message || 'Unknown error occurred'
+      }
+      
+      setPracticeScoreError(errorMessage)
+    } finally {
+      setPracticeScoring(false)
+    }
+  }
+
   // Handle demo video end
   const handleDemoVideoEnd = () => {
     if (mediaRecorderRef.current && isRecording) {
@@ -522,6 +636,12 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     setComparisonData(null)
     setIsPlayingComparison(false)
     setComparisonCurrentTime(0)
+    
+    // Reset practice scoring state
+    setPracticeScoring(false)
+    setPracticeScore(null)
+    setPracticeScoreError(null)
+    setScoringStep('Getting your score with AI...')
     
     // Reset recording state
     setRecordedVideoUri(null)
@@ -957,6 +1077,11 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   setShowComparisonModal(false)
                   setIsPlayingComparison(false)
                   setComparisonCurrentTime(0)
+                  // Reset practice scoring state
+                  setPracticeScoring(false)
+                  setPracticeScore(null)
+                  setPracticeScoreError(null)
+                  setScoringStep('Getting your score with AI...')
                   handleSyncPause()
                   // Cleanup camera and go back
                   cleanupCamera()
@@ -973,7 +1098,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 {/* Demo Video */}
                 <View style={styles.videoComparisonPanel}>
                   <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
-                    Demo Video
+                    Challenge Video
                   </Text>
               <Video
                     ref={comparisonDemoVideoRef}
@@ -1018,6 +1143,180 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   )}
             </View>
           </View>
+
+              {/* Practice Scoring Section */}
+              <View style={[styles.scoringSection, { backgroundColor: theme.colors.palette.neutral100, borderTopColor: theme.colors.border }]}>
+                {/* Get Score Button */}
+                {!practiceScoring && !practiceScore && !practiceScoreError && (
+                  <TouchableOpacity 
+                    style={[styles.getScoreButton, { backgroundColor: theme.colors.tint }]}
+                    onPress={scorePracticeAttempt}
+                  >
+                    <MaterialIcons name="analytics" size={20} color={theme.colors.palette.neutral100} />
+                    <Text style={[styles.getScoreButtonText, { color: theme.colors.palette.neutral100 }]}>
+                      Get Practice Score
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Loading State */}
+                {practiceScoring && (
+                  <View style={styles.scoringLoadingContainer}>
+                    <ActivityIndicator size="small" color={theme.colors.tint} />
+                    <View style={styles.scoringLoadingTextContainer}>
+                      <Text style={[styles.scoringLoadingText, { color: theme.colors.text }]}>
+                        {scoringStep}
+                      </Text>
+                      <Text style={[styles.scoringLoadingSubtext, { color: theme.colors.textDim }]}>
+                        This may take a few moments...
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Error State */}
+                {practiceScoreError && (
+                  <View style={styles.scoringErrorContainer}>
+                    <MaterialIcons name="error" size={24} color={theme.colors.error} />
+                    <Text style={[styles.scoringErrorText, { color: theme.colors.error }]}>
+                      {practiceScoreError}
+                    </Text>
+                    <TouchableOpacity 
+                      style={[styles.retryButton, { backgroundColor: theme.colors.tint }]}
+                      onPress={scorePracticeAttempt}
+                    >
+                      <Text style={[styles.retryButtonText, { color: theme.colors.palette.neutral100 }]}>
+                        Try Again
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Score Display */}
+                {practiceScore && (
+                  <View style={styles.scoreDisplayContainer}>
+                    {/* Overall Score Card */}
+                    <View style={[styles.practiceScoreCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                      <LinearGradient
+                        colors={['rgba(244, 63, 94, 0.1)', 'rgba(244, 63, 94, 0.05)', 'transparent']}
+                        style={styles.practiceScoreGradient}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                      />
+                      <Text style={[styles.practiceScoreTitle, { color: theme.colors.text }]}>
+                        Practice Score
+                      </Text>
+                      <Text style={[styles.practiceScoreValue, { color: theme.colors.tint }]}>
+                        {practiceScore.score}/100
+                      </Text>
+                      <Text style={[styles.practiceScoreRating, { color: theme.colors.textDim }]}>
+                        {practiceScore.overall_rating}
+                      </Text>
+                      <View style={styles.practiceScoreBar}>
+                        <View 
+                          style={[
+                            styles.practiceScoreProgress, 
+                            { 
+                              backgroundColor: theme.colors.tint,
+                              width: `${practiceScore.score}%`
+                            }
+                          ]} 
+                        />
+                      </View>
+                    </View>
+
+                    {/* Score Breakdown Grid */}
+                    <View style={styles.practiceBreakdownSection}>
+                      <Text style={[styles.practiceSectionTitle, { color: theme.colors.text }]}>
+                        Performance Breakdown
+                      </Text>
+                      <View style={styles.practiceMetricsGrid}>
+                        {practiceScore.breakdown && Object.entries(practiceScore.breakdown).map(([category, score]) => (
+                          <View key={category} style={[styles.practiceMetricCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                            <Text style={[styles.practiceMetricLabel, { color: theme.colors.textDim }]}>
+                              {category.charAt(0).toUpperCase() + category.slice(1)}
+                            </Text>
+                            <Text style={[styles.practiceMetricValue, { color: theme.colors.text }]}>
+                              {score as number}
+                            </Text>
+                            <View style={styles.practiceMetricBar}>
+                              <View 
+                                style={[
+                                  styles.practiceMetricProgress, 
+                                  { 
+                                    backgroundColor: theme.colors.tint,
+                                    width: `${(score as number)}%`
+                                  }
+                                ]} 
+                              />
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Feedback Section */}
+                    {practiceScore.feedback && (
+                      <View style={styles.practiceFeedbackSection}>
+                        <Text style={[styles.practiceSectionTitle, { color: theme.colors.text }]}>
+                          Performance Feedback
+                        </Text>
+                        <View style={[styles.practiceFeedbackCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                          <Text style={[styles.practiceFeedbackText, { color: theme.colors.text }]}>
+                            {practiceScore.feedback}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Improvement Suggestions */}
+                    {practiceScore.improvement_suggestions && practiceScore.improvement_suggestions.length > 0 && (
+                      <View style={styles.practiceSuggestionsSection}>
+                        <Text style={[styles.practiceSectionTitle, { color: theme.colors.text }]}>
+                          Improvement Tips
+                        </Text>
+                        <View style={[styles.practiceSuggestionsCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                          {practiceScore.improvement_suggestions.map((suggestion: string, index: number) => (
+                            <View key={index} style={styles.practiceSuggestionItem}>
+                              <Icon icon="check" size={16} color={theme.colors.tint} />
+                              <Text style={[styles.practiceSuggestionText, { color: theme.colors.text }]}>
+                                {suggestion}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Practice Metrics */}
+                    {practiceScore.practice_metrics && (
+                      <View style={styles.practiceMetricsSection}>
+                        <Text style={[styles.practiceSectionTitle, { color: theme.colors.text }]}>
+                          Practice Details
+                        </Text>
+                        <View style={styles.practiceStatsGrid}>
+                          <View style={[styles.practiceStatCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                            <Text style={[styles.practiceStatValue, { color: theme.colors.tint }]}>
+                              {practiceScore.practice_metrics.video_duration?.toFixed(1) || '0.0'}s
+                            </Text>
+                            <Text style={[styles.practiceStatLabel, { color: theme.colors.textDim }]}>
+                              Duration
+                            </Text>
+                          </View>
+                          <View style={[styles.practiceStatCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                            <Text style={[styles.practiceStatValue, { color: theme.colors.tint }]}>
+                              {practiceScore.practice_timestamp ? new Date(practiceScore.practice_timestamp).toLocaleTimeString() : 'Now'}
+                            </Text>
+                            <Text style={[styles.practiceStatLabel, { color: theme.colors.textDim }]}>
+                              Timestamp
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
               </ScrollView>
 
               {/* Central Playback Controls */}
@@ -1307,7 +1606,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     backgroundColor: '#000',
-    minHeight: 500,
+    minHeight: 550,
   },
   modalActions: {
     flexDirection: 'row',
@@ -1365,6 +1664,217 @@ const styles = StyleSheet.create({
   syncLabel: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  // Practice scoring styles
+  scoringSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+  },
+  getScoreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  getScoreButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  scoringLoadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 16,
+  },
+  scoringLoadingTextContainer: {
+    alignItems: 'center',
+  },
+  scoringLoadingText: {
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  scoringLoadingSubtext: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  scoringErrorContainer: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    gap: 12,
+  },
+  scoringErrorText: {
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  retryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  scoreDisplayContainer: {
+    gap: 24,
+  },
+  // Practice Score Card
+  practiceScoreCard: {
+    padding: 28,
+    borderRadius: 20,
+    alignItems: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+  },
+  practiceScoreGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 20,
+  },
+  practiceScoreTitle: {
+    fontSize: 18,
+    marginBottom: 8,
+    fontWeight: '600',
+  },
+  practiceScoreValue: {
+    fontSize: 48,
+    fontWeight: '900',
+    marginBottom: 16,
+  },
+  practiceScoreRating: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 16,
+  },
+  practiceScoreBar: {
+    width: '100%',
+    height: 12,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  practiceScoreProgress: {
+    height: '100%',
+    borderRadius: 6,
+  },
+  // Practice Breakdown Section
+  practiceBreakdownSection: {
+    gap: 16,
+  },
+  practiceSectionTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 16,
+  },
+  practiceMetricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  practiceMetricCard: {
+    width: '48%',
+    padding: 20,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+  },
+  practiceMetricLabel: {
+    fontSize: 14,
+    marginBottom: 8,
+    fontWeight: '600',
+  },
+  practiceMetricValue: {
+    fontSize: 24,
+    fontWeight: '900',
+    marginBottom: 8,
+  },
+  practiceMetricBar: {
+    width: '100%',
+    height: 6,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  practiceMetricProgress: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  // Practice Feedback Section
+  practiceFeedbackSection: {
+    gap: 16,
+  },
+  practiceFeedbackCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  practiceFeedbackText: {
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  // Practice Suggestions Section
+  practiceSuggestionsSection: {
+    gap: 16,
+  },
+  practiceSuggestionsCard: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  practiceSuggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  practiceSuggestionText: {
+    fontSize: 16,
+    marginLeft: 12,
+    flex: 1,
+    lineHeight: 22,
+  },
+  // Practice Metrics Section
+  practiceMetricsSection: {
+    gap: 16,
+  },
+  practiceStatsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  practiceStatCard: {
+    flex: 1,
+    padding: 20,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+  },
+  practiceStatValue: {
+    fontSize: 20,
+    fontWeight: '900',
+    marginBottom: 4,
+  },
+  practiceStatLabel: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   loadingOverlay: {
     position: 'absolute',

@@ -1,10 +1,11 @@
 import React, { useState, useRef } from 'react'
-import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform } from 'react-native'
+import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform, useWindowDimensions } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { Challenge } from '@/types/challenge.types'
 import { Video, ResizeMode } from 'expo-av'
+import { MaterialIcons } from '@expo/vector-icons'
 
 export interface ChallengeCardProps {
   challenge: Challenge
@@ -14,6 +15,8 @@ export interface ChallengeCardProps {
 
 export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress, onTryChallenge }) => {
   const { themed, theme } = useAppTheme()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
   
   // Video modal state
   const [showVideo, setShowVideo] = useState(false)
@@ -67,110 +70,201 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
 
   const status = getChallengeStatus(challenge)
 
-    return (
+  return (
     <TouchableOpacity 
       onPress={() => onPress(challenge)}
-      style={[styles.card, { backgroundColor: theme.colors.background }]}
+      style={[
+        styles.card, 
+        { backgroundColor: theme.colors.background },
+        isDesktop && styles.desktopCard
+      ]}
     >
-      <View style={styles.cardContent}>
-        {/* Horizontal Layout: Video Preview (1/3) + Content (2/3) */}
-        <View style={styles.horizontalLayout}>
-          
-          {/* Left Section: Video Preview (1/3) */}
-          <View style={styles.videoPreviewSection}>
-            <View style={styles.videoPreviewContainer}>
-              {challenge.demoVideoURL ? (
-                <>
-                  <Video
-                    ref={previewVideoRef}
-                    source={{ uri: challenge.demoVideoURL }}
-                    style={styles.videoPreview}
-                    resizeMode={ResizeMode.CONTAIN}
-                    shouldPlay={!previewPaused}
-                    isMuted={previewMuted}
-                    isLooping={true}
-                    onError={() => setVideoError(true)}
-                    onLoadStart={() => setVideoLoading(true)}
-                    onLoad={() => setVideoLoading(false)}
-                    useNativeControls={false}
-                  />
-                  {videoLoading && (
-                    <View style={styles.videoLoadingContainer}>
-                      <ActivityIndicator size="small" color={theme.colors.tint} />
-                    </View>
-                  )}
-                  <TouchableOpacity 
-                    style={styles.videoPreviewOverlay}
-                    onPress={() => {
-                      setShowVideo(true)
-                      setPaused(false)
-                      setMuted(false)
-                      setVideoError(false)
-                      setVideoLoading(true)
-                    }}
-                  >
-                    <View style={styles.playButton}>
-                      <Icon icon="view" size={20} color="#fff" />
-                    </View>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                  <Icon icon="view" size={32} color={theme.colors.textDim} />
-                  <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim }]} />
+      <View style={[styles.cardContent, isDesktop && styles.desktopCardContent]}>
+        {/* Desktop Layout: Vertical Card Design */}
+        {isDesktop ? (
+          <View style={styles.desktopLayout}>
+            {/* Top Section: Video Preview */}
+            <View style={styles.desktopVideoSection}>
+              <View style={styles.desktopVideoContainer}>
+                {challenge.demoVideoURL ? (
+                  <>
+                    <Video
+                      ref={previewVideoRef}
+                      source={{ uri: challenge.demoVideoURL }}
+                      style={styles.desktopVideoPreview}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={!previewPaused}
+                      isMuted={previewMuted}
+                      isLooping={true}
+                      onError={() => setVideoError(true)}
+                      onLoadStart={() => setVideoLoading(true)}
+                      onLoad={() => setVideoLoading(false)}
+                      useNativeControls={false}
+                    />
+                    {videoLoading && (
+                      <View style={styles.desktopVideoLoadingContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                      </View>
+                    )}
+                    <TouchableOpacity 
+                      style={styles.desktopVideoOverlay}
+                      onPress={() => {
+                        setShowVideo(true)
+                        setPaused(false)
+                        setMuted(false)
+                        setVideoError(false)
+                        setVideoLoading(true)
+                      }}
+                    >
+                      <View style={styles.desktopPlayButton}>
+                        <Icon icon="view" size={24} color="#fff" />
+                      </View>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <View style={[styles.desktopVideoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                    <Icon icon="view" size={40} color={theme.colors.textDim} />
+                    <Text text="Video Preview" style={[styles.desktopPlaceholderText, { color: theme.colors.textDim }]} />
+                  </View>
+                )}
+              </View>
+              
+              {/* Live Badge */}
+              {status === 'active' && (
+                <View style={[styles.desktopLiveBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
+                  <Text preset="formLabel" text="LIVE" style={styles.desktopLiveBadgeText} />
                 </View>
               )}
             </View>
-          </View>
 
-          {/* Right Section: Content (2/3) */}
-          <View style={styles.contentSection}>
-            {/* Header Row */}
-            <View style={styles.headerRow}>
-              <View style={styles.titleContainer}>
-                <Text preset="subheading" text={challenge.title} style={[styles.title, { color: theme.colors.text }]} />
-                {status === 'active' && (
-                  <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
-                    <Text preset="formLabel" text="LIVE" style={styles.activeBadgeText} />
+            {/* Bottom Section: Content */}
+            <View style={styles.desktopContentSection}>
+              {/* Title and Difficulty */}
+              <View style={styles.desktopHeaderRow}>
+                <Text preset="subheading" text={challenge.title} style={[styles.desktopTitle, { color: theme.colors.text }]} />
+                <View style={[styles.desktopDifficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
+                  <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.desktopDifficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
+                </View>
+              </View>
+              
+              {/* Description */}
+              <Text text={challenge.description} style={[styles.desktopDescription, { color: theme.colors.textDim }]} />
+              
+              {/* Stats Row */}
+              <View style={styles.desktopStatsRow}>
+                <View style={styles.desktopStatItem}>
+                  <Icon icon="view" size={16} color={theme.colors.textDim} />
+                  <Text preset="formLabel" text={`${challenge.totalSubmissions}`} style={[styles.desktopStatText, { color: theme.colors.textDim }]} />
+                </View>
+                <View style={styles.desktopStatItem}>
+                  <Icon icon="heart" size={16} color={theme.colors.textDim} />
+                  <Text preset="formLabel" text={`${challenge.points} pts`} style={[styles.desktopStatText, { color: theme.colors.textDim }]} />
+                </View>
+              </View>
+              
+              {/* Try Button */}
+              <TouchableOpacity 
+                style={[styles.desktopTryButton, { backgroundColor: theme.colors.tint }]}
+                onPress={() => onTryChallenge?.(challenge)}
+              >
+                <Icon icon="heart" size={16} color={theme.colors.text} />
+                <Text text="Try Challenge" style={[styles.desktopTryButtonText, { color: theme.colors.text }]} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          /* Mobile Layout: Horizontal Design (Original) */
+          <View style={styles.horizontalLayout}>
+            {/* Left Section: Video Preview (1/3) */}
+            <View style={styles.videoPreviewSection}>
+              <View style={styles.videoPreviewContainer}>
+                {challenge.demoVideoURL ? (
+                  <>
+                    <Video
+                      ref={previewVideoRef}
+                      source={{ uri: challenge.demoVideoURL }}
+                      style={styles.videoPreview}
+                      resizeMode={ResizeMode.CONTAIN}
+                      shouldPlay={!previewPaused}
+                      isMuted={previewMuted}
+                      isLooping={true}
+                      onError={() => setVideoError(true)}
+                      onLoadStart={() => setVideoLoading(true)}
+                      onLoad={() => setVideoLoading(false)}
+                      useNativeControls={false}
+                    />
+                    {videoLoading && (
+                      <View style={styles.videoLoadingContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                      </View>
+                    )}
+                    <TouchableOpacity 
+                      style={styles.videoPreviewOverlay}
+                      onPress={() => {
+                        setShowVideo(true)
+                        setPaused(false)
+                        setMuted(false)
+                        setVideoError(false)
+                        setVideoLoading(true)
+                      }}
+                    >
+                      <View style={styles.playButton}>
+                        <Icon icon="view" size={20} color="#fff" />
+                      </View>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                    <Icon icon="view" size={32} color={theme.colors.textDim} />
+                    <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim }]} />
                   </View>
                 )}
               </View>
             </View>
-            
-            {/* Description */}
-            <Text text={challenge.description} style={[styles.description, { color: theme.colors.textDim }]} />
-            
-            {/* Stats Row */}
-            <View style={styles.statsRow}>
-              <View style={styles.statItem}>
-                <Icon icon="view" size={14} color={theme.colors.textDim} />
-                <Text preset="formLabel" text={`${challenge.totalSubmissions} `} style={[styles.statText, { color: theme.colors.textDim }]} />
-              </View>
-              <View style={styles.statItem}>
-                <Icon icon="heart" size={14} color={theme.colors.textDim} />
-                <Text preset="formLabel" text={`${challenge.points} points`} style={[styles.statText, { color: theme.colors.textDim }]} />
-              </View>
-              <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
-                <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.difficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
-              </View>
-            </View>
-            
-            {/* Footer Row */}
-            {/* <View style={styles.footerRow}>
-              
-              <Text preset="formLabel" text={formatTimeRemaining(challenge.endTime)} style={[styles.timeText, { color: theme.colors.textDim }]} />
-            </View> */}
 
-            {/* Try Button */}
-            <TouchableOpacity 
-              style={[styles.tryButtonSmall, { backgroundColor: theme.colors.tint }]}
-              onPress={() => onTryChallenge?.(challenge)}
-            >
-              <Icon icon="heart" size={14} color={theme.colors.palette.neutral100} />
-              <Text text="Try" style={[styles.tryButtonText, { color: theme.colors.palette.neutral100 }]} />
-            </TouchableOpacity>
+            {/* Right Section: Content (2/3) */}
+            <View style={styles.contentSection}>
+              {/* Header Row */}
+              <View style={styles.headerRow}>
+                <View style={styles.titleContainer}>
+                  <Text preset="subheading" text={challenge.title} style={[styles.title, { color: theme.colors.text }]} />
+                  {status === 'active' && (
+                    <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
+                      <Text preset="formLabel" text="LIVE" style={styles.activeBadgeText} />
+                    </View>
+                  )}
+                </View>
+              </View>
+              
+              {/* Description */}
+              <Text text={challenge.description} style={[styles.description, { color: theme.colors.textDim }]} />
+              
+              {/* Stats Row */}
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Icon icon="view" size={14} color={theme.colors.textDim} />
+                  <Text preset="formLabel" text={`${challenge.totalSubmissions} `} style={[styles.statText, { color: theme.colors.textDim }]} />
+                </View>
+                <View style={styles.statItem}>
+                  <Icon icon="heart" size={14} color={theme.colors.textDim} />
+                  <Text preset="formLabel" text={`${challenge.points} points`} style={[styles.statText, { color: theme.colors.textDim }]} />
+                </View>
+                <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
+                  <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.difficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
+                </View>
+              </View>
+
+              {/* Try Button */}
+              <TouchableOpacity 
+                style={[styles.tryButtonSmall, { backgroundColor: theme.colors.tint }]}
+                onPress={() => onTryChallenge?.(challenge)}
+              >
+                <Icon icon="heart" size={14} color={theme.colors.text} />
+                <Text text="Try" style={[styles.tryButtonText, { color: theme.colors.text }]} />
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        )}
       </View>
 
       {/* Video Modal */}
@@ -199,14 +293,24 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   useNativeControls={true}
                 />
                 {videoLoading && (
-                  <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
+                  <View style={styles.videoLoading}>
+                    <ActivityIndicator size="large" color="#fff" />
+                  </View>
                 )}
                 <View style={styles.videoControls}>
-                  <TouchableOpacity onPress={() => setPaused(p => !p)}>
-                    <Icon icon="view" size={28} color="#fff" />
+                  <TouchableOpacity onPress={() => setPaused(!paused)}>
+                    <MaterialIcons 
+                      name={paused ? "play-arrow" : "pause"} 
+                      size={24} 
+                      color="#fff" 
+                    />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setMuted(m => !m)}>
-                    <Icon icon={muted ? 'hidden' : 'view'} size={28} color="#fff" />
+                  <TouchableOpacity onPress={() => setMuted(!muted)}>
+                    <MaterialIcons 
+                      name={muted ? "volume-off" : "volume-up"} 
+                      size={24} 
+                      color="#fff" 
+                    />
                   </TouchableOpacity>
                 </View>
               </>
@@ -223,21 +327,44 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     marginHorizontal: 4,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: 1.6,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
     flex: 1,
+    borderColor: 'rgba(152, 152, 152, 0.2)',
+   
+  },
+  desktopCard: {
+    marginHorizontal: 8,
+    borderRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 104, 104, 0.08)',
+    backgroundColor: 'rgba(255, 79, 79, 0.08)',
+    padding: 12,
+    width: '100%',
+    maxWidth: 400,
+    minWidth: 320,
   },
   cardContent: {
     padding: 12,
     paddingVertical: 16,
   },
+  desktopCardContent: {
+    padding: 0,
+  },
   horizontalLayout: {
     flexDirection: 'row',
     gap: 12,
+  },
+  desktopLayout: {
+    flexDirection: 'column',
   },
   videoPreviewSection: {
     flex: 1,
@@ -248,15 +375,15 @@ const styles = StyleSheet.create({
     position: 'relative',
     borderRadius: 8,
     backgroundColor: '#000',
-    aspectRatio: 16/9,
+    aspectRatio: 10/16,
     minHeight: 120,
     maxHeight: 200,
   },
   videoPreview: {
+    
     width: '100%',
     height: '100%',
     borderRadius: 8,
-    
   },
   videoLoadingContainer: {
     position: 'absolute',
@@ -318,38 +445,25 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   activeBadge: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
   },
   activeBadgeText: {
     color: '#fff',
     fontSize: 10,
     fontWeight: 'bold',
   },
-  badgeContainer: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
-    alignItems: 'center',
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
   description: {
+    fontSize: 14,
     marginBottom: 12,
     lineHeight: 20,
-    fontSize: 14,
   },
   statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    alignItems: 'center',
+    gap: 12,
     marginBottom: 12,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-    borderRadius: 4,
-    marginHorizontal: -4,
   },
   statItem: {
     flexDirection: 'row',
@@ -359,28 +473,30 @@ const styles = StyleSheet.create({
   statText: {
     fontSize: 12,
   },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   difficultyBadge: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 4,
+    marginLeft: 'auto',
   },
   difficultyText: {
     fontSize: 10,
     fontWeight: 'bold',
   },
-  timeText: {
-    fontSize: 12,
-  },
-  ctaRow: {
+  tryButtonSmall: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    gap: 4,
+  },
+  tryButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   ctaButton: {
     flexDirection: 'row',
@@ -398,25 +514,6 @@ const styles = StyleSheet.create({
   },
   tryButton: {
     borderWidth: 0,
-  },
-  tryButtonSmall: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    alignSelf: 'flex-end',
-    marginTop: 8,
-    gap: 4,
-  },
-  tryButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  ctaButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   videoModalOverlay: {
     flex: 1,
@@ -480,5 +577,131 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.7)',
     borderRadius: 12,
     padding: 24,
+  },
+  // Desktop-specific styles
+  desktopVideoSection: {
+    position: 'relative',
+  },
+  desktopVideoContainer: {
+    position: 'relative',
+    borderRadius: 16,
+    backgroundColor: '#000',
+    aspectRatio: 16/9,
+    overflow: 'hidden',
+  },
+  desktopVideoPreview: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 16,
+  },
+  desktopVideoLoadingContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  desktopVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  desktopPlayButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  desktopVideoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  desktopPlaceholderText: {
+    fontSize: 14,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  desktopLiveBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  desktopLiveBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  desktopContentSection: {
+    padding: 20,
+    gap: 16,
+  },
+  desktopHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  desktopTitle: {
+    flex: 1,
+    fontWeight: 'bold',
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  desktopDifficultyBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginLeft: 12,
+  },
+  desktopDifficultyText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  desktopDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(255, 255, 255, 0.7)',
+  },
+  desktopStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  desktopStatItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  desktopStatText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  desktopTryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    marginTop: 8,
+  },
+  desktopTryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 }) 
