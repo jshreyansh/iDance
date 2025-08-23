@@ -67,43 +67,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     return `${Math.floor(diff / 86400)}d ago`
   })()
 
-  // Mobile-specific video component for web
-  const MobileVideo = ({ uri, style, onError, onLoad, onLoadStart }: any) => {
-    if (Platform.OS === 'web') {
-      return (
-        <video
-          src={uri}
-          style={style}
-          autoPlay
-          muted
-          loop
-          playsInline
-          controls={false}
-          preload="metadata"
-          onLoadStart={onLoadStart}
-          onLoadedMetadata={onLoad}
-          onError={onError}
-        />
-      )
-    }
-    
-    return (
-      <Video
-        source={{ uri }}
-        style={style}
-        resizeMode={ResizeMode.COVER}
-        shouldPlay={true}
-        isLooping={true}
-        isMuted={true}
-        useNativeControls={false}
-        shouldCorrectPitch={true}
-        progressUpdateIntervalMillis={100}
-        onError={onError}
-        onLoadStart={onLoadStart}
-        onLoad={onLoad}
-      />
-    )
-  }
+
 
   // Video URL validation and fallback
   const getVideoUrl = () => {
@@ -125,12 +89,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       console.log('FeedCard: Converted to HTTPS for mobile:', finalUrl)
     }
     
-    // Add cache-busting parameter for mobile browsers to prevent caching issues
-    if (Platform.OS === 'web' && finalUrl.includes('s3.amazonaws.com')) {
-      const separator = finalUrl.includes('?') ? '&' : '?'
-      finalUrl = `${finalUrl}${separator}_cb=${Date.now()}`
-      console.log('FeedCard: Added cache-busting for mobile:', finalUrl)
-    }
+    // Removed cache-busting to prevent video element recreation issues
     
     // More permissive video URL validation
     const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.mkv', '.m4v', '.3gp']
@@ -277,9 +236,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             activeOpacity={getVideoUrl() ? 0.8 : 1}
           >
             {getVideoUrl() ? (
-              <MobileVideo
-                uri={getVideoUrl()!}
+              <Video
+                source={{ uri: getVideoUrl()! }}
                 style={styles.videoThumb}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay={true}
+                isLooping={true}
+                isMuted={true}
+                useNativeControls={false}
                 onError={(error: any) => {
                   console.error('FeedCard: Video error for post:', post._id, error)
                   console.error('FeedCard: Video URL that failed:', getVideoUrl())
@@ -287,16 +251,6 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   console.error('FeedCard: User Agent:', navigator?.userAgent)
                   setVideoError(true)
                   setVideoLoading(false)
-                  
-                  // Try to reload video for mobile browsers after a delay
-                  if (Platform.OS === 'web') {
-                    console.log('FeedCard: Attempting to reload video for mobile browser')
-                    setTimeout(() => {
-                      if (videoRef.current && getVideoUrl()) {
-                        videoRef.current.loadAsync({ uri: getVideoUrl() })
-                      }
-                    }, 2000)
-                  }
                 }}
                 onLoadStart={() => {
                   console.log('FeedCard: Video loading started for post:', post._id)
@@ -452,16 +406,6 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                     console.error('FeedCard: Platform:', Platform.OS)
                     setVideoError(true)
                     setVideoLoading(false)
-                    
-                    // Try to reload video for mobile browsers
-                    if (Platform.OS === 'web') {
-                      console.log('FeedCard: Attempting to reload modal video for mobile browser')
-                      setTimeout(() => {
-                        if (videoRef.current && getVideoUrl()) {
-                          videoRef.current.loadAsync({ uri: getVideoUrl() })
-                        }
-                      }, 2000)
-                    }
                   }}
                   onLoadStart={() => {
                     console.log('FeedCard: Modal video loading started')
