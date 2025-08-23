@@ -119,7 +119,7 @@ function DemoNavigatorContent() {
           <View style={themed($sidebar)}>
             <View style={themed($sidebarHeader)}>
               <Image 
-                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
                 style={themed($sidebarLogo)}
                 resizeMode="contain"
               />

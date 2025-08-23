@@ -172,7 +172,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
               style={themed($logoImage)}
               resizeMode="contain"
             />

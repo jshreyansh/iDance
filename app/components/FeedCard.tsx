@@ -67,6 +67,44 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     return `${Math.floor(diff / 86400)}d ago`
   })()
 
+  // Mobile-specific video component for web
+  const MobileVideo = ({ uri, style, onError, onLoad, onLoadStart }: any) => {
+    if (Platform.OS === 'web') {
+      return (
+        <video
+          src={uri}
+          style={style}
+          autoPlay
+          muted
+          loop
+          playsInline
+          controls={false}
+          preload="metadata"
+          onLoadStart={onLoadStart}
+          onLoadedMetadata={onLoad}
+          onError={onError}
+        />
+      )
+    }
+    
+    return (
+      <Video
+        source={{ uri }}
+        style={style}
+        resizeMode={ResizeMode.COVER}
+        shouldPlay={true}
+        isLooping={true}
+        isMuted={true}
+        useNativeControls={false}
+        shouldCorrectPitch={true}
+        progressUpdateIntervalMillis={100}
+        onError={onError}
+        onLoadStart={onLoadStart}
+        onLoad={onLoad}
+      />
+    )
+  }
+
   // Video URL validation and fallback
   const getVideoUrl = () => {
     if (!post.videoURL) {
@@ -76,34 +114,42 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     
     // Log the video URL for debugging
     console.log('FeedCard: Video URL for post:', post._id, ':', post.videoURL)
+    console.log('FeedCard: Platform:', Platform.OS)
+    
+    // Handle mobile browser issues with S3 URLs
+    let finalUrl = post.videoURL
+    
+    // Ensure HTTPS for mobile browsers (but not for localhost)
+    if (Platform.OS === 'web' && finalUrl.startsWith('http://') && !finalUrl.includes('localhost')) {
+      finalUrl = finalUrl.replace('http://', 'https://')
+      console.log('FeedCard: Converted to HTTPS for mobile:', finalUrl)
+    }
+    
+    // Add cache-busting parameter for mobile browsers to prevent caching issues
+    if (Platform.OS === 'web' && finalUrl.includes('s3.amazonaws.com')) {
+      const separator = finalUrl.includes('?') ? '&' : '?'
+      finalUrl = `${finalUrl}${separator}_cb=${Date.now()}`
+      console.log('FeedCard: Added cache-busting for mobile:', finalUrl)
+    }
     
     // More permissive video URL validation
     const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.mkv', '.m4v', '.3gp']
-    const isVideoUrl = videoExtensions.some(ext => post.videoURL.toLowerCase().includes(ext)) || 
-                      post.videoURL.includes('blob:') ||
-                      post.videoURL.startsWith('data:video') ||
-                      post.videoURL.includes('video') ||
-                      post.videoURL.includes('media') ||
-                      post.videoURL.includes('s3.amazonaws.com') // Add S3 support
+    const isVideoUrl = videoExtensions.some(ext => finalUrl.toLowerCase().includes(ext)) || 
+                      finalUrl.includes('blob:') ||
+                      finalUrl.startsWith('data:video') ||
+                      finalUrl.includes('video') ||
+                      finalUrl.includes('media') ||
+                      finalUrl.includes('s3.amazonaws.com')
     
     if (!isVideoUrl) {
-      console.log('FeedCard: Invalid video URL format:', post.videoURL, 'for post:', post._id)
+      console.log('FeedCard: Invalid video URL format:', finalUrl, 'for post:', post._id)
     }
     
     // If it's a relative URL, make it absolute (but don't modify S3 URLs)
-    let finalUrl = post.videoURL
-    if (isVideoUrl && !post.videoURL.startsWith('http') && !post.videoURL.startsWith('data:') && !post.videoURL.includes('s3.amazonaws.com')) {
-      // Try different base URLs
-      const baseUrls = [
-        'http://localhost:8000',
-        'http://localhost:3000', 
-        'http://localhost:8081',
-        'https://movesai.club'
-      ]
-      
-      // Use the first base URL that matches the API configuration
-      const apiBaseUrl = 'http://localhost:8000' // This should match your API config
-      finalUrl = `${apiBaseUrl}${post.videoURL.startsWith('/') ? '' : '/'}${post.videoURL}`
+    if (isVideoUrl && !finalUrl.startsWith('http') && !finalUrl.startsWith('data:') && !finalUrl.includes('s3.amazonaws.com')) {
+      // Use HTTP for localhost development
+      const apiBaseUrl = 'http://localhost:8000'
+      finalUrl = `${apiBaseUrl}${finalUrl.startsWith('/') ? '' : '/'}${finalUrl}`
       console.log('FeedCard: Converted relative URL to absolute:', finalUrl)
     }
     
@@ -231,23 +277,31 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             activeOpacity={getVideoUrl() ? 0.8 : 1}
           >
             {getVideoUrl() ? (
-              <Video
-                source={{ uri: getVideoUrl()! }}
+              <MobileVideo
+                uri={getVideoUrl()!}
                 style={styles.videoThumb}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay={true}
-                isLooping={true}
-                isMuted={true}
-                useNativeControls={false}
-                onError={(error) => {
-                  console.log('FeedCard: Video error for post:', post._id, error)
-                  console.log('FeedCard: Video URL that failed:', getVideoUrl())
+                onError={(error: any) => {
+                  console.error('FeedCard: Video error for post:', post._id, error)
+                  console.error('FeedCard: Video URL that failed:', getVideoUrl())
+                  console.error('FeedCard: Platform:', Platform.OS)
+                  console.error('FeedCard: User Agent:', navigator?.userAgent)
                   setVideoError(true)
                   setVideoLoading(false)
+                  
+                  // Try to reload video for mobile browsers after a delay
+                  if (Platform.OS === 'web') {
+                    console.log('FeedCard: Attempting to reload video for mobile browser')
+                    setTimeout(() => {
+                      if (videoRef.current && getVideoUrl()) {
+                        videoRef.current.loadAsync({ uri: getVideoUrl() })
+                      }
+                    }, 2000)
+                  }
                 }}
                 onLoadStart={() => {
                   console.log('FeedCard: Video loading started for post:', post._id)
                   console.log('FeedCard: Loading video URL:', getVideoUrl())
+                  console.log('FeedCard: Platform:', Platform.OS)
                   setVideoLoading(true)
                   setVideoError(false)
                 }}
@@ -393,17 +447,31 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   shouldPlay={!paused}
                   isMuted={muted}
                   onError={(error) => {
-                    console.log('Video modal error:', error)
+                    console.error('FeedCard: Modal video error:', error)
+                    console.error('FeedCard: Modal video URL that failed:', getVideoUrl())
+                    console.error('FeedCard: Platform:', Platform.OS)
                     setVideoError(true)
                     setVideoLoading(false)
+                    
+                    // Try to reload video for mobile browsers
+                    if (Platform.OS === 'web') {
+                      console.log('FeedCard: Attempting to reload modal video for mobile browser')
+                      setTimeout(() => {
+                        if (videoRef.current && getVideoUrl()) {
+                          videoRef.current.loadAsync({ uri: getVideoUrl() })
+                        }
+                      }, 2000)
+                    }
                   }}
                   onLoadStart={() => {
-                    console.log('Video modal loading started')
+                    console.log('FeedCard: Modal video loading started')
+                    console.log('FeedCard: Modal video URL:', getVideoUrl())
+                    console.log('FeedCard: Platform:', Platform.OS)
                     setVideoLoading(true)
                     setVideoError(false)
                   }}
                   onLoad={(data) => {
-                    console.log('Video modal loaded successfully:', data)
+                    console.log('FeedCard: Modal video loaded successfully:', data)
                     setVideoLoading(false)
                     setVideoError(false)
                   }}

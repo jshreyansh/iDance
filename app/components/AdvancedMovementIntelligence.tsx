@@ -96,7 +96,7 @@ export const AdvancedMovementIntelligence: React.FC<AdvancedMovementIntelligence
           <View style={themed($demoImageContainer)}>
             {/* Demo image */}
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo102.png" }}
+              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/hero2.png" }}
               style={themed($demoImage)}
               resizeMode="contain"
             />

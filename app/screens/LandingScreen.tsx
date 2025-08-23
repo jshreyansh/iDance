@@ -16,8 +16,8 @@ import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 
-const BACKGROUND_VIDEO_URL = "https://tanmay3188.s3.ap-south-1.amazonaws.com/new+(2).mp4"
-const OVERLAY_VIDEO_URL = "https://tanmay3188.s3.ap-south-1.amazonaws.com/coverlandingbg.mp4"
+const BACKGROUND_VIDEO_URL = "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/bg.mp4"
+const OVERLAY_VIDEO_URL = "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/overlaybg.mp4"
 
 interface LandingScreenProps extends AppStackScreenProps<"Landing"> {}
 
@@ -170,7 +170,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
@@ -216,7 +216,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/logo.png" }}
+                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
@@ -354,7 +354,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo12345.png" }}
+                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/hero1.png" }}
                 style={themed($demoImage)}
                 resizeMode="contain"
               />
@@ -372,7 +372,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             }
           ]}>
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/demo12345.png" }}
+              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/hero1.png" }}
               style={themed($mobileDemoImage)}
               resizeMode="contain"
             />
