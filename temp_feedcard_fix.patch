@@ -1,0 +1,38 @@
+--- a/app/components/FeedCard.tsx
++++ b/app/components/FeedCard.tsx
+@@ -195,19 +195,16 @@
+               }}
+             activeOpacity={getVideoUrl() ? 0.8 : 1}
+           >
+-            {getVideoUrl() ? (
+-              <PreviewVideo
+-                source={getVideoUrl()!}
+-                videoStyle={styles.videoThumb}
+-                resizeMode={ResizeMode.COVER}
+-                shouldPlay
+-                isLooping
+-                isMuted
+-              />
+-            ) : (
+-              <AutoImage
+-                source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
+-                fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
+-                style={styles.videoThumb}
+-              />
+-            )}
++            {/* Always show thumbnail image as preview, regardless of video URL */}
++            <AutoImage
++              source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
++              fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
++              style={styles.videoThumb}
++            />
+ 
+ 
+             
+-            {/* Play button overlay for thumbnail images */}
+-            {!getVideoUrl() && (
++            {/* Play button overlay for all videos */}
++            {getVideoUrl() && (
+               <View style={styles.playButtonOverlay}>
+                 <Icon icon="view" size={32} color="#fff" />
+               </View>

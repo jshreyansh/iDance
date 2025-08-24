@@ -120,7 +120,7 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
                   resizeMode={ResizeMode.COVER}
                   shouldPlay={false}
                   isMuted={true}
-                  isLooping={true}
+                  isLooping={false}
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}

@@ -112,14 +112,15 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                   style={[styles.desktopVideoCard, { backgroundColor: theme.colors.palette.neutral200 }]}
                   onPress={() => handleVideoPreview(challengeVideo, 'Challenge Video')}
                 >
-                                     <Video
-                     source={{ uri: challengeVideo }}
-                     style={styles.desktopVideo}
-                     resizeMode={ResizeMode.COVER}
-                     shouldPlay={true}
-                     isLooping={true}
-                     useNativeControls={false}
-                   />
+                  <Video
+                    source={{ uri: challengeVideo }}
+                    style={styles.desktopVideo}
+                    resizeMode={ResizeMode.COVER}
+                    shouldPlay={false}
+                    isMuted={true}
+                    isLooping={false}
+                    useNativeControls={false}
+                  />
                   <View style={styles.videoOverlay}>
                     <Icon icon="view" size={32} color="#fff" />
                   </View>
@@ -146,14 +147,15 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                   style={[styles.desktopVideoCard, { backgroundColor: theme.colors.palette.neutral200 }]}
                   onPress={() => handleVideoPreview(userVideo, 'Your Video')}
                 >
-                                     <Video
-                     source={{ uri: userVideo }}
-                     style={styles.desktopVideo}
-                     resizeMode={ResizeMode.COVER}
-                     shouldPlay={true}
-                     isLooping={true}
-                     useNativeControls={false}
-                   />
+                  <Video
+                    source={{ uri: userVideo }}
+                    style={styles.desktopVideo}
+                    resizeMode={ResizeMode.COVER}
+                    shouldPlay={false}
+                    isMuted={true}
+                    isLooping={false}
+                    useNativeControls={false}
+                  />
                   <View style={styles.videoOverlay}>
                     <Icon icon="view" size={32} color="#fff" />
                   </View>
@@ -851,7 +853,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
-  desktopHeaderContent: {
+  desktopHeaderContentAlt: {
     maxWidth: 1200,
     alignSelf: 'center',
     width: '100%',
@@ -1036,7 +1038,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 12,
   },
-  desktopActionButtons: {
+  desktopActionButtonsAlt: {
     maxWidth: 1200,
     alignSelf: 'center',
     width: '100%',

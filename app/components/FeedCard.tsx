@@ -7,6 +7,7 @@ import { likeSession, unlikeSession, getSessionLikes } from '@/infra/api/endpoin
 import { getToken } from '@/infra/storage/tokenStorage'
 import { AutoImage } from './AutoImage'
 import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -183,86 +184,51 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       {/* Edge-to-Edge Video Container */}
       {(getVideoUrl() || post.videoThumbnailUrl) && (
         <View style={styles.edgeToEdgeMedia}>
-          <TouchableOpacity 
-            style={[styles.videoThumbContainer, { backgroundColor: theme.colors.background }]} 
-                          onPress={() => { 
-                if (getVideoUrl()) {
-                  setShowVideo(true); 
-                  setPaused(false); 
-                  setMuted(false); 
-                }
-              }}
-            activeOpacity={getVideoUrl() ? 0.8 : 1}
-          >
+          <View style={styles.videoContainer}>
             {getVideoUrl() ? (
-              <Video
-                source={{ uri: getVideoUrl()! }}
-                style={styles.videoThumb}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay
-                isLooping
-                isMuted
-              />
-            ) : (
-              <AutoImage
-                source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
-                fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
-                style={styles.videoThumb}
-              />
-            )}
-
-
-            
-            {/* Play button overlay for thumbnail images */}
-            {!getVideoUrl() && (
-              <View style={styles.playButtonOverlay}>
-                <Icon icon="view" size={32} color="#fff" />
-              </View>
-            )}
-
-            {/* Gradient Overlay for Stats - Only show if calories > 0 */}
-
-            
-            {/* {post.caloriesBurned > 0 && (
-              <View style={styles.statsOverlay}>
-                <Svg 
-                  height={100} 
-                  width="100%" 
-                  style={styles.gradientSvg}
-                >
-                  <Defs>
-                    <LinearGradient id="statsGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <Stop offset="0%" stopColor="transparent" stopOpacity="0" />
-                      <Stop offset="50%" stopColor="rgba(0,0,0,0.3)" stopOpacity="1" />
-                      <Stop offset="100%" stopColor="rgba(0,0,0,0.8)" stopOpacity="1" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect 
-                    x="0"
-                    y="0"
-                    width="100%" 
-                    height="100" 
-                    fill="url(#statsGradient)" 
-                  />
-                </Svg>
-                
-                
-                <View style={styles.statsContent}>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Style</Text>
-                    <Text style={styles.statValue}>{post.style}</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Kcal</Text>
-                    <Text style={styles.statValue}>{post.caloriesBurned}</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statLabel}>Time</Text>
-                    <Text style={styles.statValue}>{post.durationMinutes} Min</Text>
-                  </View>
+              <TouchableOpacity 
+                style={styles.videoThumbContainer}
+                onPress={() => {
+                  setShowVideo(true)
+                  setPaused(false)
+                  setMuted(false)
+                }}
+                activeOpacity={0.8}
+              >
+                <Video
+                  source={{ uri: getVideoUrl()! }}
+                  style={styles.videoThumb}
+                  resizeMode={ResizeMode.COVER}
+                  shouldPlay={false}
+                  isMuted={true}
+                  isLooping={false}
+                  useNativeControls={false}
+                  onError={(error) => {
+                    console.error('FeedCard Video Error:', error)
+                  }}
+                  onLoad={() => {
+                    console.log('FeedCard Video Loaded')
+                  }}
+                />
+                <View style={styles.playButtonOverlay}>
+                  <Icon icon="view" size={32} color="#fff" />
                 </View>
-              </View>
-            )} */}
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity 
+                style={styles.videoThumbContainer}
+                activeOpacity={0.8}
+              >
+                <AutoImage
+                  source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
+                  fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
+                  style={styles.videoThumb}
+                />
+                <View style={styles.playButtonOverlay}>
+                  <Icon icon="view" size={32} color="#fff" />
+                </View>
+              </TouchableOpacity>
+            )}
 
             {/* Video Duration Badge */}
             {post.videoDuration > 0 && (
@@ -270,7 +236,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
               </View>
             )}
-          </TouchableOpacity>
+          </View>
         </View>
       )}
       
@@ -315,21 +281,24 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
-            <Video
-              source={{ uri: getVideoUrl()! }}
-              style={styles.videoPlayer}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay={!paused}
-              isMuted={muted}
-            />
-            <View style={styles.videoControls}>
-              <TouchableOpacity onPress={() => setPaused(p => !p)}>
-                <Icon icon="view" size={28} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setMuted(m => !m)}>
-                <Icon icon={muted ? 'hidden' : 'view'} size={28} color="#fff" />
-              </TouchableOpacity>
-            </View>
+            {getVideoUrl() && (
+              <Video
+                source={{ uri: getVideoUrl()! }}
+                style={styles.videoPlayer}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={!paused}
+                isMuted={muted}
+                useNativeControls={true}
+                onError={(error) => {
+                  console.error('FeedCard Modal Video Error:', error)
+                }}
+                onLoad={() => {
+                  console.log('FeedCard Modal Video Loaded')
+                }}
+                shouldCorrectPitch={true}
+                progressUpdateIntervalMillis={250}
+              />
+            )}
           </View>
         </View>
       </Modal>
@@ -418,16 +387,22 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
-      videoThumbContainer: {
-      width: '100%',
-      display: 'flex',
-      aspectRatio: 14/16, // More flexible aspect ratio for various video formats
-      borderRadius: 0,
-      overflow: 'hidden',
-      position: 'relative',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
+  videoContainer: {
+    width: '100%',
+    aspectRatio: 14/16,
+    borderRadius: 0,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  videoThumbContainer: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 0,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   videoThumb: {
     width: '100%',
     height: '100%',

@@ -145,7 +145,7 @@ export const ChallengeActivityCard: React.FC<ChallengeActivityCardProps> = ({ ac
                       resizeMode={ResizeMode.COVER}
                       shouldPlay={false}
                       isMuted={true}
-                      isLooping={true}
+                      isLooping={false}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
@@ -186,7 +186,7 @@ export const ChallengeActivityCard: React.FC<ChallengeActivityCardProps> = ({ ac
                       resizeMode={ResizeMode.COVER}
                       shouldPlay={false}
                       isMuted={true}
-                      isLooping={true}
+                      isLooping={false}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}

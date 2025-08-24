@@ -135,7 +135,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
                   resizeMode={ResizeMode.COVER}
                   shouldPlay={false}
                   isMuted={true}
-                  isLooping={true}
+                  isLooping={false}
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}

@@ -7,6 +7,7 @@ import { Challenge } from '@/types/challenge.types'
 import { Video, ResizeMode } from 'expo-av'
 import { MaterialIcons } from '@expo/vector-icons'
 
+
 export interface ChallengeCardProps {
   challenge: Challenge
   onPress: (challenge: Challenge) => void
@@ -93,9 +94,9 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                       source={{ uri: challenge.demoVideoURL }}
                       style={styles.desktopVideoPreview}
                       resizeMode={ResizeMode.COVER}
-                      shouldPlay={!previewPaused}
-                      isMuted={previewMuted}
-                      isLooping={true}
+                      shouldPlay={false}
+                      isMuted={true}
+                      isLooping={false}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
@@ -184,10 +185,10 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                       ref={previewVideoRef}
                       source={{ uri: challenge.demoVideoURL }}
                       style={styles.videoPreview}
-                      resizeMode={ResizeMode.CONTAIN}
-                      shouldPlay={!previewPaused}
-                      isMuted={previewMuted}
-                      isLooping={true}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={false}
+                      isMuted={true}
+                      isLooping={false}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
@@ -291,6 +292,8 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
                   useNativeControls={true}
+                  shouldCorrectPitch={true}
+                  progressUpdateIntervalMillis={250}
                 />
                 {videoLoading && (
                   <View style={styles.videoLoading}>
