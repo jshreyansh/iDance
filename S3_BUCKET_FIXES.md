@@ -1,24 +1,15 @@
-# 🔧 S3 Bucket Configuration Fixes
+# 🔧 S3 Bucket CORS Configuration Fixes
 
-## 🚨 **Issues Found in Your Buckets**
+## 🚨 **Mobile Safari Byte-Range Issue**
 
-### **1. Missing `Accept-Ranges` Header**
-- Mobile browsers need this for byte-range requests
-- Your current config: `["ETag", "Content-Length", "Content-Type", "Content-Disposition"]`
-- **Required**: Add `"Accept-Ranges"` to ExposeHeaders
+From the network logs, Mobile Safari is only requesting 1.4KB of video data:
+- **Request**: `Range: bytes=0-1445` 
+- **Response**: `Content-Range: bytes 0-1445/1675347`
+- **Problem**: Not enough data to start video playback
 
-### **2. Missing `HEAD` Method**
-- Mobile browsers use HEAD requests for video metadata
-- Your current config: `["PUT", "POST", "GET", "DELETE"]`
-- **Required**: Add `"HEAD"` to AllowedMethods
+## 🛠️ **Updated CORS Configuration**
 
-### **3. Missing Localhost Origins**
-- For development testing on mobile
-- **Required**: Add missing localhost ports
-
-## 🛠️ **Fixed CORS Configurations**
-
-### **For Bucket: `idanceshreyansh`**
+### **For `idanceshreyansh` bucket:**
 
 ```json
 [
@@ -27,37 +18,45 @@
             "*"
         ],
         "AllowedMethods": [
+            "GET",
+            "HEAD",
             "PUT",
             "POST",
-            "GET",
-            "DELETE",
-            "HEAD"
+            "DELETE"
         ],
         "AllowedOrigins": [
-            "http://localhost:8081",
-            "http://localhost:3000",
-            "http://localhost:19006",
-            "https://localhost:8081",
-            "https://localhost:3000",
-            "https://localhost:19006",
-            "https://androidbuild.d27rf5148zvtld.amplifyapp.com",
-            "https://movesai.club",
             "https://dansync.xyz",
-            "https://www.dansync.xyz"
+            "https://www.dansync.xyz",
+            "http://localhost:8081",
+            "https://localhost:8081",
+            "http://localhost:3000",
+            "https://localhost:3000",
+            "http://localhost:19006",
+            "https://localhost:19006",
+            "exp://localhost:19000",
+            "exp://192.168.1.100:19000"
         ],
         "ExposeHeaders": [
             "ETag",
             "Content-Length",
+            "Content-Range",
+            "Accept-Ranges",
             "Content-Type",
-            "Content-Disposition",
-            "Accept-Ranges"
+            "Last-Modified",
+            "x-amz-version-id",
+            "x-amz-delete-marker",
+            "x-amz-expiration",
+            "x-amz-restore",
+            "x-amz-storage-class",
+            "x-amz-request-id",
+            "x-amz-id-2"
         ],
-        "MaxAgeSeconds": 30000
+        "MaxAgeSeconds": 3000
     }
 ]
 ```
 
-### **For Bucket: `tanmay3188`**
+### **For `tanmay3188` bucket:**
 
 ```json
 [
@@ -66,98 +65,86 @@
             "*"
         ],
         "AllowedMethods": [
+            "GET",
+            "HEAD",
             "PUT",
             "POST",
-            "GET",
-            "DELETE",
-            "HEAD"
+            "DELETE"
         ],
         "AllowedOrigins": [
-            "http://localhost:8081",
-            "http://localhost:3000",
-            "http://localhost:19006",
-            "https://localhost:8081",
-            "https://localhost:3000",
-            "https://localhost:19006",
-            "https://androidbuild.d27rf5148zvtld.amplifyapp.com",
-            "https://movesai.club",
             "https://dansync.xyz",
-            "https://www.dansync.xyz"
+            "https://www.dansync.xyz",
+            "http://localhost:8081",
+            "https://localhost:8081",
+            "http://localhost:3000",
+            "https://localhost:3000",
+            "http://localhost:19006",
+            "https://localhost:19006",
+            "exp://localhost:19000",
+            "exp://192.168.1.100:19000"
         ],
         "ExposeHeaders": [
             "ETag",
             "Content-Length",
+            "Content-Range",
+            "Accept-Ranges",
             "Content-Type",
-            "Content-Disposition",
-            "Accept-Ranges"
+            "Last-Modified",
+            "x-amz-version-id",
+            "x-amz-delete-marker",
+            "x-amz-expiration",
+            "x-amz-restore",
+            "x-amz-storage-class",
+            "x-amz-request-id",
+            "x-amz-id-2"
         ],
-        "MaxAgeSeconds": 30000
+        "MaxAgeSeconds": 3000
     }
 ]
 ```
 
-## 📋 **Step-by-Step Instructions**
+## 🔍 **Key Changes for Mobile Safari:**
 
-### **1. Update `idanceshreyansh` Bucket**
-1. Go to AWS S3 Console
-2. Select bucket `idanceshreyansh`
-3. Go to **Permissions** tab
-4. Click **Edit** on **Cross-origin resource sharing (CORS)**
-5. Replace the current configuration with the one above
-6. Click **Save changes**
+### **1. Added `HEAD` Method**
+- Mobile Safari uses HEAD requests to check video metadata
+- Essential for byte-range request support
 
-### **2. Update `tanmay3188` Bucket**
-1. Go to AWS S3 Console
-2. Select bucket `tanmay3188`
-3. Go to **Permissions** tab
-4. Click **Edit** on **Cross-origin resource sharing (CORS)**
-5. Replace the current configuration with the one above
-6. Click **Save changes**
+### **2. Enhanced `ExposeHeaders`**
+- `Accept-Ranges`: Tells browser server supports byte-range requests
+- `Content-Range`: Provides range information for partial content
+- `Content-Length`: Total file size information
+- `Content-Type`: Proper MIME type for video files
 
-## 🎯 **Key Changes Made**
+### **3. Extended `AllowedOrigins`**
+- Added more localhost variations for development
+- Added Expo development server origins
 
-### **Added to AllowedMethods:**
-- `"HEAD"` - Required for mobile video metadata requests
+## 📱 **Mobile Safari Specific Issues:**
 
-### **Added to ExposeHeaders:**
-- `"Accept-Ranges"` - Critical for mobile byte-range requests
+### **Byte-Range Requests:**
+- Mobile Safari requests video in chunks (byte-ranges)
+- Only requesting 1.4KB suggests metadata-only request
+- Need proper CORS headers to support full video streaming
 
-### **Added to AllowedOrigins:**
-- `"http://localhost:19006"` - Expo development server
-- `"https://localhost:8081"` - HTTPS localhost
-- `"https://localhost:3000"` - HTTPS localhost
-- `"https://localhost:19006"` - HTTPS Expo development
+### **CORS Preflight:**
+- Mobile Safari is stricter about CORS
+- `Sec-Fetch-Mode: no-cors` suggests CORS issues
+- Need proper `AllowedHeaders` and `ExposeHeaders`
 
-## 🔍 **Why These Changes Matter**
+## 🧪 **Testing Steps:**
 
-### **`Accept-Ranges` Header**
-- Mobile Safari makes byte-range requests (`Range: bytes=0-1445`)
-- Without `Accept-Ranges` header, mobile browsers can't determine if the server supports range requests
-- This causes videos to only load partially (first 1446 bytes)
+1. **Apply CORS configuration** to both S3 buckets
+2. **Clear browser cache** completely
+3. **Test video loading** in mobile Safari
+4. **Check network tab** for proper byte-range requests
+5. **Verify video playback** starts correctly
 
-### **`HEAD` Method**
-- Mobile browsers use HEAD requests to get video metadata before loading
-- Without HEAD method, metadata requests fail
-- This prevents proper video loading
+## 🎯 **Expected Results:**
 
-### **Additional Localhost Origins**
-- For testing on mobile devices during development
-- Ensures CORS works in all development scenarios
+After applying this CORS configuration:
+- ✅ **Mobile Safari should request full video data**
+- ✅ **Byte-range requests should work properly**
+- ✅ **Videos should start playing**
+- ✅ **No more 1.4KB partial content issues**
 
-## 🧪 **Testing After Changes**
-
-1. **Wait 5-10 minutes** for CORS changes to propagate
-2. **Test on mobile browser** - videos should now load completely
-3. **Check network tab** - should see `Accept-Ranges: bytes` in response headers
-4. **Verify byte-range requests** - should load full video, not just first 1446 bytes
-
-## 📱 **Expected Results**
-
-After applying these changes:
-- ✅ Mobile Safari will receive `Accept-Ranges: bytes` header
-- ✅ Byte-range requests will work properly
-- ✅ Videos will load completely instead of just first 1446 bytes
-- ✅ HEAD requests for metadata will succeed
-- ✅ All development environments will work
-
-The main issue was the missing `Accept-Ranges` header, which is essential for mobile browsers to properly handle video streaming with byte-range requests. 
+The key issue was that Mobile Safari's byte-range requests weren't being handled properly by the S3 CORS configuration, causing it to only request video metadata instead of the full video stream. 

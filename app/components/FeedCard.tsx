@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { View, Text, Image, TouchableOpacity, StyleSheet, ToastAndroid, Platform, Alert, TextInput, Modal, ActivityIndicator, ScrollView, Dimensions } from 'react-native'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -96,30 +96,40 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     const isVideoUrl = videoExtensions.some(ext => finalUrl.toLowerCase().includes(ext)) || 
                       finalUrl.includes('blob:') ||
                       finalUrl.startsWith('data:video') ||
-                      finalUrl.includes('video') ||
-                      finalUrl.includes('media') ||
                       finalUrl.includes('s3.amazonaws.com')
     
     if (!isVideoUrl) {
-      console.log('FeedCard: Invalid video URL format:', finalUrl, 'for post:', post._id)
+      console.log('FeedCard: Invalid video URL format:', finalUrl)
+      return null
     }
     
-    // If it's a relative URL, make it absolute (but don't modify S3 URLs)
-    if (isVideoUrl && !finalUrl.startsWith('http') && !finalUrl.startsWith('data:') && !finalUrl.includes('s3.amazonaws.com')) {
-      // Use HTTP for localhost development
-      const apiBaseUrl = 'http://localhost:8000'
-      finalUrl = `${apiBaseUrl}${finalUrl.startsWith('/') ? '' : '/'}${finalUrl}`
-      console.log('FeedCard: Converted relative URL to absolute:', finalUrl)
-    }
-    
-    // For testing purposes, if no valid video URL, try a sample video
-    if (!isVideoUrl && !post.videoThumbnailUrl) {
-      console.log('FeedCard: Using test video URL for post:', post._id)
-      return 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-    }
-    
-    return isVideoUrl ? finalUrl : null
+    return finalUrl
   }
+
+  // Preload video for Mobile Safari to fix byte-range issues
+  const preloadVideo = useCallback(() => {
+    if (Platform.OS === 'web' && getVideoUrl()) {
+      const video = document.createElement('video')
+      video.preload = 'metadata'
+      video.muted = true
+      video.src = getVideoUrl()!
+      
+      video.onloadedmetadata = () => {
+        console.log('FeedCard: Video metadata loaded successfully for post:', post._id)
+        video.remove()
+      }
+      
+      video.onerror = () => {
+        console.error('FeedCard: Video preload failed for post:', post._id)
+        video.remove()
+      }
+    }
+  }, [post.videoURL, post._id])
+
+  // Preload video when component mounts
+  useEffect(() => {
+    preloadVideo()
+  }, [preloadVideo])
 
   // Video thumbnail fallback
   const videoThumb = post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
@@ -244,6 +254,9 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 isLooping={true}
                 isMuted={true}
                 useNativeControls={false}
+                // Mobile Safari specific props to fix byte-range issues
+                shouldCorrectPitch={true}
+                progressUpdateIntervalMillis={100}
                 onError={(error: any) => {
                   console.error('FeedCard: Video error for post:', post._id, error)
                   console.error('FeedCard: Video URL that failed:', getVideoUrl())
