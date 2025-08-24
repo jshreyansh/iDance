@@ -22,6 +22,8 @@ import type { ThemedStyle } from "@/theme/types"
 import { RecordScreen } from "@/screens/RecordScreen"
 import { FeedScreen } from '@/screens/FeedScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
+import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
+import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 
@@ -34,6 +36,7 @@ export type DemoTabParamList = {
   DemoDebug: undefined
   DemoPodcastList: undefined
   Record: undefined
+  DanceLibrary: undefined
 }
 
 /**
@@ -56,6 +59,22 @@ const DebugWrapper = () => <ActivitiesScreen />
 // Basic wrappers for screens that need navigation props
 const CommunityWrapper = () => <DemoCommunityScreen navigation={{} as any} route={{} as any} />
 const PodcastWrapper = () => <DemoPodcastListScreen navigation={{} as any} route={{} as any} />
+
+// Desktop navigation wrapper for Dance Library
+const DanceLibraryWrapper = () => {
+  const { currentScreen, navigate, goBack, navigationParams } = useDesktopNavigation()
+  
+  if (currentScreen === 'DanceStyleDetail') {
+    return (
+      <DanceStyleDetailScreen 
+        navigation={{ navigate, goBack } as any} 
+        route={{ params: navigationParams } as any} 
+      />
+    )
+  }
+  
+  return <DanceLibraryScreen navigation={{ navigate } as any} route={{} as any} />
+}
 
 /**
  * This is the main navigator for the demo screens with a bottom tab bar.
@@ -148,6 +167,24 @@ function DemoNavigatorContent() {
               <TouchableOpacity 
                 style={[
                   themed($sidebarItem),
+                  activeTab === 'DanceLibrary' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('DanceLibrary')}
+              >
+                <MaterialIcons 
+                  name="library-music" 
+                  color={activeTab === 'DanceLibrary' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'DanceLibrary' && themed($sidebarItemTextActive)
+                ]}>Library</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
                   activeTab === 'DemoCommunity' && themed($sidebarItemActive)
                 ]}
                 onPress={() => setActiveTab('DemoCommunity')}
@@ -160,10 +197,10 @@ function DemoNavigatorContent() {
                 <Text style={[
                   themed($sidebarItemText),
                   activeTab === 'DemoCommunity' && themed($sidebarItemTextActive)
-                ]}>Move</Text>
+                ]}>Challenge</Text>
               </TouchableOpacity>
               
-              <TouchableOpacity 
+              {/* <TouchableOpacity 
                 style={[
                   themed($sidebarItem),
                   activeTab === 'Record' && themed($sidebarItemActive)
@@ -179,7 +216,7 @@ function DemoNavigatorContent() {
                   themed($sidebarItemText),
                   activeTab === 'Record' && themed($sidebarItemTextActive)
                 ]}>AI Coach</Text>
-              </TouchableOpacity>
+              </TouchableOpacity> */}
               
               <TouchableOpacity 
                 style={[
@@ -280,8 +317,9 @@ function DemoNavigatorContent() {
           <View style={themed($mainContent)}>
             {activeTab === 'Home' && <HomeWrapper />}
             {activeTab === 'DemoCommunity' && <CommunityWrapper />}
-            {activeTab === 'Record' && <RecordWrapper />}
+            {/* {activeTab === 'Record' && <RecordWrapper />} */}
             {activeTab === 'DemoPodcastList' && <PodcastWrapper />}
+            {activeTab === 'DanceLibrary' && <DanceLibraryWrapper />}
             {activeTab === 'DemoDebug' && <DebugWrapper />}
           </View>
         </View>
@@ -331,17 +369,28 @@ function DemoNavigatorContent() {
         />
 
         <Tab.Screen
+          name="DanceLibrary"
+          component={DanceLibraryScreen}
+          options={{
+            tabBarLabel: 'Library',
+            tabBarIcon: ({ focused }) => (
+              <MaterialIcons name="library-music" color={focused ? colors.tint : colors.tintInactive} size={30} />
+            ),
+          }}
+        />
+
+        <Tab.Screen
           name="DemoCommunity"
           component={DemoCommunityScreen}
           options={{
-            tabBarLabel: translate("demoNavigator:communityTab"),
+            tabBarLabel: 'Challenge',
             tabBarIcon: ({ focused }) => (
               <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
           }}
         />
 
-        <Tab.Screen
+        {/* <Tab.Screen
           name="Record"
           component={RecordScreen}
           options={{
@@ -350,7 +399,7 @@ function DemoNavigatorContent() {
               <MaterialIcons name="psychology" color={focused ? colors.tint : colors.tintInactive} size={30} />
             ),
           }}
-        />
+        /> */}
 
         <Tab.Screen
           name="DemoPodcastList"

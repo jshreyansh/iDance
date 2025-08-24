@@ -24,6 +24,7 @@ import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
 import { ChallengeRecordingScreen } from "@/screens/ChallengeRecordingScreen"
 import { AddChallengeDetailsScreen } from "@/screens/AddChallengeDetailsScreen"
 import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
+import { DanceStyleDetailScreen } from "@/screens/DanceStyleDetailScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -55,6 +56,8 @@ export type AppStackParamList = {
   ChallengeRecording: { challenge: any } // <-- Added ChallengeRecording screen with live camera recording
   AddChallengeDetails: { challengeData?: any; analysisResult?: any } // <-- Added AddChallengeDetails screen
   LearningPlayground: { breakdownData?: any } // <-- Added LearningPlayground screen with breakdown data
+  DanceLibrary: undefined // <-- Added DanceLibrary screen
+  DanceStyleDetail: { danceStyle: any } // <-- Added DanceStyleDetail screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -135,6 +138,11 @@ const AppStack = () => {
           <Stack.Screen 
             name="LearningPlayground" 
             component={LearningPlaygroundScreen}
+          />
+          
+          <Stack.Screen 
+            name="DanceStyleDetail" 
+            component={DanceStyleDetailScreen}
           />
         </>
       ) : (

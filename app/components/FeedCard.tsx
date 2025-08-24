@@ -51,10 +51,8 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const [showVideo, setShowVideo] = useState(false)
   const [paused, setPaused] = useState(false)
   const [muted, setMuted] = useState(false)
-  const [videoError, setVideoError] = useState(false)
-  const [videoLoading, setVideoLoading] = useState(true)
   
-  const videoRef = React.useRef<any>(null)
+
 
   // Format time ago
   const timeAgo = (() => {
@@ -69,67 +67,20 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
 
 
 
-  // Video URL validation and fallback
+  // Simple video URL validation
   const getVideoUrl = () => {
-    if (!post.videoURL) {
-      console.log('FeedCard: No videoURL provided for post:', post._id)
-      return null
-    }
-    
-    // Log the video URL for debugging
-    console.log('FeedCard: Video URL for post:', post._id, ':', post.videoURL)
-    console.log('FeedCard: Platform:', Platform.OS)
-    
-    // Handle mobile browser issues with S3 URLs
-    let finalUrl = post.videoURL
+    if (!post.videoURL) return null
     
     // Ensure HTTPS for mobile browsers (but not for localhost)
+    let finalUrl = post.videoURL
     if (Platform.OS === 'web' && finalUrl.startsWith('http://') && !finalUrl.includes('localhost')) {
       finalUrl = finalUrl.replace('http://', 'https://')
-      console.log('FeedCard: Converted to HTTPS for mobile:', finalUrl)
-    }
-    
-    // Removed cache-busting to prevent video element recreation issues
-    
-    // More permissive video URL validation
-    const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.mkv', '.m4v', '.3gp']
-    const isVideoUrl = videoExtensions.some(ext => finalUrl.toLowerCase().includes(ext)) || 
-                      finalUrl.includes('blob:') ||
-                      finalUrl.startsWith('data:video') ||
-                      finalUrl.includes('s3.amazonaws.com')
-    
-    if (!isVideoUrl) {
-      console.log('FeedCard: Invalid video URL format:', finalUrl)
-      return null
     }
     
     return finalUrl
   }
 
-  // Preload video for Mobile Safari to fix byte-range issues
-  const preloadVideo = useCallback(() => {
-    if (Platform.OS === 'web' && getVideoUrl()) {
-      const video = document.createElement('video')
-      video.preload = 'metadata'
-      video.muted = true
-      video.src = getVideoUrl()!
-      
-      video.onloadedmetadata = () => {
-        console.log('FeedCard: Video metadata loaded successfully for post:', post._id)
-        video.remove()
-      }
-      
-      video.onerror = () => {
-        console.error('FeedCard: Video preload failed for post:', post._id)
-        video.remove()
-      }
-    }
-  }, [post.videoURL, post._id])
 
-  // Preload video when component mounts
-  useEffect(() => {
-    preloadVideo()
-  }, [preloadVideo])
 
   // Video thumbnail fallback
   const videoThumb = post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
@@ -234,15 +185,13 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         <View style={styles.edgeToEdgeMedia}>
           <TouchableOpacity 
             style={[styles.videoThumbContainer, { backgroundColor: theme.colors.background }]} 
-            onPress={() => { 
-              if (getVideoUrl()) {
-                setShowVideo(true); 
-                setPaused(false); 
-                setMuted(false); 
-                setVideoError(false); 
-                setVideoLoading(true);
-              }
-            }}
+                          onPress={() => { 
+                if (getVideoUrl()) {
+                  setShowVideo(true); 
+                  setPaused(false); 
+                  setMuted(false); 
+                }
+              }}
             activeOpacity={getVideoUrl() ? 0.8 : 1}
           >
             {getVideoUrl() ? (
@@ -250,34 +199,9 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 source={{ uri: getVideoUrl()! }}
                 style={styles.videoThumb}
                 resizeMode={ResizeMode.COVER}
-                shouldPlay={true}
-                isLooping={true}
-                isMuted={true}
-                useNativeControls={false}
-                // Mobile Safari specific props to fix byte-range issues
-                shouldCorrectPitch={true}
-                progressUpdateIntervalMillis={100}
-                onError={(error: any) => {
-                  console.error('FeedCard: Video error for post:', post._id, error)
-                  console.error('FeedCard: Video URL that failed:', getVideoUrl())
-                  console.error('FeedCard: Platform:', Platform.OS)
-                  console.error('FeedCard: User Agent:', navigator?.userAgent)
-                  setVideoError(true)
-                  setVideoLoading(false)
-                }}
-                onLoadStart={() => {
-                  console.log('FeedCard: Video loading started for post:', post._id)
-                  console.log('FeedCard: Loading video URL:', getVideoUrl())
-                  console.log('FeedCard: Platform:', Platform.OS)
-                  setVideoLoading(true)
-                  setVideoError(false)
-                }}
-                onLoad={() => {
-                  console.log('FeedCard: Video loaded successfully for post:', post._id)
-                  console.log('FeedCard: Successfully loaded video URL:', getVideoUrl())
-                  setVideoLoading(false)
-                  setVideoError(false)
-                }}
+                shouldPlay
+                isLooping
+                isMuted
               />
             ) : (
               <AutoImage
@@ -286,17 +210,8 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 style={styles.videoThumb}
               />
             )}
-            {videoLoading && (
-              <View style={styles.videoLoadingOverlay}>
-                <ActivityIndicator size="large" color="#fff" />
-              </View>
-            )}
-            {videoError && (
-              <View style={styles.videoErrorOverlay}>
-                <Icon icon="view" size={32} color="#fff" />
-                <Text style={styles.videoErrorText}>Video unavailable</Text>
-              </View>
-            )}
+
+
             
             {/* Play button overlay for thumbnail images */}
             {!getVideoUrl() && (
@@ -393,60 +308,28 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
       </View>
 
-      {/* Video Modal */}
+            {/* Video Modal */}
       <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
         <View style={styles.videoModalOverlay}>
           <View style={styles.videoModalContent}>
             <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
-            {videoError ? (
-              <View style={styles.videoErrorBox}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 18 }}>Something Wrong, comeback later</Text>
-              </View>
-            ) : (
-              <>
-                <Video
-                  ref={videoRef}
-                  source={{ uri: getVideoUrl()! }}
-                  style={styles.videoPlayer}
-                  resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={!paused}
-                  isMuted={muted}
-                  onError={(error) => {
-                    console.error('FeedCard: Modal video error:', error)
-                    console.error('FeedCard: Modal video URL that failed:', getVideoUrl())
-                    console.error('FeedCard: Platform:', Platform.OS)
-                    setVideoError(true)
-                    setVideoLoading(false)
-                  }}
-                  onLoadStart={() => {
-                    console.log('FeedCard: Modal video loading started')
-                    console.log('FeedCard: Modal video URL:', getVideoUrl())
-                    console.log('FeedCard: Platform:', Platform.OS)
-                    setVideoLoading(true)
-                    setVideoError(false)
-                  }}
-                  onLoad={(data) => {
-                    console.log('FeedCard: Modal video loaded successfully:', data)
-                    setVideoLoading(false)
-                    setVideoError(false)
-                  }}
-                  useNativeControls={false}
-                />
-                {videoLoading && (
-                  <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
-                )}
-                <View style={styles.videoControls}>
-                  <TouchableOpacity onPress={() => setPaused(p => !p)}>
-                    <Icon icon="view" size={28} color="#fff" />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setMuted(m => !m)}>
-                    <Icon icon={muted ? 'hidden' : 'view'} size={28} color="#fff" />
-                  </TouchableOpacity>
-                </View>
-              </>
-            )}
+            <Video
+              source={{ uri: getVideoUrl()! }}
+              style={styles.videoPlayer}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={!paused}
+              isMuted={muted}
+            />
+            <View style={styles.videoControls}>
+              <TouchableOpacity onPress={() => setPaused(p => !p)}>
+                <Icon icon="view" size={28} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setMuted(m => !m)}>
+                <Icon icon={muted ? 'hidden' : 'view'} size={28} color="#fff" />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
