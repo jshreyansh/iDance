@@ -22,6 +22,8 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   const navigation = useNavigation()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const isMobile = width < 768
+  const isLargeMobile = width >= 768 && width < 1024
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [allChallenges, setAllChallenges] = useState<Challenge[]>([])
   const [loading, setLoading] = useState(true)
@@ -149,12 +151,12 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   const renderCategoryTab = (category: string) => (
     <TouchableOpacity
       key={category}
-      style={themed(selectedCategory === category ? $categoryTabActive : $categoryTab)}
+      style={themed((theme) => selectedCategory === category ? $categoryTabActive(theme, isMobile) : $categoryTab(theme, isMobile))}
       onPress={() => filterChallengesByCategory(category)}
     >
       <Text 
         text={category} 
-        style={themed(selectedCategory === category ? $categoryTabTextActive : $categoryTabText)} 
+        style={themed((theme) => selectedCategory === category ? $categoryTabTextActive(theme, isMobile) : $categoryTabText(theme, isMobile))} 
       />
     </TouchableOpacity>
   )
@@ -205,15 +207,49 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
   }
 
   return (
-    <Screen preset="fixed" safeAreaEdges={["top"]} contentContainerStyle={$container}>
-      
+    <Screen 
+      preset="scroll" 
+      safeAreaEdges={["top"]} 
+      contentContainerStyle={{
+        flex: 1,
+        backgroundColor: theme.colors.background,
+      }}
+    >
+      {/* Header Section - Fixed at top */}
+      <View style={themed((theme) => $headerSection(theme, isMobile))}>
+        <Text 
+          style={themed((theme) => $mainTitle(theme, isMobile))}
+        >
+          Show Your Moves!
+        </Text>
+        <Text 
+          style={themed((theme) => $mainSubtitle(theme, isMobile))}
+        >
+          Complete challenges to earn badges and climb the leaderboard
+        </Text>
+        
+        {/* Category Tabs */}
+        {categories.length > 0 && (
+          <View style={themed($categoryTabsContainer)}>
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={themed((theme) => $categoryTabsContent(theme, isMobile))}
+            >
+              {renderCategoryTab("All")}
+              {categories.map(renderCategoryTab)}
+            </ScrollView>
+          </View>
+        )}
+      </View>
+
+      {/* Challenges List */}
       <FlatList
         data={challenges}
         renderItem={renderChallengeItem}
         keyExtractor={(item) => item._id}
-        numColumns={isDesktop ? 2 : 1}
-        columnWrapperStyle={isDesktop ? $columnWrapper : undefined}
-        contentContainerStyle={$listContent}
+        numColumns={1}
+        contentContainerStyle={themed((theme) => $listContent(theme, isMobile))}
         showsVerticalScrollIndicator={true}
         bounces={true}
         overScrollMode="always"
@@ -226,26 +262,6 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
           />
         }
         ListEmptyComponent={renderEmptyState}
-        ListHeaderComponent={
-          <View style={themed($headerContent)}>
-            <Text preset="heading" text="Show Your Moves!" style={themed($headerTitle)} />
-            <Text text="Complete challenges to earn badges and climb the leaderboard" style={themed($headerSubtitle)} />
-            
-            {/* Category Tabs */}
-            {categories.length > 0 && (
-              <View style={themed($categoryTabsContainer)}>
-                <ScrollView 
-                  horizontal 
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={themed($categoryTabsContent)}
-                >
-                  {renderCategoryTab("All")}
-                  {categories.map(renderCategoryTab)}
-                </ScrollView>
-              </View>
-            )}
-          </View>
-        }
       />
     </Screen>
   )
@@ -266,12 +282,34 @@ const $loadingText: TextStyle = {
   marginTop: 16,
 }
 
-const $listContent: ViewStyle = {
-  padding: 16,
+const $listContent = ({ spacing }: any, isMobile: boolean): ViewStyle => ({
+  padding: isMobile ? 12 : 16,
   paddingBottom: 32,
-  alignItems: 'center',
-}
+  alignItems: 'stretch', // Use full width instead of center
+})
 
+// New header section styles (similar to DanceLibraryScreen)
+const $headerSection = ({ spacing, colors }: any, isMobile: boolean): ViewStyle => ({
+  paddingHorizontal: isMobile ? spacing.md : spacing.lg,
+  paddingTop: isMobile ? spacing.md : spacing.lg,
+  
+  backgroundColor: colors.background,
+})
+
+const $mainTitle = ({ colors, spacing }: any, isMobile: boolean): TextStyle => ({
+  fontSize: isMobile ? 24 : 32,
+  fontWeight: 'bold',
+  color: colors.text,
+  marginBottom: spacing.xs,
+})
+
+const $mainSubtitle = ({ colors, spacing }: any, isMobile: boolean): TextStyle => ({
+  fontSize: isMobile ? 14 : 16,
+  color: colors.textDim,
+
+})
+
+// Legacy styles (keeping for compatibility)
 const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginBottom: spacing.lg,
 })
@@ -285,36 +323,44 @@ const $headerSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
 })
 
 // Category Tab Styles
-const $categoryTab: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  paddingHorizontal: spacing.md,
-  paddingVertical: spacing.sm,
+const $categoryTab = ({ colors, spacing }: any, isMobile: boolean): ViewStyle => ({
+  paddingHorizontal: isMobile ? spacing.sm : spacing.md,
+  paddingVertical: isMobile ? spacing.xs : spacing.sm,
   marginRight: spacing.sm,
-  borderRadius: 20,
+  borderRadius: isMobile ? 16 : 20,
   borderWidth: 1,
   borderColor: colors.border,
   backgroundColor: colors.background,
+  minWidth: isMobile ? 60 : 80,
+  alignItems: 'center',
+  justifyContent: 'center',
 })
 
-const $categoryTabActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  paddingHorizontal: spacing.md,
-  paddingVertical: spacing.sm,
+const $categoryTabActive = ({ colors, spacing }: any, isMobile: boolean): ViewStyle => ({
+  paddingHorizontal: isMobile ? spacing.sm : spacing.md,
+  paddingVertical: isMobile ? spacing.xs : spacing.sm,
   marginRight: spacing.sm,
-  borderRadius: 20,
+  borderRadius: isMobile ? 16 : 20,
   borderWidth: 1,
   borderColor: colors.tint,
   backgroundColor: colors.tint,
+  minWidth: isMobile ? 60 : 80,
+  alignItems: 'center',
+  justifyContent: 'center',
 })
 
-const $categoryTabText: ThemedStyle<TextStyle> = ({ colors }) => ({
+const $categoryTabText = ({ colors }: any, isMobile: boolean): TextStyle => ({
   color: colors.text,
-  fontSize: 14,
+  fontSize: isMobile ? 12 : 14,
   fontWeight: '500',
+  textAlign: 'center',
 })
 
-const $categoryTabTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
+const $categoryTabTextActive = ({ colors }: any, isMobile: boolean): TextStyle => ({
   color: colors.palette.neutral100,
-  fontSize: 14,
+  fontSize: isMobile ? 12 : 14,
   fontWeight: '600',
+  textAlign: 'center',
 })
 
 const $categoryTabsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -322,8 +368,9 @@ const $categoryTabsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginBottom: spacing.sm,
 })
 
-const $categoryTabsContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingHorizontal: spacing.sm,
+const $categoryTabsContent = ({ spacing }: any, isMobile: boolean): ViewStyle => ({
+  paddingHorizontal: isMobile ? spacing.xs : spacing.sm,
+  paddingVertical: spacing.xs,
 })
 
 const $columnWrapper: ViewStyle = {

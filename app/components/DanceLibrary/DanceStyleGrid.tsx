@@ -27,7 +27,8 @@ export const DanceStyleGrid: React.FC<DanceStyleGridProps> = ({
   }
 
   const numColumns = getGridColumns(width)
-  const cardSpacing = spacing.sm
+  const isMobile = width < 768
+  const cardSpacing = isMobile ? spacing.xs : spacing.sm
 
   const renderDanceStyleCard = ({ item }: { item: DanceStyle }) => (
     <DanceStyleCard
@@ -52,8 +53,8 @@ export const DanceStyleGrid: React.FC<DanceStyleGridProps> = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: cardSpacing,
-          paddingTop: spacing.md,
-          paddingBottom: spacing.xl,
+          paddingTop: isMobile ? spacing.sm : spacing.md,
+          paddingBottom: isMobile ? spacing.lg : spacing.xl,
         }}
         columnWrapperStyle={{
           justifyContent: 'space-between',

@@ -116,6 +116,8 @@ export const ChallengeRecordScreen = () => {
   const route = useRoute<ChallengeRecordRouteProp>()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const isMobile = width < 768
+  const isTablet = width >= 768 && width < 1024
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
   const [uploading, setUploading] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
@@ -570,25 +572,53 @@ export const ChallengeRecordScreen = () => {
         }]}>
           {/* Challenge Info */}
           <View style={styles.challengeInfoSection}>
-            <Text style={[styles.challengeName, { color: theme.colors.text }]}>
+            <Text style={[
+              styles.challengeName, 
+              { color: theme.colors.text },
+              isMobile && styles.mobileChallengeTitle
+            ]}>
               {transformedChallengeData.title}
             </Text>
             
-            <View style={styles.statsContainer}>
-              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
+            <View style={[styles.statsContainer, isMobile && styles.mobileStatsContainer]}>
+              <View style={[
+                styles.statCard, 
+                { backgroundColor: theme.colors.palette.neutral200 },
+                isMobile && styles.mobileStatCard
+              ]}>
+                <Text style={[
+                  styles.statValue, 
+                  { color: theme.colors.tint },
+                  isMobile && styles.mobileStatValue
+                ]}>
                   {transformedChallengeData.stats?.participants || 0}
                 </Text>
-                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
+                <Text style={[
+                  styles.statLabel, 
+                  { color: theme.colors.textDim },
+                  isMobile && styles.mobileStatLabel
+                ]}>
                   Participants
                 </Text>
               </View>
               
-              <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
+              <View style={[
+                styles.statCard, 
+                { backgroundColor: theme.colors.palette.neutral200 },
+                isMobile && styles.mobileStatCard
+              ]}>
+                <Text style={[
+                  styles.statValue, 
+                  { color: theme.colors.tint },
+                  isMobile && styles.mobileStatValue
+                ]}>
                   {transformedChallengeData.stats?.averageScore || 0}
                 </Text>
-                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
+                <Text style={[
+                  styles.statLabel, 
+                  { color: theme.colors.textDim },
+                  isMobile && styles.mobileStatLabel
+                ]}>
                   Avg Score
                 </Text>
               </View>
@@ -607,11 +637,15 @@ export const ChallengeRecordScreen = () => {
           {/* Challenge Demo Video */}
           {challengeData.demoVideoURL && (
             <View style={styles.challengeVideoSection}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              <Text style={[
+                styles.sectionTitle, 
+                { color: theme.colors.text },
+                isMobile && styles.mobileSectionTitle
+              ]}>
                 Challenge Video
               </Text>
               <View style={[styles.challengeVideoContainer, {
-                maxHeight: isDesktop ? 280 : 200,
+                maxHeight: isDesktop ? 280 : isMobile ? 160 : 200,
                 aspectRatio: isDesktop ? 16/9 : 9/16,
               }]}>
                 <Video
@@ -625,7 +659,7 @@ export const ChallengeRecordScreen = () => {
                   style={styles.challengeVideoOverlay}
                   onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
                 >
-                  <Icon icon="view" size={32} color="#fff" />
+                  <Icon icon="view" size={isMobile ? 24 : 32} color="#fff" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -636,24 +670,44 @@ export const ChallengeRecordScreen = () => {
         <View style={[styles.uploadSection, {
           flex: isDesktop ? 1 : undefined,
         }]}>
-          <View style={[styles.uploadCard, {
-            backgroundColor: theme.colors.background,
-            borderColor: theme.colors.border,
-          }]}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          <View style={[
+            styles.uploadCard, 
+            {
+              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.border,
+            },
+            isMobile && styles.mobileUploadCard
+          ]}>
+            <Text style={[
+              styles.sectionTitle, 
+              { color: theme.colors.text },
+              isMobile && styles.mobileSectionTitle
+            ]}>
               Submit and get your score
             </Text>
             
             {/* Record Button */}
             <TouchableOpacity 
-              style={[styles.recordButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
+              style={[
+                styles.recordButton, 
+                { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint },
+                isMobile && styles.mobileRecordButton
+              ]}
               onPress={() => (navigation as any).navigate('ChallengeRecording', { challenge: challengeData })}
             >
-              <Icon icon="view" size={24} color={theme.colors.palette.neutral100} />
-              <Text style={[styles.recordButtonText, { color: theme.colors.palette.neutral100 }]}>
+              <Icon icon="view" size={isMobile ? 20 : 24} color={theme.colors.palette.neutral100} />
+              <Text style={[
+                styles.recordButtonText, 
+                { color: theme.colors.palette.neutral100 },
+                isMobile && styles.mobileRecordButtonText
+              ]}>
                 Record Your Performance
               </Text>
-              <Text style={[styles.recordButtonSubtext, { color: theme.colors.palette.neutral100 + 'CC' }]}>
+              <Text style={[
+                styles.recordButtonSubtext, 
+                { color: theme.colors.palette.neutral100 + 'CC' },
+                isMobile && styles.mobileRecordButtonSubtext
+              ]}>
                 Follow along with the demo video
               </Text>
             </TouchableOpacity>
@@ -662,41 +716,69 @@ export const ChallengeRecordScreen = () => {
             
             {!selectedVideo ? (
               <TouchableOpacity 
-                style={[styles.uploadButton, { borderColor: theme.colors.tint }]}
+                style={[
+                  styles.uploadButton, 
+                  { borderColor: theme.colors.tint },
+                  isMobile && styles.mobileUploadButton
+                ]}
                 onPress={pickVideo}
               >
-                <Icon icon="view" size={48} color={theme.colors.tint} />
-                <Text style={[styles.uploadText, { color: theme.colors.tint }]}>
+                <Icon icon="view" size={isMobile ? 32 : 48} color={theme.colors.tint} />
+                <Text style={[
+                  styles.uploadText, 
+                  { color: theme.colors.tint },
+                  isMobile && styles.mobileUploadText
+                ]}>
                   Select Video from Gallery
                 </Text>
-                <Text style={[styles.uploadSubtext, { color: theme.colors.textDim }]}>
+                <Text style={[
+                  styles.uploadSubtext, 
+                  { color: theme.colors.textDim },
+                  isMobile && styles.mobileUploadSubtext
+                ]}>
                   Max 5 minutes • MP4, MOV
                 </Text>
               </TouchableOpacity>
             ) : (
-              <View style={styles.videoContainer}>
+              <View style={[styles.videoContainer, isMobile && styles.mobileVideoContainer]}>
                 <Video
                   ref={videoRef}
                   source={{ uri: selectedVideo.uri }}
-                  style={styles.video}
+                  style={[styles.video, isMobile && styles.mobileVideo]}
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={false}
                   useNativeControls={true}
                 />
                 
-                <View style={styles.videoInfo}>
-                  <Text style={[styles.videoName, { color: theme.colors.text }]}>
+                <View style={[styles.videoInfo, isMobile && styles.mobileVideoInfo]}>
+                  <Text style={[
+                    styles.videoName, 
+                    { color: theme.colors.text },
+                    isMobile && styles.mobileVideoName
+                  ]}>
                     {selectedVideo.name}
                   </Text>
-                  <Text style={[styles.videoDetails, { color: theme.colors.textDim }]}>
+                  <Text style={[
+                    styles.videoDetails, 
+                    { color: theme.colors.textDim },
+                    isMobile && styles.mobileVideoDetails
+                  ]}>
                     Duration: {Math.floor(selectedVideo.duration / 60)}:{(selectedVideo.duration % 60).toString().padStart(2, '0')}
                   </Text>
                   
                   <TouchableOpacity 
-                    style={[styles.changeVideoButton, { backgroundColor: theme.colors.tint }]}
+                    style={[
+                      styles.changeVideoButton, 
+                      { backgroundColor: theme.colors.tint },
+                      isMobile && styles.mobileChangeVideoButton
+                    ]}
                     onPress={pickVideo}
                   >
-                    <Text style={[styles.changeVideoText, { color: theme.colors.palette.neutral100 }]}>
+                    <Text style={[
+                      styles.changeVideoText, 
+                      { color: theme.colors.palette.neutral100 },
+                      isMobile && styles.mobileChangeVideoText
+                    ]}>
                       Change Video
                     </Text>
                   </TouchableOpacity>
@@ -766,7 +848,11 @@ export const ChallengeRecordScreen = () => {
 
     return (
       <View style={styles.submissionsSection}>
-        <Text style={[styles.submissionsTitle, { color: theme.colors.text }]}>
+        <Text style={[
+          styles.submissionsTitle, 
+          { color: theme.colors.text },
+          isMobile && styles.mobileSubmissionsTitle
+        ]}>
           Other Participants ({submissions.length})
         </Text>
         <FlatList
@@ -785,23 +871,35 @@ export const ChallengeRecordScreen = () => {
   return (
     <Screen preset="scroll" safeAreaEdges={["top"]}>
       {/* Back Button */}
-      <View style={styles.backButtonContainer}>
+      <View style={[styles.backButtonContainer, isMobile && styles.mobileBackButtonContainer]}>
         <TouchableOpacity 
-          style={[styles.backButton, { backgroundColor: theme.colors.palette.neutral200 }]}
+          style={[
+            styles.backButton, 
+            { backgroundColor: theme.colors.palette.neutral200 },
+            isMobile && styles.mobileBackButton
+          ]}
           onPress={() => navigation.goBack()}
         >
-          <Icon icon="back" size={20} color={theme.colors.text} />
-          <Text style={[styles.backButtonText, { color: theme.colors.text }]}>
+          <Icon icon="back" size={isMobile ? 16 : 20} color={theme.colors.text} />
+          <Text style={[
+            styles.backButtonText, 
+            { color: theme.colors.text },
+            isMobile && styles.mobileBackButtonText
+          ]}>
             Back
           </Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.container} contentContainerStyle={[styles.contentContainer, {
-        maxWidth: isDesktop ? 1200 : undefined,
-        alignSelf: isDesktop ? 'center' : undefined,
-        width: isDesktop ? '100%' : undefined,
-      }]}>
+      <ScrollView style={styles.container} contentContainerStyle={[
+        styles.contentContainer, 
+        {
+          maxWidth: isDesktop ? 1200 : undefined,
+          alignSelf: isDesktop ? 'center' : undefined,
+          width: isDesktop ? '100%' : undefined,
+        },
+        isMobile && styles.mobileContentContainer
+      ]}>
         
         {/* Challenge Details and Upload Section */}
         {renderChallengeDetailsAndUpload()}
@@ -1405,5 +1503,109 @@ const styles = StyleSheet.create({
   },
   submissionsWrapper: {
     // Styles will be applied dynamically
+  },
+  // Mobile-specific styles
+  mobileBackButtonContainer: {
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  mobileBackButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  mobileBackButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 3,
+  },
+  mobileContentContainer: {
+    padding: 12,
+  },
+  mobileChallengeTitle: {
+    fontSize: 20,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  mobileStatsContainer: {
+    marginBottom: 12,
+    gap: 8,
+  },
+  mobileStatCard: {
+    padding: 10,
+    borderRadius: 6,
+    marginHorizontal: 2,
+  },
+  mobileStatValue: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  mobileStatLabel: {
+    fontSize: 11,
+  },
+  mobileSectionTitle: {
+    fontSize: 16,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  mobileUploadCard: {
+    padding: 16,
+    borderRadius: 12,
+  },
+  mobileRecordButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 12,
+  },
+  mobileRecordButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  mobileRecordButtonSubtext: {
+    fontSize: 11,
+  },
+  mobileUploadButton: {
+    padding: 24,
+    borderRadius: 10,
+  },
+  mobileUploadText: {
+    fontSize: 16,
+    marginTop: 8,
+  },
+  mobileUploadSubtext: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  mobileVideoContainer: {
+    borderRadius: 10,
+  },
+  mobileVideo: {
+    height: 140,
+  },
+  mobileVideoInfo: {
+    padding: 12,
+  },
+  mobileVideoName: {
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  mobileVideoDetails: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  mobileChangeVideoButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  mobileChangeVideoText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mobileSubmissionsTitle: {
+    fontSize: 16,
+    marginBottom: 12,
   },
 }) 

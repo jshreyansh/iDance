@@ -129,13 +129,13 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           {/* Stats Row */}
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text style={[styles.statNumber, { color: '#6366F1' }]}>Any</Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Video</Text>
+              <Text style={[styles.statNumber, { color: '#6366F1' }]}>37</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Active</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
-              <Text style={[styles.statNumber, { color: '#6366F1' }]}>500+</Text>
-              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Step Breakdowns</Text>
+              <Text style={[styles.statNumber, { color: '#6366F1' }]}>5k+</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>Steps Learned</Text>
             </View>
           </View>
         </View>
@@ -154,10 +154,8 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingBottom: 14,
     gap: 12,
-    marginTop: 28,
-    marginBottom :20
   },
   card: {
     flex: 1,
@@ -210,7 +208,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   title: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '800',
     marginBottom: 4,
     textAlign: 'center',
@@ -234,7 +232,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statNumber: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: '900',
     lineHeight: 20,
   },
@@ -263,7 +261,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 2,
+    height: 0.9,
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },

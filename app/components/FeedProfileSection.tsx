@@ -78,7 +78,7 @@ export const FeedProfileSection: React.FC = () => {
 const $profileContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   alignItems: 'center',
-  paddingHorizontal: spacing.md,
+ 
   paddingVertical: spacing.sm,
 })
 

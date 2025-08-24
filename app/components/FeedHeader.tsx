@@ -17,7 +17,7 @@ export const FeedHeader: React.FC = () => {
   const primary = theme.colors.tint
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
-  const topPadding = insets.top || (Platform.OS === 'android' ? 24 : 44)
+  const topPadding = insets.top || (Platform.OS === 'android' ? 24 : 10)
   const totalHeight = topPadding + 100 // Increased height to accommodate profile section
 
   return (

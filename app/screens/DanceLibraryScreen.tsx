@@ -21,6 +21,7 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
   const { theme: { colors, spacing, typography } } = useAppTheme()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const isMobile = width < 768
   
   // Try to get desktop navigation, fallback to mobile navigation
   let desktopNavigation: any = null
@@ -62,14 +63,14 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
     >
       {/* Header */}
       <View style={{
-        paddingHorizontal: spacing.lg,
-        paddingTop: spacing.lg,
+        paddingHorizontal: isMobile ? spacing.md : spacing.lg,
+        paddingTop: isMobile ? spacing.md : spacing.lg,
         paddingBottom: spacing.md,
         backgroundColor: colors.background,
       }}>
         <Text
           style={{
-            fontSize: 32,
+            fontSize: isMobile ? 24 : 32,
             fontWeight: 'bold',
             color: colors.text,
             marginBottom: spacing.xs,
@@ -79,7 +80,7 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
         </Text>
         <Text
           style={{
-            fontSize: 16,
+            fontSize: isMobile ? 14 : 16,
             color: colors.textDim,
             marginBottom: spacing.md,
           }}

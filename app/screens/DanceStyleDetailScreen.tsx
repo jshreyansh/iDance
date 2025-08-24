@@ -28,6 +28,7 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
   const { theme: { colors, spacing, typography } } = useAppTheme()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const isMobile = width < 768
   
   // Animation values for collapsible header
   const scrollY = useRef(new Animated.Value(0)).current
@@ -100,23 +101,25 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
             resizeMode="cover"
           />
           
-          {/* Back Button for Desktop */}
-          {isDesktop && (
-            <TouchableOpacity
-              style={{
-                position: 'absolute',
-                top: spacing.lg,
-                left: spacing.lg,
-                backgroundColor: 'rgba(0,0,0,0.5)',
-                borderRadius: 20,
-                padding: spacing.sm,
-                zIndex: 10,
-              }}
-              onPress={handleBackPress}
-            >
-              <MaterialIcons name="arrow-back" size={24} color="white" />
-            </TouchableOpacity>
-          )}
+          {/* Back Button - Responsive for All Devices */}
+          <TouchableOpacity
+            style={{
+              position: 'absolute',
+              top: isMobile ? spacing.md : spacing.lg,
+              left: isMobile ? spacing.md : spacing.lg,
+              backgroundColor: 'rgba(0,0,0,0.5)',
+              borderRadius: isMobile ? 16 : 20,
+              padding: isMobile ? spacing.xs : spacing.sm,
+              zIndex: 10,
+              minWidth: 44, // Minimum touch target for mobile
+              minHeight: 44,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={handleBackPress}
+          >
+            <MaterialIcons name="arrow-back" size={isMobile ? 20 : 24} color="white" />
+          </TouchableOpacity>
           
           <LinearGradient
             colors={['transparent', 'rgba(0,0,0,0.7)']}
@@ -133,7 +136,7 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
           >
             <Text
               style={{
-                fontSize: 32,
+                fontSize: isMobile ? 24 : 32,
                 fontWeight: 'bold',
                 color: 'white',
                 marginBottom: spacing.xs,
@@ -143,7 +146,7 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
             </Text>
             <Text
               style={{
-                fontSize: 16,
+                fontSize: isMobile ? 14 : 16,
                 color: 'rgba(255,255,255,0.9)',
                 marginBottom: spacing.sm,
               }}
@@ -176,7 +179,7 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
           </LinearGradient>
         </Animated.View>
         
-        {/* Collapsed Header Title */}
+        {/* Collapsed Header with Back Button and Title */}
         <Animated.View style={{
           position: 'absolute',
           top: 0,
@@ -184,15 +187,35 @@ export const DanceStyleDetailScreen: React.FC<DanceStyleDetailScreenProps> = ({
           right: 0,
           height: headerCollapsedHeight,
           backgroundColor: colors.background,
-          justifyContent: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
           paddingHorizontal: spacing.lg,
           opacity: titleOpacity,
         }}>
+          {/* Back Button in Collapsed Header */}
+          <TouchableOpacity
+            style={{
+              marginRight: spacing.md,
+              padding: spacing.xs,
+              borderRadius: 8,
+              backgroundColor: colors.palette.neutral200,
+              minWidth: 36,
+              minHeight: 36,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+            onPress={handleBackPress}
+          >
+            <MaterialIcons name="arrow-back" size={isMobile ? 18 : 20} color={colors.text} />
+          </TouchableOpacity>
+          
+          {/* Title */}
           <Text
             style={{
-              fontSize: 20,
+              fontSize: isMobile ? 18 : 20,
               fontWeight: 'bold',
               color: colors.text,
+              flex: 1,
             }}
           >
             {danceStyle.name}

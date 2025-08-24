@@ -335,7 +335,7 @@ function DemoNavigatorContent() {
           headerShown: false,
           tabBarHideOnKeyboard: true,
           tabBarStyle: [
-            themed([$tabBar, { height: bottom + 70 }]),
+            themed([$tabBar, { height: bottom + 65 }]),
             {
               backgroundColor: 'transparent',
               borderTopWidth: 0.5,
@@ -363,7 +363,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="home" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="home" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -374,7 +374,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'Library',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="library-music" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="library-music" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -385,7 +385,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'Challenge',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -396,7 +396,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'AI Coach',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="psychology" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="psychology" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         /> */}
@@ -408,7 +408,7 @@ function DemoNavigatorContent() {
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="auto-stories" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="auto-stories" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -419,7 +419,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: translate("demoNavigator:debugTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="person" color={focused ? colors.tint : colors.tintInactive} size={30} />
+              <MaterialIcons name="person" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -441,13 +441,13 @@ const $tabBar: ThemedStyle<ViewStyle> = ({ colors }) => ({
 })
 
 const $tabBarItem: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingTop: spacing.md,
+  paddingTop: spacing.xxs,
 })
 
 const $tabBarLabel: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
   fontSize: 12,
   fontFamily: typography.primary.medium,
-  lineHeight: 16,
+  lineHeight: 12,
   color: colors.text,
 })
 

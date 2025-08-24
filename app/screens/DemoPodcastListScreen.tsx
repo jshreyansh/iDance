@@ -82,15 +82,29 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
   const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url')
   const [uploadingVideo, setUploadingVideo] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
   const [trendyVideoLoading, setTrendyVideoLoading] = useState<string | null>(null) // Track which video is loading
   const [screenLoading, setScreenLoading] = useState(false) // Screen-level loading state
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+
+  // Analysis loading messages
+  const analysisMessages = [
+    "Understanding the Beats",
+    "Understanding the Rhythm", 
+    "Breaking into Steps",
+    "Give me a little more time",
+    "Analyzing Movement Patterns",
+    "Processing Dance Flow",
+    "Almost Ready..."
+  ]
 
   // Trendy Videos Data
   const trendyVideos: TrendyVideo[] = [
     {
       id: '1',
-      title: 'Hip Hop Dance Tutorial - Beginner Moves',
+      title: 'Kinjaz- Advanced Choreo',
       youtubeUrl: 'https://www.youtube.com/shorts/12x96qsPT0o',
       thumbnailUrl: 'https://img.youtube.com/vi/12x96qsPT0o/maxresdefault.jpg',
       duration: '0:45',
@@ -99,7 +113,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     },
     {
       id: '2',
-      title: 'Salsa Dance Steps - Intermediate Level',
+      title: 'Shake it to the max - Trend',
       youtubeUrl: 'https://www.youtube.com/shorts/gR9cJfVipkU',
       thumbnailUrl: 'https://img.youtube.com/vi/gR9cJfVipkU/maxresdefault.jpg',
       duration: '0:52',
@@ -108,7 +122,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     },
     {
       id: '3',
-      title: 'Breakdance Moves - Advanced Techniques',
+      title: 'Sirra - Guru Randhawa - Trend',
       youtubeUrl: 'https://www.youtube.com/shorts/4ybhF5fK2bo',
       thumbnailUrl: 'https://img.youtube.com/vi/4ybhF5fK2bo/maxresdefault.jpg',
       duration: '0:38',
@@ -117,7 +131,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     },
     {
       id: '4',
-      title: 'Contemporary Dance Flow',
+      title: 'Fun Dance Challenge',
       youtubeUrl: 'https://www.youtube.com/shorts/u-3mBTHlpCg',
       thumbnailUrl: 'https://img.youtube.com/vi/u-3mBTHlpCg/maxresdefault.jpg',
       duration: '0:41',
@@ -132,6 +146,50 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     const instagramRegex = /^(https?:\/\/)?(www\.)?(instagram\.com)\/.+/
     
     return youtubeRegex.test(url) || instagramRegex.test(url)
+  }
+
+  // Upload progress simulation
+  const simulateUploadProgress = () => {
+    setUploadProgress(0)
+    const interval = setInterval(() => {
+      setUploadProgress(prev => {
+        const increment = Math.random() * 15 + 5 // Random increment between 5-20%
+        const newProgress = Math.min(prev + increment, 95) // Never reach 100% until complete
+        
+        if (newProgress >= 95) {
+          clearInterval(interval)
+        }
+        
+        return newProgress
+      })
+    }, 800)
+    
+    return interval
+  }
+
+  // Analysis progress simulation with rotating messages
+  const simulateAnalysisProgress = () => {
+    setAnalysisProgress(0)
+    setAnalysisMessageIndex(0)
+    
+    const progressInterval = setInterval(() => {
+      setAnalysisProgress(prev => {
+        const increment = Math.random() * 8 + 3 // Random increment between 3-11%
+        const newProgress = Math.min(prev + increment, 85) // Never reach 100% until complete
+        
+        if (newProgress >= 85) {
+          clearInterval(progressInterval)
+        }
+        
+        return newProgress
+      })
+    }, 1200)
+
+    const messageInterval = setInterval(() => {
+      setAnalysisMessageIndex(prev => (prev + 1) % analysisMessages.length)
+    }, 2500)
+    
+    return { progressInterval, messageInterval }
   }
 
   // Handle video URL input
@@ -185,8 +243,11 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
 
   // Upload video to S3
   const uploadVideoToS3Flow = async (videoFile: any) => {
+    let progressInterval: NodeJS.Timeout | null = null
+    
     try {
       setUploadingVideo(true)
+      progressInterval = simulateUploadProgress()
       
       const token = await getToken()
       if (!token) {
@@ -226,10 +287,14 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         throw new Error('Failed to upload video to S3')
       }
 
-      // Set the uploaded video URL for analysis
+      // Complete the progress and set the uploaded video URL
+      setUploadProgress(100)
       setUploadedVideoUrl(uploadUrlResponse.data.file_url)
       
-      Alert.alert("Success", "Video uploaded successfully! You can now analyze it.")
+      // Small delay to show 100% completion
+      setTimeout(() => {
+        Alert.alert("Success", "Video uploaded successfully! You can now analyze it.")
+      }, 500)
       
     } catch (error: any) {
       console.error('Video upload error:', error)
@@ -238,7 +303,13 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         error.response?.data?.message || error.message || "Failed to upload video"
       )
     } finally {
-      setUploadingVideo(false)
+      if (progressInterval) {
+        clearInterval(progressInterval)
+      }
+      setTimeout(() => {
+        setUploadingVideo(false)
+        setUploadProgress(0)
+      }, 1000)
     }
   }
   
@@ -247,6 +318,8 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   // Handle dance steps breakdown
   const handleDanceStepsBreakdown = async () => {
     let videoUrlToAnalyze = ''
+    let progressInterval: NodeJS.Timeout | null = null
+    let messageInterval: NodeJS.Timeout | null = null
     
     // Determine which video URL to use
     if (uploadMode === 'url') {
@@ -272,6 +345,10 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     }
     
     setLoading(true)
+    setScreenLoading(true)
+    const intervals = simulateAnalysisProgress()
+    progressInterval = intervals.progressInterval
+    messageInterval = intervals.messageInterval
     
     try {
       const token = await getToken()
@@ -288,10 +365,16 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
       })
       
       if (response.data.success) {
-        // Navigate to LearningPlayground with the breakdown data
-        ;(navigation as any).navigate("LearningPlayground", {
-          breakdownData: response.data
-        })
+        // Complete the progress
+        setAnalysisProgress(100)
+        
+        // Small delay to show completion before navigation
+        setTimeout(() => {
+          // Navigate to LearningPlayground with the breakdown data
+          ;(navigation as any).navigate("LearningPlayground", {
+            breakdownData: response.data
+          })
+        }, 800)
       } else {
         Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
       }
@@ -302,7 +385,16 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         error.response?.data?.message || error.message || "Failed to analyze the video"
       )
     } finally {
-      setLoading(false)
+      // Clean up intervals
+      if (progressInterval) clearInterval(progressInterval)
+      if (messageInterval) clearInterval(messageInterval)
+      
+      setTimeout(() => {
+        setLoading(false)
+        setScreenLoading(false)
+        setAnalysisProgress(0)
+        setAnalysisMessageIndex(0)
+      }, 1000)
     }
   }
   
@@ -367,10 +459,15 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   // Handle trendy video selection
   const handleTrendyVideoPress = async (video: TrendyVideo) => {
     console.log("Selected trendy video:", video.title)
+    let progressInterval: NodeJS.Timeout | null = null
+    let messageInterval: NodeJS.Timeout | null = null
     
     // Set loading states
     setTrendyVideoLoading(video.id)
     setScreenLoading(true)
+    const intervals = simulateAnalysisProgress()
+    progressInterval = intervals.progressInterval
+    messageInterval = intervals.messageInterval
     
     try {
       const token = await getToken()
@@ -389,10 +486,16 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
       })
       
       if (response.data.success) {
-        // Navigate to LearningPlayground with the breakdown data
-        ;(navigation as any).navigate("LearningPlayground", {
-          breakdownData: response.data
-        })
+        // Complete the progress
+        setAnalysisProgress(100)
+        
+        // Small delay to show completion before navigation
+        setTimeout(() => {
+          // Navigate to LearningPlayground with the breakdown data
+          ;(navigation as any).navigate("LearningPlayground", {
+            breakdownData: response.data
+          })
+        }, 800)
       } else {
         Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
       }
@@ -403,8 +506,16 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         error.response?.data?.message || error.message || "Failed to analyze the video"
       )
     } finally {
-      setTrendyVideoLoading(null)
-      setScreenLoading(false)
+      // Clean up intervals
+      if (progressInterval) clearInterval(progressInterval)
+      if (messageInterval) clearInterval(messageInterval)
+      
+      setTimeout(() => {
+        setTrendyVideoLoading(null)
+        setScreenLoading(false)
+        setAnalysisProgress(0)
+        setAnalysisMessageIndex(0)
+      }, 1000)
     }
   }
 
@@ -428,7 +539,21 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         <View style={themed($screenLoadingOverlay)}>
           <View style={themed($screenLoadingContent)}>
             <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
-            <Text text="Analyzing Video..." style={themed($screenLoadingTitle)} />
+            <Text text={analysisMessages[analysisMessageIndex]} style={themed($screenLoadingTitle)} />
+            
+            {/* Progress Bar */}
+            <View style={themed($analysisProgressContainer)}>
+              <View style={themed($analysisProgressBarBackground)}>
+                <View 
+                  style={[
+                    themed($analysisProgressBarFill), 
+                    { width: `${analysisProgress}%` }
+                  ]} 
+                />
+              </View>
+              <Text text={`${Math.round(analysisProgress)}%`} style={themed($analysisProgressText)} />
+            </View>
+            
             <Text text="This may take a few moments" style={themed($screenLoadingSubtitle)} />
           </View>
         </View>
@@ -488,9 +613,22 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
               {uploadMode === 'file' && selectedVideo && (
                 <View style={themed($fileStatusContainer)}>
                   {uploadingVideo ? (
-                    <View style={themed($fileStatusItem)}>
-                      <ActivityIndicator size="small" color={themed({ colors: { tint: '' } }).colors.tint} />
-                      <Text text="Uploading your video for analysis..." style={themed($fileStatusText)} />
+                    <View style={themed($uploadProgressContainer)}>
+                      <View style={themed($fileStatusItem)}>
+                        <ActivityIndicator size="small" color={themed({ colors: { tint: '' } }).colors.tint} />
+                        <Text text="Uploading your video for analysis..." style={themed($fileStatusText)} />
+                      </View>
+                      <View style={themed($progressBarContainer)}>
+                        <View style={themed($progressBarBackground)}>
+                          <View 
+                            style={[
+                              themed($progressBarFill), 
+                              { width: `${uploadProgress}%` }
+                            ]} 
+                          />
+                        </View>
+                        <Text text={`${Math.round(uploadProgress)}%`} style={themed($progressText)} />
+                      </View>
                     </View>
                   ) : uploadedVideoUrl ? (
                     <View style={themed($fileStatusItem)}>
@@ -583,9 +721,9 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
                   <Text text={video.title} style={themed($gridCardTitle)} numberOfLines={2} />
                   <View style={themed($gridCardDetails)}>
                     <Text text={`${video.duration} • ${video.views} views`} style={themed($gridCardDuration)} />
-                    <View style={themed($gridCardDifficulty)}>
+                    {/* <View style={themed($gridCardDifficulty)}>
                       <Text text={video.difficulty} style={themed($gridCardDifficultyText)} />
-                    </View>
+                    </View> */}
                   </View>
                   <TouchableOpacity 
                     style={themed($gridCardButton)}
@@ -835,8 +973,8 @@ const $ctaSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $ctaButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   backgroundColor: colors.tint,
-  paddingVertical: spacing.lg,
-  paddingHorizontal: spacing.xl,
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.xg,
   borderRadius: 12,
   alignItems: 'center',
 })
@@ -844,7 +982,7 @@ const $ctaButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
 const $ctaButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
   fontWeight: 'bold',
-  fontSize: 18,
+  fontSize: 16,
 })
 
 // Trendy Videos Section
@@ -927,7 +1065,7 @@ const $gridContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   flexWrap: 'wrap',
   justifyContent: 'space-between',
-  paddingHorizontal: spacing.sm,
+  
 })
 
 const $gridCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
@@ -1208,7 +1346,7 @@ const $gridCardDuration: ThemedStyle<TextStyle> = ({ colors }) => ({
 
 // Learn Dance from Videos Section
 const $learnSectionContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.lg,
+  
 })
 
 const $learnSectionHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -1377,6 +1515,68 @@ const $fileStatusItem: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $fileStatusText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.textDim,
   fontSize: 14,
+})
+
+// Upload Progress Styles
+const $uploadProgressContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  gap: spacing.sm,
+})
+
+const $progressBarContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $progressBarBackground: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  flex: 1,
+  height: 8,
+  backgroundColor: colors.palette.neutral300,
+  borderRadius: 4,
+  overflow: 'hidden',
+})
+
+const $progressBarFill: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  height: '100%',
+  backgroundColor: colors.tint,
+  borderRadius: 4,
+})
+
+const $progressText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
+  fontSize: 12,
+  fontWeight: '600',
+  minWidth: 40,
+  textAlign: 'right',
+})
+
+// Analysis Progress Styles
+const $analysisProgressContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: '100%',
+  marginVertical: spacing.md,
+  gap: spacing.xs,
+})
+
+const $analysisProgressBarBackground: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  width: '100%',
+  height: 12,
+  backgroundColor: colors.palette.neutral300,
+  borderRadius: 6,
+  overflow: 'hidden',
+})
+
+const $analysisProgressBarFill: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  height: '100%',
+  backgroundColor: colors.tint,
+  borderRadius: 6,
+})
+
+const $analysisProgressText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.text,
+  fontSize: 14,
+  fontWeight: '600',
+  textAlign: 'center',
+  marginTop: spacing.xs,
 })
 
 

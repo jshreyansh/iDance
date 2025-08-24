@@ -321,7 +321,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
 const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
-    borderWidth: 2,
+    borderWidth: 0,
     padding: 20,
     marginBottom: 16,
     shadowColor: '#000',

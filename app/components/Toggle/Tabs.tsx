@@ -33,6 +33,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
     marginVertical: 12,
+    borderWidth: 0.3,
+    borderColor: 'grey',
   },
   tab: {
     flex: 1,

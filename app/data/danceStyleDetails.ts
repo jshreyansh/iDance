@@ -6,7 +6,7 @@ export const hipHopDetail: DanceStyleDetail = {
   description: 'Street dance culture and urban movement',
   backgroundColor: '#FF6B35',
   gradientColors: ['#FF6B35', '#F7931E'],
-  imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&h=400&fit=crop',
+  imageUrl: 'https://images.squarespace-cdn.com/content/v1/5927ce5adb29d63a65e17cd1/1625249455710-88J0CYBH3FAQYVRTSMMV/_DSC2620.jpg',
   category: 'Street',
   difficulty: 'Intermediate',
   popularity: 95,

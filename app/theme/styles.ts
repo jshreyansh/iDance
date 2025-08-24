@@ -9,7 +9,7 @@ export const $styles = {
   flexWrap: { flexWrap: "wrap" } as ViewStyle,
 
   container: {
-    paddingTop: spacing.lg + spacing.xl,
+    paddingTop: spacing.lg ,
     paddingHorizontal: spacing.lg,
   } as ViewStyle,
 

@@ -18,6 +18,9 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   const { themed, theme } = useAppTheme()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const isMobile = width < 768
+  const isTablet = width >= 768 && width < 1024
+  const isLargeMobile = width >= 390 && width < 768 // iPhone 14 Pro and similar
   
   // Video modal state
   const [showVideo, setShowVideo] = useState(false)
@@ -77,10 +80,15 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
       style={[
         styles.card, 
         { backgroundColor: theme.colors.background },
-        isDesktop && styles.desktopCard
+        isDesktop && styles.desktopCard,
+        isMobile && styles.mobileCard
       ]}
     >
-      <View style={[styles.cardContent, isDesktop && styles.desktopCardContent]}>
+      <View style={[
+        styles.cardContent, 
+        isDesktop && styles.desktopCardContent,
+        isMobile && styles.mobileCardContent
+      ]}>
         {/* Desktop Layout: Vertical Card Design */}
         {isDesktop ? (
           <View style={styles.desktopLayout}>
@@ -174,11 +182,19 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
             </View>
           </View>
         ) : (
-          /* Mobile Layout: Horizontal Design (Original) */
-          <View style={styles.horizontalLayout}>
-            {/* Left Section: Video Preview (1/3) */}
-            <View style={styles.videoPreviewSection}>
-              <View style={styles.videoPreviewContainer}>
+          /* Mobile/Tablet Layout: Horizontal Design */
+          <View style={[styles.horizontalLayout, isMobile && styles.mobileHorizontalLayout]}>
+            {/* Left Section: Video Preview */}
+            <View style={[
+              styles.videoPreviewSection, 
+              isMobile && styles.mobileVideoPreviewSection,
+              isLargeMobile && styles.largeMobileVideoPreviewSection
+            ]}>
+              <View style={[
+                styles.videoPreviewContainer, 
+                isMobile && styles.mobileVideoPreviewContainer,
+                isLargeMobile && styles.largeMobileVideoPreviewContainer
+              ]}>
                 {challenge.demoVideoURL ? (
                   <>
                     <Video
@@ -209,59 +225,117 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                         setVideoLoading(true)
                       }}
                     >
-                      <View style={styles.playButton}>
-                        <Icon icon="view" size={20} color="#fff" />
+                      <View style={[styles.playButton, isMobile && styles.mobilePlayButton]}>
+                        <Icon icon="view" size={isMobile ? 16 : 20} color="#fff" />
                       </View>
                     </TouchableOpacity>
                   </>
                 ) : (
                   <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                    <Icon icon="view" size={32} color={theme.colors.textDim} />
-                    <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim }]} />
+                    <Icon icon="view" size={isMobile ? 24 : 32} color={theme.colors.textDim} />
+                    <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim, fontSize: isMobile ? 10 : 12 }]} />
                   </View>
                 )}
               </View>
             </View>
 
-            {/* Right Section: Content (2/3) */}
-            <View style={styles.contentSection}>
+            {/* Right Section: Content */}
+            <View style={[styles.contentSection, isMobile && styles.mobileContentSection]}>
               {/* Header Row */}
-              <View style={styles.headerRow}>
+              <View style={[styles.headerRow, isMobile && styles.mobileHeaderRow]}>
                 <View style={styles.titleContainer}>
-                  <Text preset="subheading" text={challenge.title} style={[styles.title, { color: theme.colors.text }]} />
+                  <Text 
+                    preset="subheading" 
+                    text={challenge.title} 
+                    style={[
+                      styles.title, 
+                      { color: theme.colors.text },
+                      isMobile && styles.mobileTitle
+                    ]} 
+                    numberOfLines={isMobile ? 2 : 3}
+                    adjustsFontSizeToFit={isMobile}
+                    minimumFontScale={0.8}
+                  />
                   {status === 'active' && (
-                    <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }]}>
-                      <Text preset="formLabel" text="LIVE" style={styles.activeBadgeText} />
+                    <View style={[styles.activeBadge, { backgroundColor: theme.colors.palette.primary500 }, isMobile && styles.mobileActiveBadge]}>
+                      <Text preset="formLabel" text="LIVE" style={[styles.activeBadgeText, isMobile && styles.mobileActiveBadgeText]} />
                     </View>
                   )}
                 </View>
               </View>
               
               {/* Description */}
-              <Text text={challenge.description} style={[styles.description, { color: theme.colors.textDim }]} />
+              <Text 
+                text={challenge.description} 
+                style={[
+                  styles.description, 
+                  { color: theme.colors.textDim },
+                  isMobile && styles.mobileDescription
+                ]} 
+                numberOfLines={isMobile ? 2 : 3}
+              />
               
               {/* Stats Row */}
-              <View style={styles.statsRow}>
+              <View style={[styles.statsRow, isMobile && styles.mobileStatsRow]}>
                 <View style={styles.statItem}>
-                  <Icon icon="view" size={14} color={theme.colors.textDim} />
-                  <Text preset="formLabel" text={`${challenge.totalSubmissions} `} style={[styles.statText, { color: theme.colors.textDim }]} />
+                  <Icon icon="view" size={isMobile ? 12 : 14} color={theme.colors.textDim} />
+                  <Text 
+                    preset="formLabel" 
+                    text={`${challenge.totalSubmissions}`} 
+                    style={[
+                      styles.statText, 
+                      { color: theme.colors.textDim },
+                      isMobile && styles.mobileStatText
+                    ]} 
+                  />
                 </View>
                 <View style={styles.statItem}>
-                  <Icon icon="heart" size={14} color={theme.colors.textDim} />
-                  <Text preset="formLabel" text={`${challenge.points} points`} style={[styles.statText, { color: theme.colors.textDim }]} />
+                  <Icon icon="heart" size={isMobile ? 12 : 14} color={theme.colors.textDim} />
+                  <Text 
+                    preset="formLabel" 
+                    text={`${challenge.points} pts`} 
+                    style={[
+                      styles.statText, 
+                      { color: theme.colors.textDim },
+                      isMobile && styles.mobileStatText
+                    ]} 
+                  />
                 </View>
-                <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' }]}>
-                  <Text preset="formLabel" text={challenge.difficulty.toUpperCase()} style={[styles.difficultyText, { color: getDifficultyColor(challenge.difficulty) }]} />
+                <View style={[
+                  styles.difficultyBadge, 
+                  { backgroundColor: getDifficultyColor(challenge.difficulty) + '20' },
+                  isMobile && styles.mobileDifficultyBadge
+                ]}>
+                  <Text 
+                    preset="formLabel" 
+                    text={challenge.difficulty.toUpperCase()} 
+                    style={[
+                      styles.difficultyText, 
+                      { color: getDifficultyColor(challenge.difficulty) },
+                      isMobile && styles.mobileDifficultyText
+                    ]} 
+                  />
                 </View>
               </View>
 
               {/* Try Button */}
               <TouchableOpacity 
-                style={[styles.tryButtonSmall, { backgroundColor: theme.colors.tint }]}
+                style={[
+                  styles.tryButtonSmall, 
+                  { backgroundColor: theme.colors.tint },
+                  isMobile && styles.mobileTryButton
+                ]}
                 onPress={() => onTryChallenge?.(challenge)}
               >
-                <Icon icon="heart" size={14} color={theme.colors.text} />
-                <Text text="Try" style={[styles.tryButtonText, { color: theme.colors.text }]} />
+                <Icon icon="heart" size={isMobile ? 12 : 14} color={theme.colors.text} />
+                <Text 
+                  text="Try" 
+                  style={[
+                    styles.tryButtonText, 
+                    { color: theme.colors.text },
+                    isMobile && styles.mobileTryButtonText
+                  ]} 
+                />
               </TouchableOpacity>
             </View>
           </View>
@@ -706,5 +780,106 @@ const styles = StyleSheet.create({
   desktopTryButtonText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  // Mobile-specific styles
+  mobileCard: {
+    marginBottom: 12,
+    marginHorizontal: 0, // Remove horizontal margin for full width
+    borderRadius: 10,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+    flex: 0, // Override flex: 1 from base style
+    width: '100%', // Ensure full width usage
+    alignSelf: 'stretch', // Stretch to fill container
+  },
+  mobileCardContent: {
+    padding: 10,
+    paddingVertical: 12,
+  },
+  mobileHorizontalLayout: {
+    gap: 10,
+  },
+  mobileVideoPreviewSection: {
+    flex: 1,
+    maxWidth: '35%',
+    minWidth: 100,
+  },
+  mobileVideoPreviewContainer: {
+    aspectRatio: 9/16,
+    minHeight: 100,
+    maxHeight: 130,
+    borderRadius: 6,
+  },
+  mobilePlayButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  mobileContentSection: {
+    flex: 2.2,
+    justifyContent: 'space-between',
+    paddingLeft: 2,
+  },
+  mobileHeaderRow: {
+    marginBottom: 8,
+  },
+  mobileTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    lineHeight: 18,
+  },
+  mobileActiveBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+  },
+  mobileActiveBadgeText: {
+    fontSize: 8,
+    fontWeight: 'bold',
+  },
+  mobileDescription: {
+    fontSize: 12,
+    marginBottom: 8,
+    lineHeight: 16,
+  },
+  mobileStatsRow: {
+    gap: 8,
+    marginBottom: 8,
+    flexWrap: 'wrap',
+  },
+  mobileStatText: {
+    fontSize: 10,
+  },
+  mobileDifficultyBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+  },
+  mobileDifficultyText: {
+    fontSize: 8,
+    fontWeight: 'bold',
+  },
+  mobileTryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 4,
+    borderRadius: 5,
+    marginTop: 4,
+    gap: 3,
+  },
+  mobileTryButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  // Large mobile-specific styles (iPhone 14 Pro, etc.)
+  largeMobileVideoPreviewSection: {
+    maxWidth: '40%', // Slightly larger video section
+    minWidth: 120,
+  },
+  largeMobileVideoPreviewContainer: {
+    minHeight: 120,
+    maxHeight: 150, // Slightly taller for better proportions
   },
 }) 
