@@ -123,9 +123,27 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
 
   return (
     <Screen preset="scroll" contentContainerStyle={{ flex: 1 }}>
-      {/* Full-screen background video (static while content scrolls) */}
+      {/* Full-screen Spline embedding */}
       <View style={themed($backgroundLayer)} pointerEvents="none">
-        {/* Base background video */}
+        {/* Spline 3D Design */}
+        <iframe 
+          src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/' 
+          frameBorder='0' 
+          width='100%' 
+          height='100%'
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            border: 'none',
+            zIndex: 1,
+          }}
+        />
+        
+        {/* Commented out video backgrounds for reference */}
+        {/* 
         <Video
           source={{ uri: BACKGROUND_VIDEO_URL }}
           style={themed($backgroundVideo)}
@@ -133,20 +151,18 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           shouldPlay
           isLooping
           isMuted
-          // iOS Safari compatibility
           shouldCorrectPitch={true}
         />
         
-        {/* Overlay video with 30% opacity */}
         <Video
           source={{ uri: OVERLAY_VIDEO_URL }}
           style={themed($overlayVideo)}
           resizeMode={ResizeMode.CONTAIN}
           shouldPlay
           isMuted
-          // iOS Safari compatibility
           shouldCorrectPitch={true}
         />
+        */}
         
         <View style={themed($backgroundOverlay)} />
       </View>
