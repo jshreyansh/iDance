@@ -105,10 +105,12 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                       shouldPlay={false}
                       isMuted={true}
                       isLooping={false}
+                      useNativeControls={false}
+                      // iOS Safari compatibility
+                      shouldCorrectPitch={true}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
-                      useNativeControls={false}
                     />
                     {videoLoading && (
                       <View style={styles.desktopVideoLoadingContainer}>
@@ -205,10 +207,12 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                       shouldPlay={false}
                       isMuted={true}
                       isLooping={false}
+                      useNativeControls={false}
+                      // iOS Safari compatibility
+                      shouldCorrectPitch={true}
                       onError={() => setVideoError(true)}
                       onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
-                      useNativeControls={false}
                     />
                     {videoLoading && (
                       <View style={styles.videoLoadingContainer}>
@@ -362,12 +366,13 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={!paused}
                   isMuted={muted}
+                  useNativeControls={true}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
+                  progressUpdateIntervalMillis={250}
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
-                  useNativeControls={true}
-                  shouldCorrectPitch={true}
-                  progressUpdateIntervalMillis={250}
                 />
                 {videoLoading && (
                   <View style={styles.videoLoading}>

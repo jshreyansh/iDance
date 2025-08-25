@@ -80,6 +80,12 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   // Speed control states
   const [playbackRate, setPlaybackRate] = useState(1.0)
   const [showSpeedSlider, setShowSpeedSlider] = useState(false)
+  
+  // View mode states - desktop defaults to split, mobile defaults to fullDemo
+  const [viewMode, setViewMode] = useState<'split' | 'fullDemo'>(isDesktop ? 'split' : 'fullDemo')
+  
+  // Comparison modal layout states
+  const [comparisonLayout, setComparisonLayout] = useState<'vertical' | 'horizontal'>('vertical')
 
   // Refs
   const demoVideoRef = useRef<Video>(null)
@@ -212,6 +218,15 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     }
   }, [playbackRate])
 
+  // Ensure correct default view mode based on screen size
+  useEffect(() => {
+    if (isDesktop && viewMode === 'fullDemo') {
+      setViewMode('split')
+    } else if (!isDesktop && recordingState === RecordingState.PREVIEW) {
+      // Mobile can stay in either mode, but default to fullDemo
+    }
+  }, [isDesktop])
+
   // Countdown function
   const startCountdown = async () => {
     setRecordingState(RecordingState.COUNTDOWN)
@@ -321,6 +336,16 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
         console.error('Failed to set video rate:', error)
       }
     }
+  }
+
+  // View mode toggle function
+  const toggleViewMode = () => {
+    setViewMode(prevMode => prevMode === 'split' ? 'fullDemo' : 'split')
+  }
+
+  // Comparison layout toggle function
+  const toggleComparisonLayout = () => {
+    setComparisonLayout(prevLayout => prevLayout === 'vertical' ? 'horizontal' : 'vertical')
   }
 
   // Synchronized playback controls for comparison modal
@@ -818,8 +843,9 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   }
 
   const renderVideoPreview = () => {
+    // Review state - show recorded video alongside demo video
     if (recordingState === RecordingState.REVIEW && recordedVideoUri) {
-    return (
+      return (
         <View style={isDesktop ? styles.desktopVideoContainer : styles.mobileVideoContainer}>
           {/* Demo Video */}
           <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
@@ -837,7 +863,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 }
               }}
             />
-        </View>
+          </View>
 
           {/* Recorded Video */}
           <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
@@ -856,44 +882,109 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
                 useNativeControls
+                // iOS Safari compatibility
+                shouldCorrectPitch={true}
               />
             )}
           </View>
         </View>
-    )
-  }
+      )
+    }
 
-  return (
-      <View style={isDesktop ? styles.desktopVideoContainer : styles.mobileVideoContainer}>
-                 {/* Demo Video */}
-         <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-           <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
-              <Video
-             ref={demoVideoRef}
-                source={{ uri: challengeData.demoVideoURL }}
-             style={styles.video}
-                resizeMode={ResizeMode.CONTAIN}
-             shouldPlay={false}
-                isLooping={false}
-                rate={playbackRate}
-             onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
-               if (status.isLoaded && status.didJustFinish) {
-                 handleDemoVideoEnd()
-               }
-                }}
-              />
-            </View>
+    // Preview state - show demo video and camera preview based on view mode
+    // Split view - both videos visible
+    if (viewMode === 'split') {
+      return (
+        <View style={isDesktop ? styles.desktopVideoContainer : styles.mobileVideoContainer}>
+          {/* Demo Video */}
+          <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+            <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
+            <Video
+              ref={demoVideoRef}
+              source={{ uri: challengeData.demoVideoURL }}
+              style={styles.video}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={false}
+              isLooping={false}
+              rate={playbackRate}
+              // iOS Safari compatibility
+              shouldCorrectPitch={true}
+              onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                if (status.isLoaded && status.didJustFinish) {
+                  handleDemoVideoEnd()
+                }
+              }}
+            />
+          </View>
 
-        {/* Camera Preview */}
-        <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-          <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Camera Preview</Text>
-          {cameraError ? (
-            <View style={styles.cameraError}>
-              <MaterialIcons name="videocam-off" size={48} color={theme.colors.error} />
-              <Text style={[styles.cameraErrorText, { color: theme.colors.error }]}>
-                {cameraError}
+          {/* Camera Preview */}
+          <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+            <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Camera Preview</Text>
+            {cameraError ? (
+              <View style={styles.cameraError}>
+                <MaterialIcons name="videocam-off" size={48} color={theme.colors.error} />
+                <Text style={[styles.cameraErrorText, { color: theme.colors.error }]}>
+                  {cameraError}
                 </Text>
               </View>
+            ) : cameraStream ? (
+              Platform.OS === 'web' ? (
+                <video
+                  ref={cameraVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={styles.video}
+                />
+              ) : (
+                <View style={styles.cameraPlaceholder}>
+                  <Text style={[styles.cameraPlaceholderText, { color: theme.colors.textDim }]}>
+                    Camera preview not available on mobile
+                  </Text>
+                </View>
+              )
+            ) : (
+              <View style={styles.cameraLoading}>
+                <ActivityIndicator size="large" color={theme.colors.tint} />
+                <Text style={[styles.cameraLoadingText, { color: theme.colors.text }]}>
+                  Loading camera...
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      )
+    }
+
+    // Full demo view - demo video takes full height
+    return (
+      <View style={styles.fullDemoContainer}>
+        {/* Full Height Demo Video */}
+        <View style={[styles.fullDemoVideoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+          <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
+          <Video
+            ref={demoVideoRef}
+            source={{ uri: challengeData.demoVideoURL }}
+            style={styles.video}
+            resizeMode={ResizeMode.CONTAIN}
+            shouldPlay={false}
+            isLooping={false}
+            rate={playbackRate}
+            // iOS Safari compatibility
+            shouldCorrectPitch={true}
+            onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+              if (status.isLoaded && status.didJustFinish) {
+                handleDemoVideoEnd()
+              }
+            }}
+          />
+        </View>
+
+        {/* Minimized Camera Preview */}
+        <View style={[styles.miniCameraPreview, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+          <Text style={[styles.miniCameraLabel, { color: theme.colors.text }]}>Camera</Text>
+          {cameraError ? (
+            <MaterialIcons name="videocam-off" size={24} color={theme.colors.error} />
           ) : cameraStream ? (
             Platform.OS === 'web' ? (
               <video
@@ -901,23 +992,14 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 autoPlay
                 playsInline
                 muted
-                style={styles.video}
+                style={styles.miniVideo}
               />
             ) : (
-              <View style={styles.cameraPlaceholder}>
-                <Text style={[styles.cameraPlaceholderText, { color: theme.colors.textDim }]}>
-                  Camera preview not available on mobile
-                </Text>
-              </View>
+              <MaterialIcons name="videocam" size={24} color={theme.colors.textDim} />
             )
           ) : (
-            <View style={styles.cameraLoading}>
-              <ActivityIndicator size="large" color={theme.colors.tint} />
-              <Text style={[styles.cameraLoadingText, { color: theme.colors.text }]}>
-                Loading camera...
-                </Text>
-              </View>
-            )}
+            <ActivityIndicator size="small" color={theme.colors.tint} />
+          )}
         </View>
       </View>
     )
@@ -933,6 +1015,23 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           <MaterialIcons name="close" size={24} color={theme.colors.text} />
           <Text style={[styles.controlButtonText, { color: theme.colors.text }]}>Cancel</Text>
                 </TouchableOpacity>
+
+        {/* View Mode Toggle Button - Only show in PREVIEW state and on mobile */}
+        {recordingState === RecordingState.PREVIEW && !isDesktop && (
+          <TouchableOpacity 
+            style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+            onPress={toggleViewMode}
+          >
+            <MaterialIcons 
+              name={viewMode === 'split' ? 'view-agenda' : 'fullscreen'} 
+              size={24} 
+              color={theme.colors.text} 
+            />
+            <Text style={[styles.controlButtonText, { color: theme.colors.text }]}>
+              {viewMode === 'split' ? 'Split' : 'Full'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Speed Control Button - Only show in PREVIEW state */}
         {recordingState === RecordingState.PREVIEW && (
@@ -1073,37 +1172,64 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
                   Review Your Recording
                 </Text>
-                <TouchableOpacity onPress={() => {
-                  setShowComparisonModal(false)
-                  setIsPlayingComparison(false)
-                  setComparisonCurrentTime(0)
-                  // Reset practice scoring state
-                  setPracticeScoring(false)
-                  setPracticeScore(null)
-                  setPracticeScoreError(null)
-                  setScoringStep('Getting your score with AI...')
-                  handleSyncPause()
-                  // Cleanup camera and go back
-                  cleanupCamera()
-                  navigation.goBack()
-                }}>
-                  <MaterialIcons name="close" size={24} color={theme.colors.text} />
-                </TouchableOpacity>
+                <View style={styles.modalHeaderActions}>
+                  {/* Layout Toggle Button */}
+                  <TouchableOpacity 
+                    style={[styles.layoutToggleButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+                    onPress={toggleComparisonLayout}
+                  >
+                    <MaterialIcons 
+                      name={comparisonLayout === 'vertical' ? 'view-agenda' : 'view-column'} 
+                      size={20} 
+                      color={theme.colors.text} 
+                    />
+                  </TouchableOpacity>
+                  
+                  {/* Close Button */}
+                  <TouchableOpacity onPress={() => {
+                    setShowComparisonModal(false)
+                    setIsPlayingComparison(false)
+                    setComparisonCurrentTime(0)
+                    // Reset practice scoring state
+                    setPracticeScoring(false)
+                    setPracticeScore(null)
+                    setPracticeScoreError(null)
+                    setScoringStep('Getting your score with AI...')
+                    handleSyncPause()
+                    // Cleanup camera and go back
+                    cleanupCamera()
+                    navigation.goBack()
+                  }}>
+                    <MaterialIcons name="close" size={24} color={theme.colors.text} />
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {/* Scrollable Content */}
               <ScrollView style={styles.modalScrollContent} showsVerticalScrollIndicator={false}>
                 {/* Video Comparison */}
-                <View style={[styles.comparisonContainer, { flexDirection: isDesktop ? 'row' : 'column' }]}>
+                <View style={[
+                  styles.comparisonContainer, 
+                  { 
+                    flexDirection: comparisonLayout === 'horizontal' ? 'row' : 'column',
+                    gap: comparisonLayout === 'horizontal' ? 16 : 20 
+                  }
+                ]}>
                 {/* Demo Video */}
-                <View style={styles.videoComparisonPanel}>
+                <View style={[
+                  styles.videoComparisonPanel,
+                  comparisonLayout === 'horizontal' && styles.horizontalVideoPanel
+                ]}>
                   <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
                     Challenge Video
                   </Text>
               <Video
                     ref={comparisonDemoVideoRef}
                     source={{ uri: comparisonData.demoVideoUrl }}
-                style={styles.comparisonVideo}
+                style={comparisonLayout === 'horizontal' ? 
+                  {...styles.comparisonVideo, ...styles.horizontalComparisonVideo} : 
+                  styles.comparisonVideo
+                }
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
                     useNativeControls={false}
@@ -1117,7 +1243,10 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
             </View>
 
                 {/* Recorded Video */}
-                <View style={styles.videoComparisonPanel}>
+                <View style={[
+                  styles.videoComparisonPanel,
+                  comparisonLayout === 'horizontal' && styles.horizontalVideoPanel
+                ]}>
                   <Text style={[styles.videoComparisonLabel, { color: theme.colors.text }]}>
                     Your Recording
                   </Text>
@@ -1125,7 +1254,10 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                     <video
                       ref={comparisonRecordedVideoRef}
                       src={comparisonData.recordedVideoUrl}
-                      style={styles.comparisonVideo}
+                      style={{
+                        ...styles.comparisonVideo,
+                        ...(comparisonLayout === 'horizontal' && styles.horizontalComparisonVideo)
+                      }}
                       playsInline
                       onTimeUpdate={(e) => {
                         const currentTime = (e.target as HTMLVideoElement).currentTime
@@ -1135,7 +1267,10 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   ) : (
               <Video
                       source={{ uri: comparisonData.recordedVideoUrl }}
-                style={styles.comparisonVideo}
+                style={comparisonLayout === 'horizontal' ? 
+                  {...styles.comparisonVideo, ...styles.horizontalComparisonVideo} : 
+                  styles.comparisonVideo
+                }
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
                       useNativeControls={false}
@@ -1433,6 +1568,48 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
   },
+  fullDemoContainer: {
+    flex: 1,
+    padding: 16,
+    position: 'relative',
+  },
+  fullDemoVideoPanel: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  miniCameraPreview: {
+    position: 'absolute',
+    top: 32,
+    right: 32,
+    width: 120,
+    height: 80,
+    borderRadius: 12,
+    borderWidth: 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  miniCameraLabel: {
+    position: 'absolute',
+    top: 4,
+    left: 6,
+    fontSize: 10,
+    fontWeight: '600',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 4,
+    zIndex: 11,
+  },
+  miniVideo: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000',
+  },
   videoPanel: {
     flex: 1,
     borderRadius: 16,
@@ -1522,9 +1699,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+    flexWrap: 'wrap',
   },
   controlButton: {
     flex: 1,
@@ -1533,14 +1711,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    gap: 8,
-    minHeight: 48,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 6,
+    minHeight: 44,
+    minWidth: 80,
   },
   controlButtonText: {
     fontWeight: '600',
-    fontSize: 16,
+    fontSize: 14,
   },
   submittingContainer: {
     flex: 1,
@@ -1563,11 +1742,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 1000,
+    padding: 10,
   },
   comparisonModal: {
-    width: '95%',
-    maxWidth: 1200,
-    maxHeight: '95%',
+    width: '100%',
+    height: '90%',
+    maxWidth: 1000,
+    maxHeight: 800,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
@@ -1587,13 +1768,32 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
+  modalHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  layoutToggleButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   comparisonContainer: {
     flexDirection: 'row',
-    padding: 16,
-    gap: 12,
+    padding: 20,
+    gap: 16,
+    flex: 1,
   },
   videoComparisonPanel: {
     minHeight: 550,
+    flex: 1,
+  },
+  horizontalVideoPanel: {
+    minHeight: 500,
+    maxHeight: 500,
     flex: 1,
   },
   videoComparisonLabel: {
@@ -1607,6 +1807,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#000',
     minHeight: 550,
+  },
+  horizontalComparisonVideo: {
+    flex: 1,
+    borderRadius: 12,
+    backgroundColor: '#000',
+    minHeight: 500,
+    maxHeight: 500,
+    aspectRatio: 9/16,
   },
   modalActions: {
     flexDirection: 'row',
@@ -1668,7 +1876,7 @@ const styles = StyleSheet.create({
   // Practice scoring styles
   scoringSection: {
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
   },
   getScoreButton: {

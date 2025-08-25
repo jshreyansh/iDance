@@ -453,7 +453,7 @@ export const DesktopLearningPlaygroundScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} onPress={handleLoopToggle}>
                   <MaterialIcons name="repeat" size={20} color={isLooping ? theme.colors.tint : theme.colors.text} />
-                  <Text style={[styles.controlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>Click to loop the step</Text>
+                  <Text style={[styles.controlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>loop step</Text>
                 </TouchableOpacity>
               </View>
 
@@ -558,6 +558,15 @@ export const DesktopLearningPlaygroundScreen = () => {
               source={{ uri: breakdownData.playable_video_url }}
               style={[styles.video, { transform: [{ scaleX: isMirrored ? -1 : 1 }] }]}
               resizeMode={ResizeMode.COVER}
+              shouldPlay={false}
+              isLooping={isLooping}
+              isMuted={isMuted}
+              rate={playbackRate}
+              useNativeControls={false}
+              progressUpdateIntervalMillis={100}
+              // iOS Safari compatibility
+              shouldCorrectPitch={true}
+              onPlaybackStatusUpdate={handleVideoStatusUpdate}
               onReadyForDisplay={() => {
                 console.log('Video ready for display')
                 setVideoLoading(false)
@@ -572,14 +581,6 @@ export const DesktopLearningPlaygroundScreen = () => {
                 }
                 setVideoLoading(false)
               }}
-              shouldPlay={false}
-              isLooping={isLooping}
-              isMuted={isMuted}
-              rate={playbackRate}
-              onPlaybackStatusUpdate={handleVideoStatusUpdate}
-              useNativeControls={false}
-              shouldCorrectPitch={true}
-              progressUpdateIntervalMillis={100}
             />
           </View>
 

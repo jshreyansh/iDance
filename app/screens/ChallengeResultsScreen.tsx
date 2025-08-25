@@ -120,6 +120,8 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                     isMuted={true}
                     isLooping={false}
                     useNativeControls={false}
+                    // iOS Safari compatibility
+                    shouldCorrectPitch={true}
                   />
                   <View style={styles.videoOverlay}>
                     <Icon icon="view" size={32} color="#fff" />
@@ -155,6 +157,8 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                     isMuted={true}
                     isLooping={false}
                     useNativeControls={false}
+                    // iOS Safari compatibility
+                    shouldCorrectPitch={true}
                   />
                   <View style={styles.videoOverlay}>
                     <Icon icon="view" size={32} color="#fff" />

@@ -170,6 +170,8 @@ export const VideoCropScreen: React.FC<VideoCropScreenProps> = ({ navigation, ro
         isLooping={true}
         isMuted={true}
         useNativeControls={false}
+        // iOS Safari compatibility
+        shouldCorrectPitch={true}
         onLoad={handleVideoLoad}
         onError={handleVideoError}
       />

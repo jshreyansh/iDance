@@ -203,6 +203,8 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   isMuted={true}
                   isLooping={false}
                   useNativeControls={false}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
                   onError={(error) => {
                     console.error('FeedCard Video Error:', error)
                   }}
@@ -289,14 +291,15 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                 shouldPlay={!paused}
                 isMuted={muted}
                 useNativeControls={true}
+                // iOS Safari compatibility
+                shouldCorrectPitch={true}
+                progressUpdateIntervalMillis={250}
                 onError={(error) => {
                   console.error('FeedCard Modal Video Error:', error)
                 }}
                 onLoad={() => {
                   console.log('FeedCard Modal Video Loaded')
                 }}
-                shouldCorrectPitch={true}
-                progressUpdateIntervalMillis={250}
               />
             )}
           </View>

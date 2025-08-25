@@ -20,6 +20,13 @@ interface Challenge {
   totalSubmissions?: number
   averageScore?: number
   endTime?: string
+  difficulty?: string
+  scoringCriteria?: {
+    balance?: number
+    rhythm?: number
+    smoothness?: number
+    creativity?: number
+  }
   stats?: {
     participants: number
     averageScore: number
@@ -516,6 +523,8 @@ export const ChallengeRecordScreen = () => {
           resizeMode={ResizeMode.COVER}
           shouldPlay={false}
           useNativeControls={false}
+          // iOS Safari compatibility
+          shouldCorrectPitch={true}
         />
         <View style={styles.submissionVideoOverlay}>
           <Icon icon="view" size={20} color="#fff" />
@@ -558,96 +567,21 @@ export const ChallengeRecordScreen = () => {
 
   // Render challenge details and upload section
   const renderChallengeDetailsAndUpload = () => {
+    if (isDesktop) {
+      // Desktop: Two-panel layout (Video Left | Content Right)
     return (
-      <View style={[styles.challengeDetailsContainer, {
-        flexDirection: isDesktop ? 'row' : 'column',
-        gap: isDesktop ? 32 : 20,
-        maxWidth: isDesktop ? 1200 : undefined,
-        alignSelf: isDesktop ? 'center' : undefined,
-        width: isDesktop ? '100%' : undefined,
-      }]}>
-        {/* Left Side: Challenge Details and Video */}
-        <View style={[styles.challengeDetailsSection, {
-          flex: isDesktop ? 1 : undefined,
+        <View style={[styles.desktopTwoPanelContainer, {
+          maxWidth: 1400,
+          alignSelf: 'center',
+          width: '100%',
         }]}>
-          {/* Challenge Info */}
-          <View style={styles.challengeInfoSection}>
-            <Text style={[
-              styles.challengeName, 
-              { color: theme.colors.text },
-              isMobile && styles.mobileChallengeTitle
-            ]}>
-              {transformedChallengeData.title}
-            </Text>
-            
-            <View style={[styles.statsContainer, isMobile && styles.mobileStatsContainer]}>
-              <View style={[
-                styles.statCard, 
-                { backgroundColor: theme.colors.palette.neutral200 },
-                isMobile && styles.mobileStatCard
-              ]}>
-                <Text style={[
-                  styles.statValue, 
-                  { color: theme.colors.tint },
-                  isMobile && styles.mobileStatValue
-                ]}>
-                  {transformedChallengeData.stats?.participants || 0}
-                </Text>
-                <Text style={[
-                  styles.statLabel, 
-                  { color: theme.colors.textDim },
-                  isMobile && styles.mobileStatLabel
-                ]}>
-                  Participants
-                </Text>
-              </View>
-              
-              <View style={[
-                styles.statCard, 
-                { backgroundColor: theme.colors.palette.neutral200 },
-                isMobile && styles.mobileStatCard
-              ]}>
-                <Text style={[
-                  styles.statValue, 
-                  { color: theme.colors.tint },
-                  isMobile && styles.mobileStatValue
-                ]}>
-                  {transformedChallengeData.stats?.averageScore || 0}
-                </Text>
-                <Text style={[
-                  styles.statLabel, 
-                  { color: theme.colors.textDim },
-                  isMobile && styles.mobileStatLabel
-                ]}>
-                  Avg Score
-                </Text>
-              </View>
-              
-              {/* <View style={[styles.statCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <Text style={[styles.statValue, { color: theme.colors.tint }]}>
-                  {transformedChallengeData.stats?.timeRemaining || "Unknown"}
-                </Text>
-                <Text style={[styles.statLabel, { color: theme.colors.textDim }]}>
-                  Time Left
-                </Text>
-              </View> */}
-            </View>
-          </View>
-
-          {/* Challenge Demo Video */}
+          {/* Left Panel: Challenge Video */}
           {challengeData.demoVideoURL && (
-            <View style={styles.challengeVideoSection}>
-              <Text style={[
-                styles.sectionTitle, 
-                { color: theme.colors.text },
-                isMobile && styles.mobileSectionTitle
-              ]}>
+            <View style={styles.desktopLeftPanel}>
+              <Text style={[styles.desktopVideoTitle, { color: theme.colors.text }]}>
                 Challenge Video
               </Text>
-              <View style={[styles.challengeVideoContainer, {
-                maxHeight: isDesktop ? 280 : isMobile ? 160 : 200,
-                aspectRatio: isDesktop ? 16/9 : 9/16,
-              }]}>
+              <View style={styles.desktopVideoContainer}>
                 <Video
                   source={{ uri: challengeData.demoVideoURL }}
                   style={styles.challengeVideo}
@@ -659,144 +593,419 @@ export const ChallengeRecordScreen = () => {
                   style={styles.challengeVideoOverlay}
                   onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
                 >
-                  <Icon icon="view" size={isMobile ? 24 : 32} color="#fff" />
+                  <Icon icon="view" size={40} color="#fff" />
                 </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* Right Panel: All Content */}
+          <View style={styles.desktopRightPanel}>
+            {/* Challenge Header Card */}
+            <View style={[
+              styles.headerCard,
+              { backgroundColor: theme.colors.background, borderColor: theme.colors.border }
+            ]}>
+              <Text style={[styles.challengeTitle, { color: theme.colors.text }]}>
+              {transformedChallengeData.title}
+            </Text>
+            
+              {/* Stats Row */}
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Text style={[styles.statNumber, { color: theme.colors.tint }]}>
+                  {transformedChallengeData.stats?.participants || 0}
+                </Text>
+                  <Text style={[styles.statText, { color: theme.colors.textDim }]}>
+                  Participants
+                </Text>
+              </View>
+              
+                <View style={styles.statDivider} />
+                
+                <View style={styles.statItem}>
+                  <Text style={[styles.statNumber, { color: theme.colors.tint }]}>
+                  {transformedChallengeData.stats?.averageScore || 0}
+                </Text>
+                  <Text style={[styles.statText, { color: theme.colors.textDim }]}>
+                  Avg Score
+                </Text>
+                </View>
+              </View>
+              </View>
+              
+            {/* Challenge Details Card */}
+            <View style={[
+              styles.detailsCard,
+              { backgroundColor: theme.colors.background, borderColor: theme.colors.border }
+            ]}>
+              {/* Description */}
+              {challengeData.description && (
+                <View style={styles.detailSection}>
+                  <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                    DESCRIPTION
+                </Text>
+                  <Text style={[styles.detailValue, { color: theme.colors.text }]}>
+                    {challengeData.description}
+                </Text>
+            </View>
+              )}
+
+              {/* Difficulty */}
+              {challengeData.difficulty && (
+                <View style={styles.detailSection}>
+                  <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                    DIFFICULTY
+                  </Text>
+                  <View style={[
+                    styles.difficultyBadge, 
+                    { 
+                      backgroundColor: challengeData.difficulty === 'beginner' ? '#4CAF50' : 
+                                      challengeData.difficulty === 'intermediate' ? '#FF9800' : '#F44336'
+                    }
+                  ]}>
+                    <Text style={styles.difficultyText}>
+                      {challengeData.difficulty.charAt(0).toUpperCase() + challengeData.difficulty.slice(1)}
+                    </Text>
+          </View>
+                </View>
+              )}
+
+              {/* Judging Criteria */}
+              {challengeData.scoringCriteria && (
+                <View style={styles.detailSection}>
+                  <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                    JUDGING CRITERIA
+              </Text>
+                  <View style={styles.criteriaGrid}>
+                    {Object.entries(challengeData.scoringCriteria).map(([key, value]) => (
+                      <View key={key} style={styles.criteriaChip}>
+                        <Text style={[styles.criteriaName, { color: theme.colors.text }]}>
+                          {key.charAt(0).toUpperCase() + key.slice(1)}
+                        </Text>
+                        <Text style={[styles.criteriaPercent, { color: theme.colors.tint }]}>
+                          {value as number}%
+                        </Text>
+                      </View>
+                    ))}
               </View>
             </View>
           )}
         </View>
 
-        {/* Right Side: Upload Section */}
-        <View style={[styles.uploadSection, {
-          flex: isDesktop ? 1 : undefined,
-        }]}>
-          <View style={[
-            styles.uploadCard, 
-            {
-              backgroundColor: theme.colors.background,
-              borderColor: theme.colors.border,
-            },
-            isMobile && styles.mobileUploadCard
-          ]}>
-            <Text style={[
-              styles.sectionTitle, 
-              { color: theme.colors.text },
-              isMobile && styles.mobileSectionTitle
+            {/* Actions Card */}
+            <View style={[
+              styles.actionsCard, 
+              {
+            backgroundColor: theme.colors.background,
+            borderColor: theme.colors.border,
+              }
             ]}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
               Submit and get your score
             </Text>
             
-            {/* Record Button */}
+              {/* Two Main Action Buttons */}
+              <View style={styles.mainActionButtons}>
+                {/* Record & Compare Button */}
             <TouchableOpacity 
-              style={[
-                styles.recordButton, 
-                { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint },
-                isMobile && styles.mobileRecordButton
-              ]}
+                  style={[
+                    styles.actionButton, 
+                    styles.recordCompareButton,
+                    { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }
+                  ]}
               onPress={() => (navigation as any).navigate('ChallengeRecording', { challenge: challengeData })}
             >
-              <Icon icon="view" size={isMobile ? 20 : 24} color={theme.colors.palette.neutral100} />
-              <Text style={[
-                styles.recordButtonText, 
-                { color: theme.colors.palette.neutral100 },
-                isMobile && styles.mobileRecordButtonText
-              ]}>
-                Record Your Performance
-              </Text>
-              <Text style={[
-                styles.recordButtonSubtext, 
-                { color: theme.colors.palette.neutral100 + 'CC' },
-                isMobile && styles.mobileRecordButtonSubtext
-              ]}>
-                Follow along with the demo video
+                  <Icon icon="view" size={20} color={theme.colors.palette.neutral100} />
+                  <Text style={[
+                    styles.actionButtonText, 
+                    { color: theme.colors.palette.neutral100 }
+                  ]}>
+                    Record & Compare
               </Text>
             </TouchableOpacity>
             
-            <View style={styles.divider} />
-            
-            {!selectedVideo ? (
+                {/* Add Submission Video Button */}
               <TouchableOpacity 
-                style={[
-                  styles.uploadButton, 
-                  { borderColor: theme.colors.tint },
-                  isMobile && styles.mobileUploadButton
-                ]}
+                  style={[
+                    styles.actionButton, 
+                    styles.uploadVideoButton,
+                    { borderColor: theme.colors.tint, backgroundColor: theme.colors.background }
+                  ]}
                 onPress={pickVideo}
               >
-                <Icon icon="view" size={isMobile ? 32 : 48} color={theme.colors.tint} />
-                <Text style={[
-                  styles.uploadText, 
-                  { color: theme.colors.tint },
-                  isMobile && styles.mobileUploadText
-                ]}>
-                  Select Video from Gallery
-                </Text>
-                <Text style={[
-                  styles.uploadSubtext, 
-                  { color: theme.colors.textDim },
-                  isMobile && styles.mobileUploadSubtext
-                ]}>
-                  Max 5 minutes • MP4, MOV
+                  <Icon icon="view" size={20} color={theme.colors.tint} />
+                  <Text style={[
+                    styles.actionButtonText, 
+                    { color: theme.colors.tint }
+                  ]}>
+                    Add Submission Video
                 </Text>
               </TouchableOpacity>
-            ) : (
-              <View style={[styles.videoContainer, isMobile && styles.mobileVideoContainer]}>
+              </View>
+
+              {/* Video Preview and Submit Section - Only show after video is selected */}
+              {selectedVideo && (
+                <>
+              <View style={styles.videoContainer}>
                 <Video
                   ref={videoRef}
                   source={{ uri: selectedVideo.uri }}
-                  style={[styles.video, isMobile && styles.mobileVideo]}
+                  style={styles.video}
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={false}
                   useNativeControls={true}
+                      // iOS Safari compatibility
+                      shouldCorrectPitch={true}
                 />
                 
-                <View style={[styles.videoInfo, isMobile && styles.mobileVideoInfo]}>
-                  <Text style={[
-                    styles.videoName, 
-                    { color: theme.colors.text },
-                    isMobile && styles.mobileVideoName
-                  ]}>
+                <View style={styles.videoInfo}>
+                  <Text style={[styles.videoName, { color: theme.colors.text }]}>
                     {selectedVideo.name}
                   </Text>
-                  <Text style={[
-                    styles.videoDetails, 
-                    { color: theme.colors.textDim },
-                    isMobile && styles.mobileVideoDetails
-                  ]}>
+                  <Text style={[styles.videoDetails, { color: theme.colors.textDim }]}>
                     Duration: {Math.floor(selectedVideo.duration / 60)}:{(selectedVideo.duration % 60).toString().padStart(2, '0')}
                   </Text>
                   
                   <TouchableOpacity 
-                    style={[
-                      styles.changeVideoButton, 
-                      { backgroundColor: theme.colors.tint },
-                      isMobile && styles.mobileChangeVideoButton
-                    ]}
+                    style={[styles.changeVideoButton, { backgroundColor: theme.colors.tint }]}
                     onPress={pickVideo}
                   >
-                    <Text style={[
-                      styles.changeVideoText, 
-                      { color: theme.colors.palette.neutral100 },
-                      isMobile && styles.mobileChangeVideoText
-                    ]}>
+                    <Text style={[styles.changeVideoText, { color: theme.colors.palette.neutral100 }]}>
                       Change Video
                     </Text>
                   </TouchableOpacity>
                 </View>
               </View>
-            )}
 
-            {/* Submit Button */}
+                  {/* Submit Button - Only show after video is selected */}
+                  <View style={styles.actionButtons}>
+                    <Button
+                      text={uploading ? "Uploading Video..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
+                      onPress={uploadVideoForAnalysis}
+                      disabled={uploading || analyzing}
+                      style={styles.submitButton}
+                    />
+                  </View>
+                </>
+              )}
+            </View>
+          </View>
+        </View>
+      )
+    }
+
+    // Mobile: Original card-based layout
+    return (
+      <View style={[styles.mainContainer, styles.mobileMainContainer]}>
+        {/* Challenge Header Card */}
+        <View style={[
+          styles.headerCard,
+          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+          styles.mobileHeaderCard
+        ]}>
+          <Text style={[
+            styles.challengeTitle, 
+            { color: theme.colors.text },
+            styles.mobileChallengeTitle
+          ]}>
+            {transformedChallengeData.title}
+          </Text>
+          
+          {/* Stats Row */}
+          <View style={[styles.statsRow, styles.mobileStatsRow]}>
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: theme.colors.tint }]}>
+                {transformedChallengeData.stats?.participants || 0}
+              </Text>
+              <Text style={[styles.statText, { color: theme.colors.textDim }]}>
+                Participants
+              </Text>
+            </View>
+            
+            <View style={styles.statDivider} />
+            
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: theme.colors.tint }]}>
+                {transformedChallengeData.stats?.averageScore || 0}
+              </Text>
+              <Text style={[styles.statText, { color: theme.colors.textDim }]}>
+                Avg Score
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Challenge Details Card */}
+        <View style={[
+          styles.detailsCard,
+          { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+          styles.mobileDetailsCard
+        ]}>
+          {/* Description */}
+          {challengeData.description && (
+            <View style={styles.detailSection}>
+              <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                DESCRIPTION
+              </Text>
+              <Text style={[styles.detailValue, { color: theme.colors.text }]}>
+                {challengeData.description}
+              </Text>
+            </View>
+          )}
+
+          {/* Difficulty */}
+          {challengeData.difficulty && (
+            <View style={styles.detailSection}>
+              <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                DIFFICULTY
+              </Text>
+              <View style={[
+                styles.difficultyBadge, 
+                { 
+                  backgroundColor: challengeData.difficulty === 'beginner' ? '#4CAF50' : 
+                                  challengeData.difficulty === 'intermediate' ? '#FF9800' : '#F44336'
+                }
+              ]}>
+                <Text style={styles.difficultyText}>
+                  {challengeData.difficulty.charAt(0).toUpperCase() + challengeData.difficulty.slice(1)}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* Judging Criteria */}
+          {challengeData.scoringCriteria && (
+            <View style={styles.detailSection}>
+              <Text style={[styles.detailLabel, { color: theme.colors.textDim }]}>
+                JUDGING CRITERIA
+              </Text>
+              <View style={styles.criteriaGrid}>
+                {Object.entries(challengeData.scoringCriteria).map(([key, value]) => (
+                  <View key={key} style={styles.criteriaChip}>
+                    <Text style={[styles.criteriaName, { color: theme.colors.text }]}>
+                      {key.charAt(0).toUpperCase() + key.slice(1)}
+                    </Text>
+                    <Text style={[styles.criteriaPercent, { color: theme.colors.tint }]}>
+                      {value as number}%
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Mobile Video Section */}
+          {challengeData.demoVideoURL && (
+          <View style={[styles.videoSection, styles.mobileVideoSection]}>
+              <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                Challenge Video
+              </Text>
+            <View style={[
+              styles.newVideoContainer,
+              {
+                aspectRatio: 9/16,
+                maxHeight: 600,
+              }
+            ]}>
+                <Video
+                  source={{ uri: challengeData.demoVideoURL }}
+                  style={styles.challengeVideo}
+                  resizeMode={ResizeMode.COVER}
+                  shouldPlay={false}
+                  useNativeControls={false}
+                />
+                <TouchableOpacity 
+                  style={styles.challengeVideoOverlay}
+                  onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
+                >
+                <Icon icon="view" size={24} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+                        {/* Mobile Video Preview Section - Only show after video is selected */}
+        {selectedVideo && (
+          <View style={[
+            styles.actionsCard, 
+            {
+              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.border,
+            },
+            styles.mobileActionsCard
+          ]}>
+            <Text style={[
+              styles.sectionTitle, 
+              { color: theme.colors.text },
+              styles.mobileSectionTitle
+            ]}>
+              Your Selected Video
+            </Text>
+
+            {/* Video Preview Section */}
+            <View style={[styles.videoContainer, styles.mobileVideoContainer]}>
+              <Video
+                ref={videoRef}
+                source={{ uri: selectedVideo.uri }}
+                style={[styles.video, styles.mobileVideo]}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={false}
+                useNativeControls={true}
+                // iOS Safari compatibility
+                shouldCorrectPitch={true}
+              />
+              
+              <View style={[styles.videoInfo, styles.mobileVideoInfo]}>
+                <Text style={[
+                  styles.videoName, 
+                  { color: theme.colors.text },
+                  styles.mobileVideoName
+                ]}>
+                  {selectedVideo.name}
+                </Text>
+                <Text style={[
+                  styles.videoDetails, 
+                  { color: theme.colors.textDim },
+                  styles.mobileVideoDetails
+                ]}>
+                  Duration: {Math.floor(selectedVideo.duration / 60)}:{(selectedVideo.duration % 60).toString().padStart(2, '0')}
+                </Text>
+                
+                <TouchableOpacity 
+                  style={[
+                    styles.changeVideoButton, 
+                    { backgroundColor: theme.colors.tint },
+                    styles.mobileChangeVideoButton
+                  ]}
+                  onPress={pickVideo}
+                >
+                  <Text style={[
+                    styles.changeVideoText, 
+                    { color: theme.colors.palette.neutral100 },
+                    styles.mobileChangeVideoText
+                  ]}>
+                    Change Video
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Submit Button - Only show after video is selected */}
             <View style={styles.actionButtons}>
               <Button
-                text={uploading ? "Getting Upload URL..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
+                text={uploading ? "Uploading Video..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
                 onPress={uploadVideoForAnalysis}
-                disabled={!selectedVideo || uploading || analyzing}
+                disabled={uploading || analyzing}
                 style={styles.submitButton}
               />
             </View>
           </View>
-        </View>
+        )}
+
+        {/* Add bottom padding to prevent sticky buttons from covering content */}
+        
       </View>
     )
   }
@@ -894,9 +1103,9 @@ export const ChallengeRecordScreen = () => {
       <ScrollView style={styles.container} contentContainerStyle={[
         styles.contentContainer, 
         {
-          maxWidth: isDesktop ? 1200 : undefined,
-          alignSelf: isDesktop ? 'center' : undefined,
-          width: isDesktop ? '100%' : undefined,
+        maxWidth: isDesktop ? 1200 : undefined,
+        alignSelf: isDesktop ? 'center' : undefined,
+        width: isDesktop ? '100%' : undefined,
         },
         isMobile && styles.mobileContentContainer
       ]}>
@@ -934,10 +1143,12 @@ export const ChallengeRecordScreen = () => {
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={!videoPaused}
                   isMuted={videoMuted}
+                  useNativeControls={true}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
-                  useNativeControls={false}
                 />
                 {videoLoading && (
                   <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
@@ -990,6 +1201,58 @@ export const ChallengeRecordScreen = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Mobile Sticky Action Buttons - Only show on mobile and not desktop */}
+      {!isDesktop && (
+        <View style={[
+          styles.stickyButtonContainer,
+          { 
+            backgroundColor: theme.colors.background,
+            borderTopColor: theme.colors.border,
+          }
+        ]}>
+          <View style={styles.stickyButtonsWrapper}>
+            {/* Record & Compare Button */}
+            <TouchableOpacity 
+              style={[
+                styles.stickyActionButton, 
+                styles.stickyRecordButton,
+                { backgroundColor: theme.colors.tint }
+              ]}
+              onPress={() => (navigation as any).navigate('ChallengeRecording', { challenge: challengeData })}
+            >
+              <Icon icon="view" size={20} color={theme.colors.palette.neutral100} />
+              <Text style={[
+                styles.stickyButtonText, 
+                { color: theme.colors.palette.neutral100 }
+              ]}>
+                Record & Compare
+              </Text>
+            </TouchableOpacity>
+
+            {/* Add Submission Video Button */}
+            <TouchableOpacity 
+              style={[
+                styles.stickyActionButton, 
+                styles.stickyUploadButton,
+                { 
+                  borderColor: theme.colors.tint, 
+                  backgroundColor: theme.colors.background 
+                }
+              ]}
+              onPress={pickVideo}
+            >
+              <Icon icon="view" size={20} color={theme.colors.tint} />
+              <Text style={[
+                styles.stickyButtonText, 
+                { color: theme.colors.tint }
+              ]}>
+                Add Video
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Animated Loading Screen - Rendered at root level */}
       <AnimatedLoadingScreen
@@ -1220,6 +1483,7 @@ const styles = StyleSheet.create({
   // Submissions styles
   submissionsSection: {
     marginTop: 24,
+    marginBottom: 84,
   },
   submissionsTitle: {
     fontSize: 20,
@@ -1334,12 +1598,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   videoModalContent: {
-    width: '90%',
+    width: '100%',
     height: '80%',
     backgroundColor: '#000',
-    borderRadius: 12,
+    borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
+    maxWidth: 800,
+    maxHeight: 600,
   },
   videoModalClose: {
     position: 'absolute',
@@ -1430,7 +1696,213 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
   },
-  // New responsive layout styles
+  // New clean layout styles
+  mainContainer: {
+    padding: 20,
+    gap: 20,
+  },
+  mobileMainContainer: {
+    gap: 16, // Smaller gap for mobile to reduce spacing
+  },
+  
+  // Desktop Two-Panel Layout Styles
+  desktopTwoPanelContainer: {
+    flexDirection: 'row',
+    padding: 20,
+    gap: 32,
+    alignItems: 'flex-start',
+  },
+  desktopLeftPanel: {
+    flex: 0.4, // 40% width for video
+    gap: 16,
+  },
+  desktopVideoTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  desktopVideoContainer: {
+    aspectRatio: 9/16, // Portrait video
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    position: 'relative',
+    minHeight: 500,
+    maxHeight: 600,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  desktopRightPanel: {
+    flex: 0.6, // 60% width for content
+    gap: 20,
+  },
+  
+  // Header Card Styles
+  headerCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  mobileHeaderCard: {
+    padding: 20,
+    borderRadius: 12,
+  },
+  challengeTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  mobileChallengeTitle: {
+    fontSize: 24,
+    marginBottom: 12,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 24,
+  },
+  mobileStatsRow: {
+    gap: 20,
+  },
+  statItem: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  statNumber: {
+    fontSize: 32,
+    fontWeight: '900',
+  },
+  statText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+
+  // Details Card Styles
+  detailsCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    gap: 20,
+  },
+  mobileDetailsCard: {
+    padding: 20,
+    borderRadius: 12,
+    gap: 16,
+  },
+  detailSection: {
+    gap: 8,
+  },
+  detailLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  detailValue: {
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  difficultyBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  difficultyText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    color: '#fff',
+  },
+  criteriaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  criteriaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  criteriaName: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  criteriaPercent: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  // Content Layout Styles
+  contentLayout: {
+    gap: 20,
+  },
+  mobileContentLayout: {
+    gap: 16,
+  },
+  videoSection: {
+    gap: 12,
+  },
+  mobileVideoSection: {
+    gap: 10,
+  },
+  newVideoContainer: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    position: 'relative',
+  },
+  actionsSection: {
+    // Styles applied dynamically
+  },
+  mobileActionsSection: {
+    // Styles applied dynamically
+  },
+  actionsCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    gap: 20,
+  },
+  mobileActionsCard: {
+    padding: 20,
+    borderRadius: 12,
+    gap: 16,
+  },
+
+  // Legacy styles (keeping for compatibility)
   challengeDetailsContainer: {
     marginBottom: 24,
   },
@@ -1442,6 +1914,91 @@ const styles = StyleSheet.create({
   },
   challengeVideoSection: {
     marginBottom: 20,
+  },
+  desktopVideoSection: {
+    // Desktop video section on the left
+  },
+  challengeMetadata: {
+    marginTop: 16,
+    gap: 12,
+  },
+  mobileChallengeMetadata: {
+    marginTop: 12,
+    gap: 10,
+  },
+  metadataItem: {
+    gap: 6,
+  },
+  metadataLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  mobileMetadataLabel: {
+    fontSize: 12,
+  },
+  metadataValue: {
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  mobileMetadataValue: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  // Removed duplicate styles - using newer versions above
+  mobileCriteriaName: {
+    fontSize: 11,
+  },
+  criteriaValue: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mobileCriteriaValue: {
+    fontSize: 11,
+  },
+  
+  // Sticky Bottom Buttons Styles (Mobile Only)
+  stickyButtonContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 8,
+  },
+  stickyButtonsWrapper: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  stickyActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 8,
+    minHeight: 52,
+  },
+  stickyRecordButton: {
+    // Primary button styling handled by backgroundColor prop
+  },
+  stickyUploadButton: {
+    borderWidth: 2,
+  },
+  stickyButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   challengeVideoContainer: {
     position: 'relative',
@@ -1475,6 +2032,48 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  // New main action buttons styles
+  mainActionButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  mobileMainActionButtons: {
+    flexDirection: 'column',
+    gap: 12,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    gap: 8,
+    minHeight: 56,
+  },
+  mobileActionButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    minHeight: 50,
+  },
+  recordCompareButton: {
+    // Primary button styling handled by backgroundColor prop
+  },
+  uploadVideoButton: {
+    // Secondary button styling handled by borderColor prop
+  },
+  actionButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+    flex: 1,
+  },
+  mobileActionButtonText: {
+    fontSize: 14,
   },
   recordButton: {
     flexDirection: 'row',
@@ -1523,11 +2122,7 @@ const styles = StyleSheet.create({
   mobileContentContainer: {
     padding: 12,
   },
-  mobileChallengeTitle: {
-    fontSize: 20,
-    marginBottom: 12,
-    textAlign: 'center',
-  },
+  // Removed duplicate - using newer version above
   mobileStatsContainer: {
     marginBottom: 12,
     gap: 8,

@@ -865,6 +865,13 @@ export const LearningPlaygroundScreen = () => {
               ],
             }}
             resizeMode={ResizeMode.CONTAIN}
+            shouldPlay={false}
+            isLooping={false}
+            isMuted={isMuted}
+            rate={playbackRate}
+            // iOS Safari compatibility
+            shouldCorrectPitch={true}
+            onPlaybackStatusUpdate={handleVideoStatusUpdate}
             onReadyForDisplay={() => {
               console.log('Video ready for display')
               setVideoLoading(false)
@@ -883,11 +890,6 @@ export const LearningPlaygroundScreen = () => {
                 setLoadingTimeout(null)
               }
             }}
-            shouldPlay={false}
-            isLooping={false}
-            isMuted={isMuted}
-            rate={playbackRate}
-            onPlaybackStatusUpdate={handleVideoStatusUpdate}
             onLoadStart={() => {
               setVideoLoading(true)
               // Set a timeout to prevent hanging on loading
@@ -897,7 +899,6 @@ export const LearningPlaygroundScreen = () => {
               }, 30000) // 30 second timeout
               setLoadingTimeout(timeout)
             }}
-
             onError={(error) => {
               console.error('Video error:', error)
               setVideoLoading(false)
@@ -908,7 +909,6 @@ export const LearningPlaygroundScreen = () => {
               setError('Failed to load video')
             }}
             useNativeControls={false}
-            shouldCorrectPitch={true}
             progressUpdateIntervalMillis={100}
           />
           
@@ -1111,6 +1111,8 @@ export const LearningPlaygroundScreen = () => {
               isLooping={isLooping}
               isMuted={isMuted}
               rate={playbackRate}
+              // iOS Safari compatibility
+              shouldCorrectPitch={true}
               onPlaybackStatusUpdate={handleVideoStatusUpdate}
             />
             

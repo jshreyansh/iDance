@@ -121,10 +121,12 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
                   shouldPlay={false}
                   isMuted={true}
                   isLooping={false}
+                  useNativeControls={false}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
                   onError={() => setVideoError(true)}
                   onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
-                  useNativeControls={false}
                 />
                 {videoLoading && (
                   <View style={styles.videoLoadingContainer}>
@@ -360,10 +362,15 @@ const styles = StyleSheet.create({
   },
   videoModalContent: {
     width: '100%',
-    height: '60%',
+    height: '80%',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
+    maxWidth: 800,
+    maxHeight: 600,
+    backgroundColor: '#000',
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   videoModalClose: {
     position: 'absolute',
@@ -381,7 +388,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#000',
-    borderRadius: 12,
+    borderRadius: 16,
   },
   modalVideoLoading: {
     position: 'absolute',

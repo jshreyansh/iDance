@@ -133,6 +133,8 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           shouldPlay
           isLooping
           isMuted
+          // iOS Safari compatibility
+          shouldCorrectPitch={true}
         />
         
         {/* Overlay video with 30% opacity */}
@@ -142,6 +144,8 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           resizeMode={ResizeMode.CONTAIN}
           shouldPlay
           isMuted
+          // iOS Safari compatibility
+          shouldCorrectPitch={true}
         />
         
         <View style={themed($backgroundOverlay)} />
