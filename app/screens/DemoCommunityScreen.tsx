@@ -248,8 +248,8 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
         data={challenges}
         renderItem={renderChallengeItem}
         keyExtractor={(item) => item._id}
-        numColumns={1}
-        contentContainerStyle={themed((theme) => $listContent(theme, isMobile))}
+        numColumns={isDesktop ? 2 : 1}
+        contentContainerStyle={themed((theme) => $listContent(theme, isMobile, isDesktop))}
         showsVerticalScrollIndicator={true}
         bounces={true}
         overScrollMode="always"
@@ -282,17 +282,18 @@ const $loadingText: TextStyle = {
   marginTop: 16,
 }
 
-const $listContent = ({ spacing }: any, isMobile: boolean): ViewStyle => ({
-  padding: isMobile ? 12 : 16,
+const $listContent = ({ spacing }: any, isMobile: boolean, isDesktop: boolean): ViewStyle => ({
+  padding: isMobile ? 12 : isDesktop ? 24 : 16,
   paddingBottom: 32,
   alignItems: 'stretch', // Use full width instead of center
+  gap: isDesktop ? 20 : 0, // Add gap between columns on desktop
 })
 
 // New header section styles (similar to DanceLibraryScreen)
 const $headerSection = ({ spacing, colors }: any, isMobile: boolean): ViewStyle => ({
-  paddingHorizontal: isMobile ? spacing.md : spacing.lg,
+  paddingHorizontal: isMobile ? spacing.md : spacing.xl,
   paddingTop: isMobile ? spacing.md : spacing.lg,
-  
+  paddingBottom: isMobile ? spacing.sm : spacing.md,
   backgroundColor: colors.background,
 })
 
