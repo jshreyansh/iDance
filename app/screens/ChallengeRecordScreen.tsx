@@ -4,6 +4,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
 import { useAppTheme } from '@/theme/context'
 import { Icon } from '@/components/Icon'
+import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
 import { Button } from '@/components/Button'
@@ -138,15 +139,18 @@ export const ChallengeRecordScreen = () => {
   const [loadingSubmissions, setLoadingSubmissions] = useState(false)
   const [submissionsError, setSubmissionsError] = useState<string | null>(null)
 
-  // Video preview modal state
+  // Video preview modal state - Updated to match SessionActivityCard pattern
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null)
   const [previewVideoTitle, setPreviewVideoTitle] = useState<string>('')
-  const [videoPaused, setVideoPaused] = useState(false)
-  const [videoMuted, setVideoMuted] = useState(false)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  const [modalPaused, setModalPaused] = useState(false)
+  const [modalMuted, setModalMuted] = useState(false)
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
-  const previewVideoRef = useRef<any>(null)
+  const previewVideoRef = useRef<Video>(null)
+  const modalVideoRef = useRef<Video>(null)
   const [showAlreadySubmittedModal, setShowAlreadySubmittedModal] = useState(false)
 
   // Get challenge data from route params
@@ -495,10 +499,10 @@ export const ChallengeRecordScreen = () => {
     setPreviewVideoUrl(videoUrl)
     setPreviewVideoTitle(title)
     setShowVideoModal(true)
-    setVideoPaused(false)
-    setVideoMuted(false)
-    setVideoError(false)
-    setVideoLoading(true)
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+    setModalPaused(false)
+    setModalMuted(false)
   }
 
   const closeVideoModal = () => {
@@ -517,15 +521,35 @@ export const ChallengeRecordScreen = () => {
         style={styles.submissionVideoContainer}
         onPress={() => handleVideoPreview(item.video.url, `${item.userProfile.displayName}'s Submission`)}
       >
-        <Video
-          source={{ uri: item.video.url }}
-          style={styles.submissionVideo}
-          resizeMode={ResizeMode.COVER}
-          shouldPlay={false}
-          useNativeControls={false}
-          // iOS Safari compatibility
-          shouldCorrectPitch={true}
-        />
+        {item.video.url && (item.video.url.includes('.mp4') || item.video.url.includes('.mov') || item.video.url.includes('.webm')) ? (
+          <>
+            <Video
+              ref={previewVideoRef}
+              source={{ uri: item.video.url }}
+              style={styles.submissionVideo}
+              resizeMode={ResizeMode.COVER}
+              shouldPlay={false}
+              isMuted={true}
+              isLooping={false}
+              useNativeControls={false}
+              // iOS Safari compatibility
+              shouldCorrectPitch={true}
+              onError={() => setVideoError(true)}
+              onLoadStart={() => setVideoLoading(true)}
+              onLoad={() => setVideoLoading(false)}
+            />
+            {videoLoading && (
+              <View style={styles.videoLoadingContainer}>
+                <ActivityIndicator size="small" color={theme.colors.tint} />
+              </View>
+            )}
+          </>
+        ) : (
+          <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+            <Icon icon="view" size={20} color={theme.colors.textDim} />
+            <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Video Preview</Text>
+          </View>
+        )}
         <View style={styles.submissionVideoOverlay}>
           <Icon icon="view" size={20} color="#fff" />
         </View>
@@ -581,21 +605,40 @@ export const ChallengeRecordScreen = () => {
               <Text style={[styles.desktopVideoTitle, { color: theme.colors.text }]}>
                 Challenge Video
               </Text>
-              <View style={styles.desktopVideoContainer}>
-                <Video
-                  source={{ uri: challengeData.demoVideoURL }}
-                  style={styles.challengeVideo}
-                  resizeMode={ResizeMode.COVER}
-                  shouldPlay={false}
-                  useNativeControls={false}
-                />
-                <TouchableOpacity 
-                  style={styles.challengeVideoOverlay}
-                  onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
-                >
+              <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')} style={styles.desktopVideoContainer}>
+                {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
+                  <>
+                    <Video
+                      ref={previewVideoRef}
+                      source={{ uri: challengeData.demoVideoURL }}
+                      style={styles.challengeVideo}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={false}
+                      isMuted={true}
+                      isLooping={false}
+                      useNativeControls={false}
+                      // iOS Safari compatibility
+                      shouldCorrectPitch={true}
+                      onError={() => setVideoError(true)}
+                      onLoadStart={() => setVideoLoading(true)}
+                      onLoad={() => setVideoLoading(false)}
+                    />
+                    {videoLoading && (
+                      <View style={styles.videoLoadingContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                    <Icon icon="view" size={40} color={theme.colors.textDim} />
+                    <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Video Preview</Text>
+                  </View>
+                )}
+                <View style={styles.challengeVideoOverlay}>
                   <Icon icon="view" size={40} color="#fff" />
-                </TouchableOpacity>
-              </View>
+                </View>
+              </TouchableOpacity>
             </View>
           )}
 
@@ -721,7 +764,7 @@ export const ChallengeRecordScreen = () => {
                     styles.actionButtonText, 
                     { color: theme.colors.palette.neutral100 }
                   ]}>
-                    Record & Compare
+                    Practice
               </Text>
             </TouchableOpacity>
             
@@ -902,27 +945,46 @@ export const ChallengeRecordScreen = () => {
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Challenge Video
               </Text>
-            <View style={[
+            <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')} style={[
               styles.newVideoContainer,
               {
                 aspectRatio: 9/16,
                 maxHeight: 600,
               }
             ]}>
-                <Video
-                  source={{ uri: challengeData.demoVideoURL }}
-                  style={styles.challengeVideo}
-                  resizeMode={ResizeMode.COVER}
-                  shouldPlay={false}
-                  useNativeControls={false}
-                />
-                <TouchableOpacity 
-                  style={styles.challengeVideoOverlay}
-                  onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')}
-                >
-                <Icon icon="view" size={24} color="#fff" />
-                </TouchableOpacity>
-              </View>
+                {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
+                  <>
+                    <Video
+                      ref={previewVideoRef}
+                      source={{ uri: challengeData.demoVideoURL }}
+                      style={styles.challengeVideo}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={false}
+                      isMuted={true}
+                      isLooping={false}
+                      useNativeControls={false}
+                      // iOS Safari compatibility
+                      shouldCorrectPitch={true}
+                      onError={() => setVideoError(true)}
+                      onLoadStart={() => setVideoLoading(true)}
+                      onLoad={() => setVideoLoading(false)}
+                    />
+                    {videoLoading && (
+                      <View style={styles.videoLoadingContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                    <Icon icon="view" size={24} color={theme.colors.textDim} />
+                    <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Video Preview</Text>
+                  </View>
+                )}
+                <View style={styles.challengeVideoOverlay}>
+                  <Icon icon="view" size={24} color="#fff" />
+                </View>
+              </TouchableOpacity>
             </View>
           )}
 
@@ -1130,35 +1192,47 @@ export const ChallengeRecordScreen = () => {
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
             <Text style={styles.videoModalTitle}>{previewVideoTitle}</Text>
-            {videoError ? (
-              <View style={styles.videoErrorBox}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 18 }}>Video not available</Text>
+            {modalVideoError ? (
+              <View style={styles.videoErrorContainer}>
+                <MaterialIcons name="error" size={48} color="#fff" />
+                <Text style={styles.videoErrorText}>Video not available</Text>
               </View>
             ) : (
               <>
                 <Video
-                  ref={previewVideoRef}
+                  ref={modalVideoRef}
                   source={{ uri: previewVideoUrl || '' }}
                   style={styles.videoPlayer}
                   resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={!videoPaused}
-                  isMuted={videoMuted}
+                  shouldPlay={!modalPaused}
+                  isMuted={modalMuted}
                   useNativeControls={true}
                   // iOS Safari compatibility
                   shouldCorrectPitch={true}
-                  onError={() => setVideoError(true)}
-                  onLoadStart={() => setVideoLoading(true)}
-                  onLoad={() => setVideoLoading(false)}
+                  onError={() => setModalVideoError(true)}
+                  onLoadStart={() => setModalVideoLoading(true)}
+                  onLoad={() => setModalVideoLoading(false)}
                 />
-                {videoLoading && (
-                  <ActivityIndicator style={styles.videoLoading} size="large" color="#fff" />
+                {modalVideoLoading && (
+                  <View style={styles.modalVideoLoading}>
+                    <ActivityIndicator size="large" color="#fff" />
+                    <Text style={styles.modalLoadingText}>Loading video...</Text>
+                  </View>
                 )}
                 <View style={styles.videoControls}>
-                  <TouchableOpacity onPress={() => setVideoPaused(p => !p)}>
-                    <Icon icon={videoPaused ? 'view' : 'hidden'} size={28} color="#fff" />
+                  <TouchableOpacity onPress={() => setModalPaused((p: boolean) => !p)}>
+                    <MaterialIcons 
+                      name={modalPaused ? "play-arrow" : "pause"} 
+                      size={28} 
+                      color="#fff" 
+                    />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setVideoMuted(m => !m)}>
-                    <Icon icon={videoMuted ? 'hidden' : 'view'} size={28} color="#fff" />
+                  <TouchableOpacity onPress={() => setModalMuted((m: boolean) => !m)}>
+                    <MaterialIcons 
+                      name={modalMuted ? "volume-off" : "volume-up"} 
+                      size={28} 
+                      color="#fff" 
+                    />
                   </TouchableOpacity>
                 </View>
               </>
@@ -1226,7 +1300,7 @@ export const ChallengeRecordScreen = () => {
                 styles.stickyButtonText, 
                 { color: theme.colors.palette.neutral100 }
               ]}>
-                Record & Compare
+                Practice
               </Text>
             </TouchableOpacity>
 
@@ -1634,6 +1708,40 @@ const styles = StyleSheet.create({
     marginLeft: -20,
     marginTop: -20,
   },
+  modalVideoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+  videoLoadingContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  videoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    marginTop: 8,
+  },
   videoControls: {
     position: 'absolute',
     bottom: 20,
@@ -1647,6 +1755,17 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  videoErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
   },
   // Already submitted modal styles
   alreadySubmittedModalOverlay: {

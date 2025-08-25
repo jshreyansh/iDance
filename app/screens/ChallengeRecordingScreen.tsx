@@ -850,19 +850,31 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           {/* Demo Video */}
           <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
             <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
-            <Video
-              ref={demoVideoRef}
-              source={{ uri: challengeData.demoVideoURL }}
-              style={styles.video}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay={false}
-              isLooping={false}
-              onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
-                if (status.isLoaded && status.didJustFinish) {
-                  handleDemoVideoEnd()
-                }
-              }}
-            />
+            {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
+              <>
+                <Video
+                  ref={demoVideoRef}
+                  source={{ uri: challengeData.demoVideoURL }}
+                  style={styles.video}
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={false}
+                  isMuted={true}
+                  isLooping={false}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
+                  onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                    if (status.isLoaded && status.didJustFinish) {
+                      handleDemoVideoEnd()
+                    }
+                  }}
+                />
+              </>
+            ) : (
+              <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
+                <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Demo Video</Text>
+              </View>
+            )}
           </View>
 
           {/* Recorded Video */}
@@ -899,22 +911,32 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           {/* Demo Video */}
           <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
             <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
-            <Video
-              ref={demoVideoRef}
-              source={{ uri: challengeData.demoVideoURL }}
-              style={styles.video}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay={false}
-              isLooping={false}
-              rate={playbackRate}
-              // iOS Safari compatibility
-              shouldCorrectPitch={true}
-              onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
-                if (status.isLoaded && status.didJustFinish) {
-                  handleDemoVideoEnd()
-                }
-              }}
-            />
+            {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
+              <>
+                <Video
+                  ref={demoVideoRef}
+                  source={{ uri: challengeData.demoVideoURL }}
+                  style={styles.video}
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={false}
+                  isMuted={true}
+                  isLooping={false}
+                  rate={playbackRate}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
+                  onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                    if (status.isLoaded && status.didJustFinish) {
+                      handleDemoVideoEnd()
+                    }
+                  }}
+                />
+              </>
+            ) : (
+              <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
+                <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Demo Video</Text>
+              </View>
+            )}
           </View>
 
           {/* Camera Preview */}
@@ -962,22 +984,32 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
         {/* Full Height Demo Video */}
         <View style={[styles.fullDemoVideoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
           <Text style={[styles.videoLabel, { color: theme.colors.text }]}>Demo Video</Text>
-          <Video
-            ref={demoVideoRef}
-            source={{ uri: challengeData.demoVideoURL }}
-            style={styles.video}
-            resizeMode={ResizeMode.CONTAIN}
-            shouldPlay={false}
-            isLooping={false}
-            rate={playbackRate}
-            // iOS Safari compatibility
-            shouldCorrectPitch={true}
-            onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
-              if (status.isLoaded && status.didJustFinish) {
-                handleDemoVideoEnd()
-              }
-            }}
-          />
+          {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
+            <>
+              <Video
+                ref={demoVideoRef}
+                source={{ uri: challengeData.demoVideoURL }}
+                style={styles.video}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={false}
+                isMuted={true}
+                isLooping={false}
+                rate={playbackRate}
+                // iOS Safari compatibility
+                shouldCorrectPitch={true}
+                onPlaybackStatusUpdate={(status: AVPlaybackStatus) => {
+                  if (status.isLoaded && status.didJustFinish) {
+                    handleDemoVideoEnd()
+                  }
+                }}
+              />
+            </>
+          ) : (
+            <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
+              <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
+              <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Demo Video</Text>
+            </View>
+          )}
         </View>
 
         {/* Minimized Camera Preview */}
@@ -1479,7 +1511,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
               </View>
 
               {/* Modal Actions */}
-              <View style={[styles.modalActions, { flexDirection: isDesktop ? 'row' : 'column' }]}>
+              <View style={[styles.modalActions, { flexDirection:'row'  }]}>
             <TouchableOpacity 
                   style={[styles.modalButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
               onPress={handleRetake}
@@ -1634,6 +1666,16 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#000',
   },
+  videoPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    marginTop: 8,
+  },
   cameraError: {
     flex: 1,
     justifyContent: 'center',
@@ -1738,19 +1780,19 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 1000,
-    padding: 10,
+    padding: 0,
   },
   comparisonModal: {
     width: '100%',
-    height: '90%',
-    maxWidth: 1000,
-    maxHeight: 800,
-    borderRadius: 16,
-    borderWidth: 1,
+    height: '100%',
+    maxWidth: '100%',
+    maxHeight: '100%',
+    borderRadius: 0,
+    borderWidth: 0,
     overflow: 'hidden',
   },
   modalScrollContent: {
@@ -1760,8 +1802,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   modalTitle: {
@@ -1783,17 +1825,17 @@ const styles = StyleSheet.create({
   },
   comparisonContainer: {
     flexDirection: 'row',
-    padding: 20,
-    gap: 16,
+    padding: 16,
+    gap: 12,
     flex: 1,
   },
   videoComparisonPanel: {
-    minHeight: 550,
+    minHeight: 600,
     flex: 1,
   },
   horizontalVideoPanel: {
-    minHeight: 500,
-    maxHeight: 500,
+    minHeight: 550,
+    maxHeight: 550,
     flex: 1,
   },
   videoComparisonLabel: {
@@ -1804,23 +1846,23 @@ const styles = StyleSheet.create({
   },
   comparisonVideo: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: '#000',
-    minHeight: 550,
+    minHeight: 600,
   },
   horizontalComparisonVideo: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: '#000',
-    minHeight: 500,
-    maxHeight: 500,
+    minHeight: 550,
+    maxHeight: 550,
     aspectRatio: 9/16,
   },
   modalActions: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     gap: 12,
   },
   modalButton: {
@@ -1843,14 +1885,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderTopWidth: 1,
     gap: 12,
   },
   syncPlayButton: {
-    width: 64,
-    height: 64,
+    width: 44,
+    height: 44,
     borderRadius: 32,
     justifyContent: 'center',
     alignItems: 'center',

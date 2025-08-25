@@ -22,16 +22,40 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   const isTablet = width >= 768 && width < 1024
   const isLargeMobile = width >= 390 && width < 768 // iPhone 14 Pro and similar
   
-  // Video modal state
-  const [showVideo, setShowVideo] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [muted, setMuted] = useState(false)
+  // Video modal state - Updated to match SessionActivityCard pattern
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  const [modalPaused, setModalPaused] = useState(false)
+  const [modalMuted, setModalMuted] = useState(false)
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
-  const [previewPaused, setPreviewPaused] = useState(false)
-  const [previewMuted, setPreviewMuted] = useState(true)
-  const videoRef = useRef<any>(null)
-  const previewVideoRef = useRef<any>(null)
+  const videoRef = useRef<Video>(null)
+  const modalVideoRef = useRef<Video>(null)
+
+  // Get the video URL to use
+  const getVideoUrl = () => {
+    return challenge.demoVideoURL
+  }
+
+  // Handle video preview tap - matching SessionActivityCard pattern
+  const handleVideoPreview = () => {
+    const videoUrl = getVideoUrl()
+    if (videoUrl) {
+      setShowVideoModal(true)
+      setModalVideoError(false)
+      setModalVideoLoading(true)
+      setModalPaused(false)
+      setModalMuted(false)
+    }
+  }
+
+  // Close video modal - matching SessionActivityCard pattern
+  const closeVideoModal = () => {
+    setShowVideoModal(false)
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+  }
 
   const getDifficultyColor = (difficulty: string) => {
     switch(difficulty) {
@@ -94,12 +118,12 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
           <View style={styles.desktopLayout}>
             {/* Top Section: Video Preview */}
             <View style={styles.desktopVideoSection}>
-              <View style={styles.desktopVideoContainer}>
-                {challenge.demoVideoURL ? (
+              <TouchableOpacity onPress={handleVideoPreview} style={styles.desktopVideoContainer}>
+                {getVideoUrl() && (getVideoUrl()!.includes('.mp4') || getVideoUrl()!.includes('.mov') || getVideoUrl()!.includes('.webm')) ? (
                   <>
                     <Video
-                      ref={previewVideoRef}
-                      source={{ uri: challenge.demoVideoURL }}
+                      ref={videoRef}
+                      source={{ uri: getVideoUrl()! }}
                       style={styles.desktopVideoPreview}
                       resizeMode={ResizeMode.COVER}
                       shouldPlay={false}
@@ -117,20 +141,6 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                         <ActivityIndicator size="small" color={theme.colors.tint} />
                       </View>
                     )}
-                    <TouchableOpacity 
-                      style={styles.desktopVideoOverlay}
-                      onPress={() => {
-                        setShowVideo(true)
-                        setPaused(false)
-                        setMuted(false)
-                        setVideoError(false)
-                        setVideoLoading(true)
-                      }}
-                    >
-                      <View style={styles.desktopPlayButton}>
-                        <Icon icon="view" size={24} color="#fff" />
-                      </View>
-                    </TouchableOpacity>
                   </>
                 ) : (
                   <View style={[styles.desktopVideoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
@@ -138,7 +148,12 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                     <Text text="Video Preview" style={[styles.desktopPlaceholderText, { color: theme.colors.textDim }]} />
                   </View>
                 )}
-              </View>
+                <View style={styles.desktopVideoOverlay}>
+                  <View style={styles.desktopPlayButton}>
+                    <Icon icon="view" size={24} color="#fff" />
+                  </View>
+                </View>
+              </TouchableOpacity>
               
               {/* Live Badge */}
               {status === 'active' && (
@@ -192,16 +207,16 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
               isMobile && styles.mobileVideoPreviewSection,
               isLargeMobile && styles.largeMobileVideoPreviewSection
             ]}>
-              <View style={[
+              <TouchableOpacity onPress={handleVideoPreview} style={[
                 styles.videoPreviewContainer, 
                 isMobile && styles.mobileVideoPreviewContainer,
                 isLargeMobile && styles.largeMobileVideoPreviewContainer
               ]}>
-                {challenge.demoVideoURL ? (
+                {getVideoUrl() && (getVideoUrl()!.includes('.mp4') || getVideoUrl()!.includes('.mov') || getVideoUrl()!.includes('.webm')) ? (
                   <>
                     <Video
-                      ref={previewVideoRef}
-                      source={{ uri: challenge.demoVideoURL }}
+                      ref={videoRef}
+                      source={{ uri: getVideoUrl()! }}
                       style={styles.videoPreview}
                       resizeMode={ResizeMode.COVER}
                       shouldPlay={false}
@@ -219,20 +234,6 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                         <ActivityIndicator size="small" color={theme.colors.tint} />
                       </View>
                     )}
-                    <TouchableOpacity 
-                      style={styles.videoPreviewOverlay}
-                      onPress={() => {
-                        setShowVideo(true)
-                        setPaused(false)
-                        setMuted(false)
-                        setVideoError(false)
-                        setVideoLoading(true)
-                      }}
-                    >
-                      <View style={[styles.playButton, isMobile && styles.mobilePlayButton]}>
-                        <Icon icon="view" size={isMobile ? 16 : 20} color="#fff" />
-                      </View>
-                    </TouchableOpacity>
                   </>
                 ) : (
                   <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
@@ -240,7 +241,12 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                     <Text text="Video Preview" style={[styles.placeholderText, { color: theme.colors.textDim, fontSize: isMobile ? 10 : 12 }]} />
                   </View>
                 )}
-              </View>
+                <View style={styles.videoPreviewOverlay}>
+                  <View style={[styles.playButton, isMobile && styles.mobilePlayButton]}>
+                    <Icon icon="view" size={isMobile ? 16 : 20} color="#fff" />
+                  </View>
+                </View>
+              </TouchableOpacity>
             </View>
 
             {/* Right Section: Content */}
@@ -347,50 +353,55 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
       </View>
 
       {/* Video Modal */}
-      <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
+      {/* Video Modal - Updated to match SessionActivityCard pattern */}
+      <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
         <View style={styles.videoModalOverlay}>
           <View style={styles.videoModalContent}>
-            <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
-              <Icon icon="x" size={28} color="#fff" />
+            <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
+              <MaterialIcons name="close" size={28} color="#fff" />
             </TouchableOpacity>
-            {videoError ? (
-              <View style={styles.videoErrorBox}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 18 }}>Video not available</Text>
+            
+            {modalVideoError ? (
+              <View style={styles.videoErrorContainer}>
+                <MaterialIcons name="error" size={48} color="#fff" />
+                <Text style={styles.videoErrorText}>Video not available</Text>
               </View>
             ) : (
               <>
                 <Video
-                  ref={videoRef}
-                  source={{ uri: challenge.demoVideoURL }}
-                  style={styles.videoPlayer}
-                  resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={!paused}
-                  isMuted={muted}
+                  ref={modalVideoRef}
+                  source={{ uri: getVideoUrl()! }}
+                  style={styles.modalVideo}
+                  resizeMode={undefined}
+                  shouldPlay={!modalPaused}
+                  isMuted={modalMuted}
                   useNativeControls={true}
                   // iOS Safari compatibility
                   shouldCorrectPitch={true}
-                  progressUpdateIntervalMillis={250}
-                  onError={() => setVideoError(true)}
-                  onLoadStart={() => setVideoLoading(true)}
-                  onLoad={() => setVideoLoading(false)}
+                  onError={() => setModalVideoError(true)}
+                  onLoadStart={() => setModalVideoLoading(true)}
+                  onLoad={() => setModalVideoLoading(false)}
                 />
-                {videoLoading && (
-                  <View style={styles.videoLoading}>
+                {modalVideoLoading && (
+                  <View style={styles.modalVideoLoading}>
                     <ActivityIndicator size="large" color="#fff" />
+                    <Text style={styles.modalLoadingText}>Loading video...</Text>
                   </View>
                 )}
-                <View style={styles.videoControls}>
-                  <TouchableOpacity onPress={() => setPaused(!paused)}>
+                
+                {/* Video Controls */}
+                <View style={styles.modalVideoControls}>
+                  <TouchableOpacity onPress={() => setModalPaused(p => !p)}>
                     <MaterialIcons 
-                      name={paused ? "play-arrow" : "pause"} 
-                      size={24} 
+                      name={modalPaused ? "play-arrow" : "pause"} 
+                      size={28} 
                       color="#fff" 
                     />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setMuted(!muted)}>
+                  <TouchableOpacity onPress={() => setModalMuted(m => !m)}>
                     <MaterialIcons 
-                      name={muted ? "volume-off" : "volume-up"} 
-                      size={24} 
+                      name={modalMuted ? "volume-off" : "volume-up"} 
+                      size={28} 
                       color="#fff" 
                     />
                   </TouchableOpacity>
@@ -618,31 +629,37 @@ const styles = StyleSheet.create({
   },
   videoModalClose: {
     position: 'absolute',
-    top: 12,
-    right: 12,
+    top: 16,
+    right: 16,
     zIndex: 2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(0,0,0,0.7)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  videoPlayer: {
+  modalVideo: {
     width: '100%',
     height: '100%',
     backgroundColor: '#000',
     borderRadius: 16,
   },
-  videoLoading: {
+  modalVideoLoading: {
     position: 'absolute',
     top: '50%',
     left: '50%',
-    marginLeft: -20,
-    marginTop: -20,
-    zIndex: 2,
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  videoControls: {
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+  modalVideoControls: {
     position: 'absolute',
     bottom: 24,
     left: 0,
@@ -652,13 +669,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 32,
   },
-  videoErrorBox: {
+  videoErrorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    borderRadius: 12,
-    padding: 24,
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
   },
   // Desktop-specific styles
   desktopVideoSection: {
