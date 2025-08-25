@@ -84,8 +84,8 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   // View mode states - desktop defaults to split, mobile defaults to fullDemo
   const [viewMode, setViewMode] = useState<'split' | 'fullDemo'>(isDesktop ? 'split' : 'fullDemo')
   
-  // Comparison modal layout states
-  const [comparisonLayout, setComparisonLayout] = useState<'vertical' | 'horizontal'>('vertical')
+  // Comparison modal layout states - desktop defaults to horizontal, mobile defaults to vertical
+  const [comparisonLayout, setComparisonLayout] = useState<'vertical' | 'horizontal'>(isDesktop ? 'horizontal' : 'vertical')
 
   // Refs
   const demoVideoRef = useRef<Video>(null)
@@ -858,7 +858,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   style={styles.video}
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={false}
-                  isMuted={true}
+                  isMuted={false}
                   isLooping={false}
                   // iOS Safari compatibility
                   shouldCorrectPitch={true}
@@ -919,7 +919,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   style={styles.video}
                   resizeMode={ResizeMode.CONTAIN}
                   shouldPlay={false}
-                  isMuted={true}
+                  isMuted={recordingState !== RecordingState.RECORDING}
                   isLooping={false}
                   rate={playbackRate}
                   // iOS Safari compatibility
@@ -992,7 +992,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 style={styles.video}
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay={false}
-                isMuted={true}
+                isMuted={recordingState !== RecordingState.RECORDING}
                 isLooping={false}
                 rate={playbackRate}
                 // iOS Safari compatibility

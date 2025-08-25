@@ -373,11 +373,19 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 transform: [{ scale: imageScaleAnim }]
               }
             ]}>
-              <Image 
-                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/hero1.png" }}
-                style={themed($demoImage)}
-                resizeMode="contain"
-              />
+              <View style={themed($youtubeVideoContainer)}>
+                <iframe
+                  width="100%"
+                  height="100%"
+                  src="https://www.youtube.com/embed/CE6fzI3APAQ"
+                  title="Dansync Master the Art of Dance with AI"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                  style={{ border: 0, borderRadius: 12 }}
+                />
+              </View>
             </Animated.View>
           )}
         </View>
@@ -391,11 +399,19 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               transform: [{ scale: imageScaleAnim }]
             }
           ]}>
-            <Image 
-              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/hero1.png" }}
-              style={themed($mobileDemoImage)}
-              resizeMode="contain"
-            />
+            <View style={themed($mobileYoutubeVideoContainer)}>
+              <iframe
+                width="100%"
+                height="100%"
+                src="https://www.youtube.com/embed/CE6fzI3APAQ"
+                title="Dansync Master the Art of Dance with AI"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                style={{ border: 0, borderRadius: 12 }}
+              />
+            </View>
           </Animated.View>
         )}
 
@@ -677,11 +693,29 @@ const $demoImage: ThemedStyle<ImageStyle> = () => ({
   maxWidth: 480,
 })
 
+const $youtubeVideoContainer: ThemedStyle<ViewStyle> = () => ({
+  width: '100%',
+  height: 400,
+  borderRadius: 12,
+  maxWidth: 480,
+  overflow: 'hidden',
+  backgroundColor: '#000',
+})
+
 const $mobileDemoImage: ThemedStyle<ImageStyle> = () => ({
   width: '100%',
   height: 300,
   borderRadius: 12,
   maxWidth: 400,
+})
+
+const $mobileYoutubeVideoContainer: ThemedStyle<ViewStyle> = () => ({
+  width: '100%',
+  height: 300,
+  borderRadius: 12,
+  maxWidth: 400,
+  overflow: 'hidden',
+  backgroundColor: '#000',
 })
 
 const $sectionSpacing: ThemedStyle<ViewStyle> = ({ spacing }) => ({

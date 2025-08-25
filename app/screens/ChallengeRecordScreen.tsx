@@ -523,15 +523,15 @@ export const ChallengeRecordScreen = () => {
       >
         {item.video.url && (item.video.url.includes('.mp4') || item.video.url.includes('.mov') || item.video.url.includes('.webm')) ? (
           <>
-            <Video
+        <Video
               ref={previewVideoRef}
-              source={{ uri: item.video.url }}
-              style={styles.submissionVideo}
-              resizeMode={ResizeMode.COVER}
-              shouldPlay={false}
+          source={{ uri: item.video.url }}
+          style={styles.submissionVideo}
+          resizeMode={ResizeMode.COVER}
+          shouldPlay={false}
               isMuted={true}
               isLooping={false}
-              useNativeControls={false}
+          useNativeControls={false}
               // iOS Safari compatibility
               shouldCorrectPitch={true}
               onError={() => setVideoError(true)}
@@ -822,18 +822,18 @@ export const ChallengeRecordScreen = () => {
               </View>
 
                   {/* Submit Button - Only show after video is selected */}
-                  <View style={styles.actionButtons}>
-                    <Button
+            <View style={styles.actionButtons}>
+              <Button
                       text={uploading ? "Uploading Video..." : analyzing ? "Analyzing Dance..." : "Submit for Analysis"}
-                      onPress={uploadVideoForAnalysis}
+                onPress={uploadVideoForAnalysis}
                       disabled={uploading || analyzing}
-                      style={styles.submitButton}
-                    />
-                  </View>
+                style={styles.submitButton}
+              />
+            </View>
                 </>
               )}
-            </View>
           </View>
+        </View>
         </View>
       )
     }
