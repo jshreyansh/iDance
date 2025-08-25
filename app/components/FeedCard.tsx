@@ -28,6 +28,7 @@ export interface FeedCardProps {
     caloriesBurned: number
     videoThumbnailUrl: string
     videoURL: string
+    processedVideoURL?: string
     videoDuration: number
     tags: string[]
     likesCount: number
@@ -52,6 +53,12 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const [showVideo, setShowVideo] = useState(false)
   const [paused, setPaused] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [videoError, setVideoError] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  const videoRef = useRef<Video>(null)
+  const modalVideoRef = useRef<Video>(null)
   
 
 
@@ -68,12 +75,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
 
 
 
-  // Simple video URL validation
+  // Simple video URL validation - prefer processedVideoURL over videoURL
   const getVideoUrl = () => {
-    if (!post.videoURL) return null
+    // Prefer processedVideoURL if available, fallback to videoURL
+    const videoUrl = post.processedVideoURL || post.videoURL
+    if (!videoUrl) return null
     
     // Ensure HTTPS for mobile browsers (but not for localhost)
-    let finalUrl = post.videoURL
+    let finalUrl = videoUrl
     if (Platform.OS === 'web' && finalUrl.startsWith('http://') && !finalUrl.includes('localhost')) {
       finalUrl = finalUrl.replace('http://', 'https://')
     }
@@ -181,23 +190,22 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
       </View>
 
-      {/* Edge-to-Edge Video Container */}
-      {(getVideoUrl() || post.videoThumbnailUrl) && (
-        <View style={styles.edgeToEdgeMedia}>
-          <View style={styles.videoContainer}>
-            {getVideoUrl() ? (
-              <TouchableOpacity 
-                style={styles.videoThumbContainer}
-                onPress={() => {
-                  setShowVideo(true)
-                  setPaused(false)
-                  setMuted(false)
-                }}
-                activeOpacity={0.8}
-              >
+      {/* Video Preview - Using SessionActivityCard Structure */}
+      {getVideoUrl() && (
+        <View style={styles.videoPreview}>
+          <TouchableOpacity onPress={() => {
+            setShowVideo(true)
+            setModalVideoError(false)
+            setModalVideoLoading(true)
+            setPaused(false)
+            setMuted(false)
+          }} style={styles.videoContainer}>
+            {getVideoUrl() && (getVideoUrl()!.includes('.mp4') || getVideoUrl()!.includes('.mov') || getVideoUrl()!.includes('.webm')) ? (
+              <>
                 <Video
+                  ref={videoRef}
                   source={{ uri: getVideoUrl()! }}
-                  style={styles.videoThumb}
+                  style={styles.previewVideo}
                   resizeMode={ResizeMode.COVER}
                   shouldPlay={false}
                   isMuted={true}
@@ -205,47 +213,41 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
                   useNativeControls={false}
                   // iOS Safari compatibility
                   shouldCorrectPitch={true}
-                  onError={(error) => {
-                    console.error('FeedCard Video Error:', error)
-                  }}
-                  onLoad={() => {
-                    console.log('FeedCard Video Loaded')
-                  }}
+                  onError={() => setVideoError(true)}
+                  onLoadStart={() => setVideoLoading(true)}
+                  onLoad={() => setVideoLoading(false)}
                 />
-                <View style={styles.playButtonOverlay}>
-                  <Icon icon="view" size={32} color="#fff" />
-                </View>
-              </TouchableOpacity>
+                {videoLoading && (
+                  <View style={styles.videoLoadingContainer}>
+                    <ActivityIndicator size="small" color={theme.colors.tint} />
+                  </View>
+                )}
+              </>
             ) : (
-              <TouchableOpacity 
-                style={styles.videoThumbContainer}
-                activeOpacity={0.8}
-              >
-                <AutoImage
-                  source={{ uri: post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
-                  fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
-                  style={styles.videoThumb}
-                />
-                <View style={styles.playButtonOverlay}>
-                  <Icon icon="view" size={32} color="#fff" />
-                </View>
-              </TouchableOpacity>
+              <AutoImage
+                source={{ uri: getVideoUrl()! }}
+                fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
+                style={styles.previewVideo}
+              />
             )}
-
+            <View style={styles.videoOverlay}>
+              <Icon icon="view" size={32} color="#fff" />
+            </View>
+            
             {/* Video Duration Badge */}
             {post.videoDuration > 0 && (
               <View style={styles.durationOverlay}>
                 <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
               </View>
             )}
-          </View>
+          </TouchableOpacity>
         </View>
       )}
       
       {/* Fallback for posts without video content */}
       {!getVideoUrl() && !post.videoThumbnailUrl && (
         <View style={styles.edgeToEdgeMedia}>
-          <View style={[styles.videoThumbContainer, { backgroundColor: theme.colors.background }]}>
+          <View style={[styles.videoContainer, { backgroundColor: theme.colors.background }]}>
             <View style={styles.noVideoOverlay}>
               <Icon icon="view" size={48} color={theme.colors.textDim} />
               <Text style={[styles.noVideoText, { color: theme.colors.textDim }]}>No video content</Text>
@@ -276,31 +278,42 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
       </View>
 
-            {/* Video Modal */}
+      {/* Video Modal */}
       <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
         <View style={styles.videoModalOverlay}>
           <View style={styles.videoModalContent}>
             <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
-            {getVideoUrl() && (
-              <Video
-                source={{ uri: getVideoUrl()! }}
-                style={styles.videoPlayer}
-                resizeMode={ResizeMode.CONTAIN}
-                shouldPlay={!paused}
-                isMuted={muted}
-                useNativeControls={true}
-                // iOS Safari compatibility
-                shouldCorrectPitch={true}
-                progressUpdateIntervalMillis={250}
-                onError={(error) => {
-                  console.error('FeedCard Modal Video Error:', error)
-                }}
-                onLoad={() => {
-                  console.log('FeedCard Modal Video Loaded')
-                }}
-              />
+            
+            {modalVideoError ? (
+              <View style={styles.videoErrorContainer}>
+                <Icon icon="view" size={48} color="#fff" />
+                <Text style={styles.videoErrorText}>Video not available</Text>
+              </View>
+            ) : (
+              <>
+                <Video
+                  ref={modalVideoRef}
+                  source={{ uri: getVideoUrl()! }}
+                  style={styles.videoPlayer}
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={!paused}
+                  isMuted={muted}
+                  useNativeControls={true}
+                  // iOS Safari compatibility
+                  shouldCorrectPitch={true}
+                  onError={() => setModalVideoError(true)}
+                  onLoadStart={() => setModalVideoLoading(true)}
+                  onLoad={() => setModalVideoLoading(false)}
+                />
+                {modalVideoLoading && (
+                  <View style={styles.modalVideoLoading}>
+                    <ActivityIndicator size="large" color="#fff" />
+                    <Text style={styles.modalLoadingText}>Loading video...</Text>
+                  </View>
+                )}
+              </>
             )}
           </View>
         </View>
@@ -390,28 +403,31 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
+  // Video Preview Styles - Copied from SessionActivityCard
+  videoPreview: {
+    position: 'relative',
+    marginBottom: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+    aspectRatio: 1, // Square container like SessionActivityCard
+    backgroundColor: '#000',
+  },
   videoContainer: {
     width: '100%',
-    aspectRatio: 14/16,
-    borderRadius: 0,
-    overflow: 'hidden',
+    height: '100%',
     position: 'relative',
   },
-  videoThumbContainer: {
+  previewVideo: {
     width: '100%',
     height: '100%',
-    borderRadius: 0,
-    overflow: 'hidden',
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
-  videoThumb: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 0,
-    alignSelf: 'center',
-    display: 'flex',
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -488,22 +504,27 @@ const styles = StyleSheet.create({
     position: 'relative',
     maxWidth: 800,
     maxHeight: 600,
+    backgroundColor: '#000',
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   videoModalClose: {
     position: 'absolute',
     top: 16,
     right: 16,
     zIndex: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   videoPlayer: {
     width: '100%',
     height: '100%',
     backgroundColor: '#000',
-    borderRadius: 12,
-    alignSelf: 'center',
-    // Optimize for large videos
-    maxWidth: 800,
-    maxHeight: 600,
+    borderRadius: 16,
   },
   videoControls: {
     position: 'absolute',
@@ -616,11 +637,11 @@ const styles = StyleSheet.create({
   },
   videoErrorText: {
     color: '#fff',
-    fontSize: 14,
-    marginTop: 8,
-    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
   },
-  playButtonOverlay: {
+  videoLoadingContainer: {
     position: 'absolute',
     top: 0,
     left: 0,
@@ -629,8 +650,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.3)',
-    zIndex: 1,
+    zIndex: 2,
   },
+  videoErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  modalVideoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+
   noVideoOverlay: {
     position: 'absolute',
     top: 0,
