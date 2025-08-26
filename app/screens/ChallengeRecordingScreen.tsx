@@ -231,7 +231,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   const startCountdown = async () => {
     setRecordingState(RecordingState.COUNTDOWN)
     
-    for (let i = 5; i >= 1; i--) {
+    for (let i = 5; i <=8; i++) {
       setCountdownNumber(i)
       // Play countdown audio (you can add actual audio files)
         await new Promise(resolve => setTimeout(resolve, 1000))

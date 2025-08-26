@@ -123,6 +123,35 @@ export const DesktopLearningPlaygroundScreen = () => {
   // Parsed step data
   const [stepInfo, setStepInfo] = useState<StepInfo[]>([])
   
+  // Step Selection States (Phase 1)
+  const [selectedSteps, setSelectedSteps] = useState<number[]>([])
+  const [totalDuration, setTotalDuration] = useState(0)
+  const [isConsecutive, setIsConsecutive] = useState(true)
+  const [isValidForRecording, setIsValidForRecording] = useState(false)
+  
+  // Video Segment Playback States (Phase 2)
+  const [segmentStartTime, setSegmentStartTime] = useState(0)
+  const [segmentEndTime, setSegmentEndTime] = useState(0)
+  const [isSegmentMode, setIsSegmentMode] = useState(false)
+  const [segmentPlaybackRate, setSegmentPlaybackRate] = useState(1.0)
+  const [showSegmentSpeedSlider, setShowSegmentSpeedSlider] = useState(false)
+  
+  // Recording States (Phase 3)
+  const [isRecording, setIsRecording] = useState(false)
+  const [recordingTime, setRecordingTime] = useState(0)
+  const [userRecordingBlob, setUserRecordingBlob] = useState<Blob | null>(null)
+  const [userRecordingUrl, setUserRecordingUrl] = useState<string | null>(null)
+  const [showComparison, setShowComparison] = useState(false)
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null)
+  const [recordingChunks, setRecordingChunks] = useState<Blob[]>([])
+  const [recordingTimer, setRecordingTimer] = useState<NodeJS.Timeout | null>(null)
+  
+  // Synchronized Playback States
+  const [isComparisonPlaying, setIsComparisonPlaying] = useState(false)
+  const [comparisonPlaybackRate, setComparisonPlaybackRate] = useState(1.0)
+  const [referenceVideoRef, setReferenceVideoRef] = useState<Video | null>(null)
+  const [userVideoRef, setUserVideoRef] = useState<Video | null>(null)
+  
   // Refs
   const videoRef = useRef<Video>(null)
   const cameraVideoRef = useRef<any>(null)
@@ -136,6 +165,11 @@ export const DesktopLearningPlaygroundScreen = () => {
       parseSteps(data.steps)
     }
   }, [route.params])
+
+  // Validate step selection when it changes
+  useEffect(() => {
+    validateStepSelection(selectedSteps)
+  }, [selectedSteps, stepInfo])
 
   // Parse timestamps to seconds and create step info
   const parseSteps = (steps: DanceStep[]) => {
@@ -185,6 +219,389 @@ export const DesktopLearningPlaygroundScreen = () => {
   const handleBackPress = () => {
     navigation.goBack()
   }
+
+  // Step Selection Logic (Phase 1)
+  const handleStepToggle = (stepIndex: number) => {
+    setSelectedSteps(prev => {
+      const newSelection = prev.includes(stepIndex)
+        ? prev.filter(index => index !== stepIndex)
+        : [...prev, stepIndex].sort((a, b) => a - b)
+      
+      return newSelection
+    })
+  }
+
+  const validateStepSelection = (steps: number[]) => {
+    if (steps.length === 0) {
+      setIsConsecutive(true)
+      setTotalDuration(0)
+      setIsValidForRecording(false)
+      return
+    }
+
+    // Check if steps are consecutive
+    const sortedSteps = [...steps].sort((a, b) => a - b)
+    const isConsecutiveSteps = sortedSteps.every((step, index) => {
+      if (index === 0) return true
+      return step === sortedSteps[index - 1] + 1
+    })
+
+    // Calculate total duration
+    const duration = steps.reduce((total, stepIndex) => {
+      const step = stepInfo[stepIndex]
+      return total + (step ? step.endSeconds - step.startSeconds : 0)
+    }, 0)
+
+    // Validate minimum duration (5 seconds)
+    const isValidDuration = duration >= 5
+
+    setIsConsecutive(isConsecutiveSteps)
+    setTotalDuration(duration)
+    setIsValidForRecording(isConsecutiveSteps && isValidDuration)
+  }
+
+  const handleStartRecording = () => {
+    // Calculate segment times from selected steps
+    if (selectedSteps.length > 0 && stepInfo.length > 0) {
+      const firstStep = stepInfo[selectedSteps[0]]
+      const lastStep = stepInfo[selectedSteps[selectedSteps.length - 1]]
+      
+      if (firstStep && lastStep) {
+        setSegmentStartTime(firstStep.startSeconds)
+        setSegmentEndTime(lastStep.endSeconds)
+        setIsSegmentMode(true)
+        setSegmentPlaybackRate(playbackRate) // Use current playback rate as default
+        
+        // Jump to the start of the segment
+        if (videoRef.current) {
+          videoRef.current.setPositionAsync(firstStep.startSeconds * 1000)
+        }
+        
+        console.log('Segment mode activated:', {
+          start: firstStep.startSeconds,
+          end: lastStep.endSeconds,
+          duration: lastStep.endSeconds - firstStep.startSeconds
+        })
+      }
+    }
+  }
+
+  // Segment playback control functions
+  const handleSegmentPlayPause = async () => {
+    if (!isSegmentMode || !videoRef.current) return
+    
+    try {
+      if (isPlaying) {
+        await videoRef.current.pauseAsync()
+        setIsPlaying(false)
+      } else {
+        await videoRef.current.setRateAsync(segmentPlaybackRate, true)
+        await videoRef.current.playAsync()
+        setIsPlaying(true)
+      }
+    } catch (error) {
+      console.error('Segment play/pause error:', error)
+    }
+  }
+
+  const handleSegmentSpeedChange = () => {
+    setShowSegmentSpeedSlider(!showSegmentSpeedSlider)
+  }
+
+  const handleSegmentSpeedSliderChange = async (value: number) => {
+    setSegmentPlaybackRate(value)
+    if (videoRef.current && isPlaying) {
+      try {
+        await videoRef.current.setRateAsync(value, true)
+      } catch (error) {
+        console.error('Failed to set segment video rate:', error)
+      }
+    }
+  }
+
+  const handleExitSegmentMode = () => {
+    setIsSegmentMode(false)
+    setSegmentStartTime(0)
+    setSegmentEndTime(0)
+    setSegmentPlaybackRate(1.0)
+    setShowSegmentSpeedSlider(false)
+    
+    // Reset to normal playback rate
+    if (videoRef.current) {
+      videoRef.current.setRateAsync(playbackRate, true)
+    }
+  }
+
+  // Recording functions (Phase 3)
+  const startRecording = async () => {
+    if (!cameraStream || !isSegmentMode) return
+    
+    try {
+      // Clear any existing recording
+      setUserRecordingBlob(null)
+      setUserRecordingUrl(null)
+      setRecordingChunks([])
+      
+      // Create MediaRecorder
+      const recorder = new MediaRecorder(cameraStream, {
+        mimeType: 'video/webm;codecs=vp9',
+        videoBitsPerSecond: 2500000 // 2.5 Mbps for good quality
+      })
+      
+      const chunks: Blob[] = []
+      
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data)
+        }
+      }
+      
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' })
+        const url = URL.createObjectURL(blob)
+        setUserRecordingBlob(blob)
+        setUserRecordingUrl(url)
+        setRecordingChunks(chunks)
+        
+        // Show comparison interface
+        setShowComparison(true)
+      }
+      
+      // Start recording
+      recorder.start(100) // Collect data every 100ms
+      setMediaRecorder(recorder)
+      setIsRecording(true)
+      setRecordingTime(0)
+      
+      // Start recording timer
+      const timer = setInterval(() => {
+        setRecordingTime(prev => prev + 0.1)
+      }, 100)
+      setRecordingTimer(timer)
+      
+      // Start reference video playback
+      if (videoRef.current) {
+        await videoRef.current.setPositionAsync(segmentStartTime * 1000)
+        await videoRef.current.setRateAsync(segmentPlaybackRate, true)
+        await videoRef.current.playAsync()
+        setIsPlaying(true)
+      }
+      
+      console.log('Recording started for segment:', {
+        start: segmentStartTime,
+        end: segmentEndTime,
+        duration: segmentEndTime - segmentStartTime
+      })
+      
+    } catch (error) {
+      console.error('Failed to start recording:', error)
+      Alert.alert('Recording Error', 'Failed to start recording. Please try again.')
+    }
+  }
+
+  const stopRecording = () => {
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop()
+      setIsRecording(false)
+      
+      // Stop recording timer
+      if (recordingTimer) {
+        clearInterval(recordingTimer)
+        setRecordingTimer(null)
+      }
+      
+      // Stop reference video
+      if (videoRef.current) {
+        videoRef.current.pauseAsync()
+        setIsPlaying(false)
+      }
+    }
+  }
+
+  const handleRetake = () => {
+    // Clear recording data
+    setUserRecordingBlob(null)
+    setUserRecordingUrl(null)
+    setRecordingChunks([])
+    setShowComparison(false)
+    setRecordingTime(0)
+    
+    // Reset comparison state
+    setIsComparisonPlaying(false)
+    setComparisonPlaybackRate(1.0)
+    setReferenceVideoRef(null)
+    setUserVideoRef(null)
+    
+    // Clean up blob URL
+    if (userRecordingUrl) {
+      URL.revokeObjectURL(userRecordingUrl)
+    }
+  }
+
+  const handleCloseComparison = () => {
+    setShowComparison(false)
+    
+    // Reset comparison state
+    setIsComparisonPlaying(false)
+    setComparisonPlaybackRate(1.0)
+    setReferenceVideoRef(null)
+    setUserVideoRef(null)
+    
+    handleRetake() // Clean up recording data
+  }
+
+  // Synchronized playback functions
+  const handlePlayBothVideos = async () => {
+    if (!referenceVideoRef || !userVideoRef) return
+    
+    try {
+      // Ensure reference video starts at segment start time
+      await referenceVideoRef.setPositionAsync(segmentStartTime * 1000)
+      
+      // Ensure user video starts from the beginning
+      await userVideoRef.setPositionAsync(0)
+      
+      // Set both videos to the same playback rate
+      await referenceVideoRef.setRateAsync(comparisonPlaybackRate, true)
+      await userVideoRef.setRateAsync(comparisonPlaybackRate, true)
+      
+      // Start both videos simultaneously
+      await referenceVideoRef.playAsync()
+      await userVideoRef.playAsync()
+      
+      setIsComparisonPlaying(true)
+      
+      console.log('Started synchronized playback from segment start:', segmentStartTime)
+    } catch (error) {
+      console.error('Failed to start synchronized playback:', error)
+    }
+  }
+
+  const handlePauseBothVideos = async () => {
+    if (!referenceVideoRef || !userVideoRef) return
+    
+    try {
+      // Pause both videos
+      await referenceVideoRef.pauseAsync()
+      await userVideoRef.pauseAsync()
+      
+      setIsComparisonPlaying(false)
+      
+      console.log('Paused synchronized playback')
+    } catch (error) {
+      console.error('Failed to pause synchronized playback:', error)
+    }
+  }
+
+  const handleComparisonSpeedChange = async (newRate: number) => {
+    setComparisonPlaybackRate(newRate)
+    
+    if (isComparisonPlaying && referenceVideoRef && userVideoRef) {
+      try {
+        // Get current position of reference video to maintain it
+        const refStatus = await referenceVideoRef.getStatusAsync()
+        let currentPosition = 0
+        
+        if (refStatus.isLoaded) {
+          currentPosition = refStatus.positionMillis || 0
+        }
+        
+        // Ensure reference video stays within segment bounds
+        const segmentStartMs = segmentStartTime * 1000
+        const segmentEndMs = segmentEndTime * 1000
+        
+        let adjustedPosition = currentPosition
+        if (currentPosition < segmentStartMs) {
+          adjustedPosition = segmentStartMs
+        } else if (currentPosition > segmentEndMs) {
+          adjustedPosition = segmentStartMs
+        }
+        
+        // Apply new rate and maintain position
+        await referenceVideoRef.setStatusAsync({
+          positionMillis: adjustedPosition,
+          shouldPlay: true,
+          rate: newRate,
+          shouldCorrectPitch: true,
+        })
+        await userVideoRef.setRateAsync(newRate, true)
+      } catch (error) {
+        console.error('Failed to change comparison playback rate:', error)
+      }
+    }
+  }
+
+  const handleComparisonSeek = async (position: number) => {
+    if (!referenceVideoRef || !userVideoRef) return
+    
+    try {
+      // Seek both videos to the same position
+      await referenceVideoRef.setPositionAsync(position * 1000)
+      await userVideoRef.setPositionAsync(position * 1000)
+    } catch (error) {
+      console.error('Failed to seek comparison videos:', error)
+    }
+  }
+
+  // Handle reference video status updates for segment looping
+  const handleReferenceVideoStatusUpdate = (status: AVPlaybackStatus) => {
+    if (status.isLoaded && isComparisonPlaying && referenceVideoRef) {
+      const currentTime = (status.positionMillis || 0) / 1000
+      const epsilon = 200 // ms window near the end
+      
+      // If reference video reaches segment end, loop both videos back to start
+      if (currentTime >= segmentEndTime - (epsilon / 1000)) {
+        // Loop reference video back to segment start
+        referenceVideoRef.setStatusAsync({
+          positionMillis: segmentStartTime * 1000,
+          shouldPlay: true,
+          rate: comparisonPlaybackRate,
+          shouldCorrectPitch: true,
+        }).catch((error) => {
+          console.error('Reference video loop failed:', error)
+        })
+        
+        // Loop user video back to start (0 seconds)
+        if (userVideoRef) {
+          userVideoRef.setStatusAsync({
+            positionMillis: 0,
+            shouldPlay: true,
+            rate: comparisonPlaybackRate,
+            shouldCorrectPitch: true,
+          }).catch((error) => {
+            console.error('User video loop failed:', error)
+          })
+        }
+      }
+    }
+  }
+
+  // Handle user video status updates for synchronization
+  const handleUserVideoStatusUpdate = (status: AVPlaybackStatus) => {
+    if (status.isLoaded && isComparisonPlaying && userVideoRef) {
+      // If user video reaches the end, loop it back to start
+      if (status.didJustFinish) {
+        userVideoRef.setStatusAsync({
+          positionMillis: 0,
+          shouldPlay: true,
+          rate: comparisonPlaybackRate,
+          shouldCorrectPitch: true,
+        }).catch((error) => {
+          console.error('User video loop failed:', error)
+        })
+      }
+    }
+  }
+
+  // Auto-stop recording when segment ends
+  useEffect(() => {
+    if (isRecording && isSegmentMode) {
+      const segmentDuration = segmentEndTime - segmentStartTime
+      if (recordingTime >= segmentDuration) {
+        stopRecording()
+      }
+    }
+  }, [recordingTime, isRecording, isSegmentMode, segmentStartTime, segmentEndTime])
 
   // Video control functions
   const handlePlayPause = async () => {
@@ -312,6 +729,26 @@ export const DesktopLearningPlaygroundScreen = () => {
             }
           }
         }
+
+        // Handle segment mode looping (Phase 2)
+        if (isSegmentMode && typeof status.positionMillis === 'number') {
+          const posMs = status.positionMillis
+          const startMs = segmentStartTime * 1000
+          const endMs = segmentEndTime * 1000
+          const epsilon = 200 // ms window near the end/start
+
+          // When at or past the end of segment, loop back to start
+          if (posMs >= endMs - epsilon) {
+            videoRef.current?.setStatusAsync({
+              positionMillis: startMs,
+              shouldPlay: true,
+              rate: segmentPlaybackRate,
+              shouldCorrectPitch: true,
+            }).catch((error) => {
+              console.error('Segment loop setStatusAsync failed:', error)
+            })
+          }
+        }
       } else if (status.error) {
         console.error('Video error:', status.error)
         setVideoLoading(false)
@@ -354,6 +791,18 @@ export const DesktopLearningPlaygroundScreen = () => {
       }
     }
   }, [cameraAllowed, cameraStream, isCameraPaused])
+
+  // Cleanup recording timer on unmount
+  useEffect(() => {
+    return () => {
+      if (recordingTimer) {
+        clearInterval(recordingTimer)
+      }
+      if (userRecordingUrl) {
+        URL.revokeObjectURL(userRecordingUrl)
+      }
+    }
+  }, [recordingTimer, userRecordingUrl])
 
   if (loading) {
     return (
@@ -426,12 +875,19 @@ export const DesktopLearningPlaygroundScreen = () => {
           <View style={styles.leftPanel}>
             {/* Controls Panel */}
             <View style={[styles.panel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-              <Text style={[styles.panelTitle, { color: theme.colors.text }]}>Dance Choreography Breakdown</Text>
-              <Text style={[styles.panelSubtitle, { color: theme.colors.textDim }]}>Learn dance step by step</Text>
+              <Text style={[styles.panelTitle, { color: theme.colors.text }]}>
+                {isSegmentMode ? 'Practice Segment Mode' : 'Dance Choreography Breakdown'}
+              </Text>
+              <Text style={[styles.panelSubtitle, { color: theme.colors.textDim }]}>
+                {isSegmentMode 
+                  ? `Playing steps ${selectedSteps[0] + 1}-${selectedSteps[selectedSteps.length - 1] + 1} (${(segmentEndTime - segmentStartTime).toFixed(1)}s)`
+                  : 'Learn dance step by step'
+                }
+              </Text>
               
               {/* Global Controls */}
               <View style={styles.controlsContainer}>
-                <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]} onPress={handlePlayPause}>
+                <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]} onPress={isSegmentMode ? handleSegmentPlayPause : handlePlayPause}>
                   <MaterialIcons name={isPlaying ? "pause" : "play-arrow"} size={20} color={theme.colors.palette.neutral100} />
                   <Text style={[styles.controlButtonText, { color: theme.colors.palette.neutral100 }]}>
                     {isPlaying ? 'Pause' : 'Play'}
@@ -447,14 +903,62 @@ export const DesktopLearningPlaygroundScreen = () => {
                     {isMuted ? 'Mute' : 'Unmute'}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} onPress={() => setShowSpeedSlider(!showSpeedSlider)}>
-                  <MaterialIcons name="speed" size={20} color={showSpeedSlider ? theme.colors.tint : theme.colors.text} />
-                  <Text style={[styles.controlButtonText, { color: showSpeedSlider ? theme.colors.tint : theme.colors.text }]}>Speed</Text>
+                <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} onPress={isSegmentMode ? handleSegmentSpeedChange : () => setShowSpeedSlider(!showSpeedSlider)}>
+                  <MaterialIcons name="speed" size={20} color={(isSegmentMode ? showSegmentSpeedSlider : showSpeedSlider) ? theme.colors.tint : theme.colors.text} />
+                  <Text style={[styles.controlButtonText, { color: (isSegmentMode ? showSegmentSpeedSlider : showSpeedSlider) ? theme.colors.tint : theme.colors.text }]}>Speed</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.controlButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} onPress={handleLoopToggle}>
                   <MaterialIcons name="repeat" size={20} color={isLooping ? theme.colors.tint : theme.colors.text} />
                   <Text style={[styles.controlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>loop step</Text>
                 </TouchableOpacity>
+                <TouchableOpacity 
+                  style={[
+                    styles.controlButton, 
+                    { 
+                      backgroundColor: isValidForRecording ? theme.colors.tint : theme.colors.background, 
+                      borderColor: isValidForRecording ? theme.colors.tint : theme.colors.border 
+                    }
+                  ]} 
+                  onPress={handleStartRecording}
+                  disabled={!isValidForRecording}
+                >
+                  <MaterialIcons 
+                    name="fiber-manual-record" 
+                    size={20} 
+                    color={isValidForRecording ? theme.colors.palette.neutral100 : theme.colors.textDim} 
+                  />
+                  <Text style={[
+                    styles.controlButtonText, 
+                    { color: isValidForRecording ? theme.colors.palette.neutral100 : theme.colors.textDim }
+                  ]}>
+                    Record
+                  </Text>
+                </TouchableOpacity>
+                
+                {isSegmentMode && (
+                  <TouchableOpacity 
+                    style={[
+                      styles.controlButton, 
+                      { 
+                        backgroundColor: theme.colors.error, 
+                        borderColor: theme.colors.error 
+                      }
+                    ]} 
+                    onPress={handleExitSegmentMode}
+                  >
+                    <MaterialIcons 
+                      name="close" 
+                      size={20} 
+                      color={theme.colors.palette.neutral100} 
+                    />
+                    <Text style={[
+                      styles.controlButtonText, 
+                      { color: theme.colors.palette.neutral100 }
+                    ]}>
+                      Exit Segment
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               {/* Speed Slider */}
@@ -474,12 +978,31 @@ export const DesktopLearningPlaygroundScreen = () => {
                 </View>
               )}
 
+              {/* Segment Speed Slider */}
+              {showSegmentSpeedSlider && isSegmentMode && (
+                <View style={[styles.speedContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+                  <Text style={[styles.speedLabel, { color: theme.colors.text }]}>Segment Speed: {segmentPlaybackRate.toFixed(2)}x</Text>
+                  <Slider
+                    style={{ width: '100%', height: 40 }}
+                    minimumValue={0.5}
+                    maximumValue={2.0}
+                    value={segmentPlaybackRate}
+                    onValueChange={handleSegmentSpeedSliderChange}
+                    minimumTrackTintColor={theme.colors.tint}
+                    maximumTrackTintColor={theme.colors.border}
+                    thumbTintColor={theme.colors.tint}
+                  />
+                </View>
+              )}
+
               {/* Timeline Bar */}
               <View style={styles.timelineContainer}>
                 <View style={[styles.timelineBar, { backgroundColor: theme.colors.border }]}>
                   {stepInfo.map((step, idx) => {
                     const percent = (step.startSeconds / videoDuration) * 100;
                     const isActive = idx === currentStep;
+                    const isSelected = selectedSteps.includes(idx);
+                    
                     return (
                       <TouchableOpacity
                         key={idx}
@@ -487,11 +1010,30 @@ export const DesktopLearningPlaygroundScreen = () => {
                         style={[
                           styles.timelineStep,
                           { left: `${percent}%` },
-                          { backgroundColor: isActive ? theme.colors.tint : theme.colors.background },
-                          { borderColor: isActive ? theme.colors.tint : theme.colors.border }
+                          { 
+                            backgroundColor: isSelected 
+                              ? theme.colors.tint 
+                              : isActive 
+                                ? theme.colors.tint + '80' 
+                                : theme.colors.background 
+                          },
+                          { 
+                            borderColor: isSelected 
+                              ? theme.colors.tint 
+                              : isActive 
+                                ? theme.colors.tint 
+                                : theme.colors.border 
+                          }
                         ]}
                       >
-                        <Text style={[styles.timelineStepText, { color: isActive ? theme.colors.palette.neutral100 : theme.colors.text }]}>
+                        <Text style={[
+                          styles.timelineStepText, 
+                          { 
+                            color: isSelected || isActive 
+                              ? theme.colors.palette.neutral100 
+                              : theme.colors.text 
+                          }
+                        ]}>
                           {idx + 1}
                         </Text>
                       </TouchableOpacity>
@@ -503,21 +1045,87 @@ export const DesktopLearningPlaygroundScreen = () => {
 
             {/* Steps List Panel */}
             <View style={[styles.panel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border, flex: 1 }]}>
-              <Text style={[styles.panelTitle, { color: theme.colors.text }]}>Dance Steps</Text>
+              <View style={{ marginBottom: 16 }}>
+                <Text style={[styles.panelTitle, { color: theme.colors.text }]}>Dance Steps</Text>
+                
+                {/* Selection Status */}
+                {selectedSteps.length > 0 && (
+                  <View style={{
+                    backgroundColor: theme.colors.palette.neutral100,
+                    borderRadius: 8,
+                    padding: 12,
+                    marginTop: 8,
+                  }}>
+                    <Text style={{ color: theme.colors.text, fontSize: 14, fontWeight: '600', marginBottom: 4 }}>
+                      Selected: {selectedSteps.length} steps ({totalDuration.toFixed(1)}s)
+                    </Text>
+                    {!isConsecutive && (
+                      <Text style={{ color: theme.colors.error, fontSize: 12 }}>
+                        ⚠️ Please select consecutive steps only
+                      </Text>
+                    )}
+                    {totalDuration < 5 && (
+                      <Text style={{ color: theme.colors.error, fontSize: 12 }}>
+                        ⚠️ Minimum 5 seconds required
+                      </Text>
+                    )}
+                    {isValidForRecording && (
+                      <Text style={{ color: theme.colors.success, fontSize: 12 }}>
+                        ✅ Ready to record!
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
+              
               <ScrollView style={styles.stepsList} showsVerticalScrollIndicator={false}>
                 {stepInfo.map((step, idx) => {
                   const isActive = idx === currentStep;
+                  const isSelected = selectedSteps.includes(idx);
+                  
                   return (
                     <View
                       key={idx}
                       style={[
                         styles.stepCard,
-                        { backgroundColor: isActive ? theme.colors.tint + '20' : theme.colors.background },
-                        { borderColor: isActive ? theme.colors.tint : theme.colors.border }
+                        { 
+                          backgroundColor: isSelected 
+                            ? theme.colors.tint + '20' 
+                            : isActive 
+                              ? theme.colors.tint + '10' 
+                              : theme.colors.background 
+                        },
+                        { 
+                          borderColor: isSelected 
+                            ? theme.colors.tint 
+                            : isActive 
+                              ? theme.colors.tint 
+                              : theme.colors.border 
+                        }
                       ]}
                     >
                       <View style={styles.stepHeader}>
                         <View style={styles.stepInfo}>
+                          {/* Checkbox */}
+                          <TouchableOpacity
+                            onPress={() => handleStepToggle(idx)}
+                            style={{
+                              width: 20,
+                              height: 20,
+                              borderRadius: 4,
+                              borderWidth: 2,
+                              borderColor: isSelected ? theme.colors.tint : theme.colors.border,
+                              backgroundColor: isSelected ? theme.colors.tint : 'transparent',
+                              marginRight: 12,
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                            }}
+                          >
+                            {isSelected && (
+                              <MaterialIcons name="check" size={14} color={theme.colors.palette.neutral100} />
+                            )}
+                          </TouchableOpacity>
+                          
                           <View style={[styles.stepBadge, { backgroundColor: theme.colors.tint }]}>
                             <Text style={[styles.stepBadgeText, { color: theme.colors.palette.neutral100 }]}>Step {idx + 1}</Text>
                           </View>
@@ -588,8 +1196,15 @@ export const DesktopLearningPlaygroundScreen = () => {
           <View style={[styles.cameraPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
             {/* Camera Header */}
             <View style={[styles.cameraHeader, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-              <Text style={[styles.cameraTitle, { color: theme.colors.text }]}>Practice Mirror</Text>
-              <Text style={[styles.cameraSubtitle, { color: theme.colors.textDim }]}>(For AI Coaching)</Text>
+              <Text style={[styles.cameraTitle, { color: theme.colors.text }]}>
+                {isSegmentMode ? 'Practice Recording' : 'Practice Mirror'}
+              </Text>
+              <Text style={[styles.cameraSubtitle, { color: theme.colors.textDim }]}>
+                {isSegmentMode 
+                  ? `Steps ${selectedSteps[0] + 1}-${selectedSteps[selectedSteps.length - 1] + 1} (${(segmentEndTime - segmentStartTime).toFixed(1)}s)`
+                  : '(For AI Coaching)'
+                }
+              </Text>
             </View>
 
             {/* Camera Feed */}
@@ -618,6 +1233,18 @@ export const DesktopLearningPlaygroundScreen = () => {
                       }}
                     />
                   )}
+                  
+                  {/* Recording Overlay */}
+                  {isRecording && (
+                    <View style={styles.recordingOverlay}>
+                      <View style={styles.recordingIndicator}>
+                        <MaterialIcons name="fiber-manual-record" size={24} color="red" />
+                        <Text style={styles.recordingTimer}>
+                          {formatTime(recordingTime)}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
                 </View>
               ) : (
                 <View style={styles.cameraPlaceholder}>
@@ -634,23 +1261,170 @@ export const DesktopLearningPlaygroundScreen = () => {
 
             {/* Camera Controls */}
             <View style={styles.cameraControls}>
-              <TouchableOpacity
-                style={[styles.cameraButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
-                onPress={() => setIsCameraMirrored(m => !m)}
-              >
-                <Text style={[styles.cameraButtonText, { color: theme.colors.text }]}>Mirror</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.cameraButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
-                onPress={() => setIsCameraPaused(p => !p)}
-              >
-                <Text style={[styles.cameraButtonText, { color: theme.colors.text }]}>
-                  {isCameraPaused ? 'Turn On Video' : 'Turn Off Video'}
-                </Text>
-              </TouchableOpacity>
+              {isSegmentMode ? (
+                // Recording Controls
+                <>
+                  {!isRecording ? (
+                    <TouchableOpacity
+                      style={[styles.cameraButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
+                      onPress={startRecording}
+                    >
+                      <MaterialIcons name="fiber-manual-record" size={20} color={theme.colors.palette.neutral100} />
+                      <Text style={[styles.cameraButtonText, { color: theme.colors.palette.neutral100 }]}>Start Recording</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.cameraButton, { backgroundColor: theme.colors.error, borderColor: theme.colors.error }]}
+                      onPress={stopRecording}
+                    >
+                      <MaterialIcons name="stop" size={20} color={theme.colors.palette.neutral100} />
+                      <Text style={[styles.cameraButtonText, { color: theme.colors.palette.neutral100 }]}>Stop Recording</Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              ) : (
+                // Regular Camera Controls
+                <>
+                  <TouchableOpacity
+                    style={[styles.cameraButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+                    onPress={() => setIsCameraMirrored(m => !m)}
+                  >
+                    <Text style={[styles.cameraButtonText, { color: theme.colors.text }]}>Mirror</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.cameraButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+                    onPress={() => setIsCameraPaused(p => !p)}
+                  >
+                    <Text style={[styles.cameraButtonText, { color: theme.colors.text }]}>
+                      {isCameraPaused ? 'Turn On Video' : 'Turn Off Video'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           </View>
         </View>
+
+        {/* Comparison Modal */}
+        {showComparison && (
+          <View style={styles.comparisonModalOverlay}>
+            <View style={[styles.comparisonModal, { backgroundColor: theme.colors.background }]}>
+              {/* Modal Header */}
+              <View style={[styles.comparisonModalHeader, { borderBottomColor: theme.colors.border }]}>
+                <View style={styles.comparisonModalTitleContainer}>
+                  <Text style={[styles.comparisonModalTitle, { color: theme.colors.text }]}>
+                    Practice Comparison
+                  </Text>
+                  <Text style={[styles.comparisonModalSubtitle, { color: theme.colors.textDim }]}>
+                    Steps {selectedSteps[0] + 1}-{selectedSteps[selectedSteps.length - 1] + 1}
+                  </Text>
+                </View>
+                
+                {/* Header Controls */}
+                <View style={styles.headerControlsContainer}>
+                  {/* Speed Control */}
+                  <View style={styles.headerSpeedContainer}>
+                    <Text style={[styles.headerSpeedLabel, { color: theme.colors.textDim }]}>
+                      Speed: {comparisonPlaybackRate.toFixed(2)}x
+                    </Text>
+                    <Slider
+                      style={{ width: 120, height: 30 }}
+                      minimumValue={0.25}
+                      maximumValue={2.0}
+                      value={comparisonPlaybackRate}
+                      onValueChange={handleComparisonSpeedChange}
+                      minimumTrackTintColor={theme.colors.tint}
+                      maximumTrackTintColor={theme.colors.border}
+                      thumbTintColor={theme.colors.tint}
+                    />
+                  </View>
+                  
+                  {/* Action Buttons */}
+                  <View style={styles.headerButtonsContainer}>
+                    <TouchableOpacity
+                      style={[styles.headerButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
+                      onPress={isComparisonPlaying ? handlePauseBothVideos : handlePlayBothVideos}
+                    >
+                      <MaterialIcons 
+                        name={isComparisonPlaying ? "pause" : "play-arrow"} 
+                        size={16} 
+                        color={theme.colors.palette.neutral100} 
+                      />
+                      <Text style={[styles.headerButtonText, { color: theme.colors.palette.neutral100 }]}>
+                        {isComparisonPlaying ? 'Pause' : 'Play'}
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={[styles.headerButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+                      onPress={handleRetake}
+                    >
+                      <MaterialIcons name="refresh" size={16} color={theme.colors.text} />
+                      <Text style={[styles.headerButtonText, { color: theme.colors.text }]}>Retake</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={[styles.headerButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}
+                      onPress={handleCloseComparison}
+                    >
+                      <MaterialIcons name="close" size={16} color={theme.colors.text} />
+                      <Text style={[styles.headerButtonText, { color: theme.colors.text }]}>Close</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+
+              {/* Video Comparison Container */}
+              <View style={styles.comparisonModalContent}>
+                {/* Reference Video */}
+                <View style={styles.comparisonVideoSection}>
+                  <Text style={[styles.comparisonVideoLabel, { color: theme.colors.text }]}>Reference</Text>
+                  <View style={styles.comparisonVideoFrame}>
+                    <Video
+                      ref={(ref) => setReferenceVideoRef(ref)}
+                      source={{ uri: breakdownData.playable_video_url }}
+                      style={styles.comparisonModalVideo}
+                      resizeMode={ResizeMode.COVER}
+                      shouldPlay={false}
+                      isMuted={false}
+                      useNativeControls={false}
+                      onPlaybackStatusUpdate={handleReferenceVideoStatusUpdate}
+                      onLoad={() => {
+                        // Seek to segment start
+                        if (referenceVideoRef) {
+                          referenceVideoRef.setPositionAsync(segmentStartTime * 1000)
+                        }
+                      }}
+                    />
+                  </View>
+                </View>
+
+                {/* User Recording */}
+                <View style={styles.comparisonVideoSection}>
+                  <Text style={[styles.comparisonVideoLabel, { color: theme.colors.text }]}>Your Practice</Text>
+                  <View style={styles.comparisonVideoFrame}>
+                    {userRecordingUrl && (
+                      <Video
+                        ref={(ref) => setUserVideoRef(ref)}
+                        source={{ uri: userRecordingUrl }}
+                        style={styles.comparisonModalVideo}
+                        resizeMode={ResizeMode.COVER}
+                        shouldPlay={false}
+                        isMuted={true}
+                        useNativeControls={false}
+                        onPlaybackStatusUpdate={handleUserVideoStatusUpdate}
+                      />
+                    )}
+                  </View>
+                </View>
+              </View>
+
+
+
+
+            </View>
+          </View>
+        )}
       </GestureHandlerRootView>
     </Screen>
   )
@@ -717,7 +1491,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 20,
+    
   },
   controlButton: {
     flex: 1,
@@ -747,7 +1521,7 @@ const styles = StyleSheet.create({
   },
   timelineContainer: {
     height: 48,
-    marginVertical: 16,
+    marginBottom: 16,
     position: 'relative',
   },
   timelineBar: {
@@ -932,5 +1706,209 @@ const styles = StyleSheet.create({
   cameraButtonText: {
     fontWeight: '600',
     fontSize: 14,
+  },
+  // Comparison Interface Styles
+  comparisonContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    padding: 16,
+  },
+  comparisonPanel: {
+    flex: 1,
+    gap: 8,
+  },
+  comparisonLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  comparisonVideoContainer: {
+    flex: 1,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  comparisonVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  comparisonControls: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 16,
+    justifyContent: 'center',
+  },
+  comparisonButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  comparisonButtonText: {
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  // Recording Overlay Styles
+  recordingOverlay: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 10,
+  },
+  recordingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  recordingTimer: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  // Comparison Modal Styles
+  comparisonModalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+    padding: 16,
+  },
+  comparisonModal: {
+    borderRadius: 16,
+    width: '95%',
+    maxWidth: 1400,
+    height: '95%',
+    maxHeight: 1000,
+    overflow: 'scroll',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  comparisonModalHeader: {
+    padding: 24,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  comparisonModalTitleContainer: {
+    alignItems: 'flex-start',
+  },
+  comparisonModalTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  comparisonModalSubtitle: {
+    fontSize: 18,
+    fontWeight: '500',
+  },
+  comparisonModalContent: {
+    flex: 1,
+    flexDirection: 'row',
+    padding: 24,
+    gap: 24,
+  },
+  comparisonVideoSection: {
+    flex: 1,
+    gap: 16,
+  },
+  comparisonVideoLabel: {
+    fontSize: 20,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  comparisonVideoFrame: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    minHeight: 700,
+    height: 700,
+  },
+  comparisonModalVideo: {
+    width: '100%',
+    height: '100%',
+  },
+  comparisonModalControls: {
+    flexDirection: 'row',
+    gap: 20,
+    padding: 24,
+    justifyContent: 'center',
+    borderTopWidth: 1,
+  },
+  comparisonModalButton: {
+    flex: 1,
+    maxWidth: 180,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  comparisonModalButtonText: {
+    fontWeight: '600',
+    fontSize: 18,
+  },
+  comparisonSpeedContainer: {
+    padding: 20,
+    borderTopWidth: 1,
+  },
+  comparisonSpeedLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  headerSpeedContainer: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerSpeedLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  headerControlsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 20,
+  },
+  headerButtonsContainer: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  headerButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  headerButtonText: {
+    fontWeight: '600',
+    fontSize: 12,
   },
 }) 
