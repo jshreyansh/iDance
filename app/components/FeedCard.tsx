@@ -7,6 +7,8 @@ import { likeSession, unlikeSession, getSessionLikes } from '@/infra/api/endpoin
 import { getToken } from '@/infra/storage/tokenStorage'
 import { AutoImage } from './AutoImage'
 import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
+import { useNavigation } from '@react-navigation/native'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
@@ -45,6 +47,7 @@ function showToast(message: string) {
 export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const { themed, theme } = useAppTheme()
   const { drawerRef } = useGlobalBottomDrawer()
+  const navigation = useNavigation()
   const [liked, setLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(post.likesCount)
   const [likeLoading, setLikeLoading] = useState(false)
@@ -59,6 +62,20 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const [modalVideoLoading, setModalVideoLoading] = useState(true)
   const videoRef = useRef<Video>(null)
   const modalVideoRef = useRef<Video>(null)
+
+  // Breakdown functionality state variables
+  const [breakdownLoading, setBreakdownLoading] = useState(false)
+  const [screenLoading, setScreenLoading] = useState(false)
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [analysisMessages] = useState([
+    "Analyzing dance moves...",
+    "Breaking down choreography...",
+    "Identifying dance steps...",
+    "Processing movement patterns...",
+    "Creating step-by-step guide...",
+    "Finalizing breakdown..."
+  ])
   
 
 
@@ -157,6 +174,93 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const handleFollowPress = useCallback((user: any) => {
     showToast(`Following ${user.displayName}`)
   }, [])
+
+  // Analysis progress simulation with rotating messages
+  const simulateAnalysisProgress = () => {
+    setAnalysisProgress(0)
+    setAnalysisMessageIndex(0)
+    
+    const progressInterval = setInterval(() => {
+      setAnalysisProgress(prev => {
+        const increment = Math.random() * 8 + 3 // Random increment between 3-11%
+        const newProgress = Math.min(prev + increment, 85) // Never reach 100% until complete
+        
+        if (newProgress >= 85) {
+          clearInterval(progressInterval)
+        }
+        
+        return newProgress
+      })
+    }, 1200)
+
+    const messageInterval = setInterval(() => {
+      setAnalysisMessageIndex(prev => (prev + 1) % analysisMessages.length)
+    }, 2000)
+
+    return { progressInterval, messageInterval }
+  }
+
+  // Handle dance breakdown
+  const handleBreakdown = async () => {
+    try {
+      setBreakdownLoading(true)
+      setScreenLoading(true)
+      
+      // Start progress simulation
+      const { progressInterval, messageInterval } = simulateAnalysisProgress()
+      
+      const token = await getToken()
+      if (!token) {
+        Alert.alert('Error', 'Please login to use this feature')
+        return
+      }
+
+      const videoUrl = getVideoUrl()
+      if (!videoUrl) {
+        Alert.alert('Error', 'No video available for analysis')
+        return
+      }
+
+      const response = await getDanceBreakdown(token, {
+        video_url: videoUrl,
+        target_difficulty: 'beginner',
+        mode: 'manual'
+      })
+
+      // Clear intervals
+      clearInterval(progressInterval)
+      clearInterval(messageInterval)
+      
+      if (response.data.success) {
+        setAnalysisProgress(100)
+        setAnalysisMessageIndex(analysisMessages.length - 1)
+        
+        // Small delay to show completion
+        setTimeout(() => {
+          setScreenLoading(false)
+          setBreakdownLoading(false)
+          
+          // Navigate to Learning Playground with breakdown data
+          ;(navigation as any).navigate('LearningPlayground', { breakdownData: response.data })
+        }, 1000)
+      } else {
+        throw new Error(response.data.error_message || 'Failed to analyze dance')
+      }
+    } catch (error: any) {
+      console.error('Breakdown error:', error)
+      setScreenLoading(false)
+      setBreakdownLoading(false)
+      
+      let errorMessage = 'Failed to analyze dance'
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      Alert.alert('Analysis Failed', errorMessage)
+    }
+  }
 
   return (
     <View style={[
@@ -267,7 +371,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           ))}
         </View>
 
-        {/* Actions Row with Like Button and Count */}
+        {/* Actions Row with Like Button, Count, and Dance Breakdown */}
         <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
           <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
             <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
@@ -275,8 +379,108 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           <TouchableOpacity onPress={handleLikeCountPress}>
             <Text style={[styles.statsText, { color: theme.colors.textDim }]}>{likeCount} likes</Text>
           </TouchableOpacity>
+          
+          {/* Dance Breakdown Button */}
+          {getVideoUrl() && (
+            <TouchableOpacity 
+              onPress={handleBreakdown}
+              disabled={breakdownLoading}
+              style={[styles.breakdownButton, { marginLeft: 16 }]}
+            >
+              <Icon 
+                icon="view" 
+                size={18} 
+                color={breakdownLoading ? theme.colors.textDim : theme.colors.palette.accent500} 
+              />
+              <Text style={[
+                styles.breakdownButtonText, 
+                { 
+                  color: breakdownLoading ? theme.colors.textDim : theme.colors.palette.accent500,
+                  marginLeft: 4
+                }
+              ]}>
+                {breakdownLoading ? "Analyzing..." : "Dance Breakdown"}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
+
+      {/* Screen Loading Modal for Breakdown */}
+      <Modal
+        visible={screenLoading}
+        transparent={true}
+        animationType="fade"
+        statusBarTranslucent={true}
+      >
+        <View style={[styles.screenLoadingOverlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+          <View style={[styles.screenLoadingContent, { 
+            backgroundColor: theme.colors.background,
+            borderRadius: 16,
+            padding: 32,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 8,
+            minWidth: 280,
+            maxWidth: 320,
+          }]}>
+            <ActivityIndicator size="large" color={theme.colors.tint} />
+            
+            <Text style={[styles.screenLoadingTitle, { 
+              color: theme.colors.text,
+              fontSize: 20,
+              fontWeight: 'bold',
+              marginTop: 24,
+              marginBottom: 8,
+              textAlign: 'center',
+            }]}>
+              Analyzing Dance Moves
+            </Text>
+            
+            <Text style={[styles.screenLoadingSubtitle, { 
+              color: theme.colors.textDim,
+              fontSize: 14,
+              textAlign: 'center',
+              marginBottom: 24,
+              lineHeight: 20,
+            }]}>
+              {analysisMessages[analysisMessageIndex]}
+            </Text>
+            
+            <View style={[styles.analysisProgressContainer, { 
+              width: '100%',
+              marginBottom: 16,
+            }]}>
+              <View style={[styles.analysisProgressBarBackground, { 
+                height: 8,
+                backgroundColor: theme.colors.border,
+                borderRadius: 4,
+                overflow: 'hidden',
+              }]}>
+                <View style={[styles.analysisProgressBarFill, { 
+                  height: '100%',
+                  backgroundColor: theme.colors.tint,
+                  width: `${analysisProgress}%`,
+                  borderRadius: 4,
+                }]} />
+              </View>
+              
+              <Text style={[styles.analysisProgressText, { 
+                color: theme.colors.textDim,
+                fontSize: 12,
+                textAlign: 'center',
+                marginTop: 8,
+              }]}>
+                {Math.round(analysisProgress)}% Complete
+              </Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Video Modal */}
       <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
@@ -686,5 +890,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginTop: 8,
     textAlign: 'center',
+  },
+  // Breakdown button styles
+  breakdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'transparent',
+  },
+  breakdownButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  // Screen loading modal styles
+  screenLoadingOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  screenLoadingContent: {
+    // Styles applied inline
+  },
+  screenLoadingTitle: {
+    // Styles applied inline
+  },
+  screenLoadingSubtitle: {
+    // Styles applied inline
+  },
+  analysisProgressContainer: {
+    // Styles applied inline
+  },
+  analysisProgressBarBackground: {
+    // Styles applied inline
+  },
+  analysisProgressBarFill: {
+    // Styles applied inline
+  },
+  analysisProgressText: {
+    // Styles applied inline
   },
 }) 

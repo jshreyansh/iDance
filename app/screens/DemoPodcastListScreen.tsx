@@ -974,7 +974,7 @@ const $ctaSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $ctaButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   backgroundColor: colors.tint,
   paddingVertical: spacing.sm,
-  paddingHorizontal: spacing.xg,
+  paddingHorizontal: spacing.xl,
   borderRadius: 12,
   alignItems: 'center',
 })

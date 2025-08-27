@@ -12,6 +12,7 @@ import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
+import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 
 interface Challenge {
   _id: string
@@ -153,6 +154,23 @@ export const ChallengeRecordScreen = () => {
   const modalVideoRef = useRef<Video>(null)
   const [showAlreadySubmittedModal, setShowAlreadySubmittedModal] = useState(false)
 
+  // Breakdown functionality state
+  const [breakdownLoading, setBreakdownLoading] = useState(false)
+  const [screenLoading, setScreenLoading] = useState(false)
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+
+  // Analysis loading messages
+  const analysisMessages = [
+    "Understanding the Beats",
+    "Understanding the Rhythm", 
+    "Breaking into Steps",
+    "Give me a little more time",
+    "Analyzing Movement Patterns",
+    "Processing Dance Flow",
+    "Almost Ready..."
+  ]
+
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
     _id: "688b1d4b0530c43b55cb76e5",
@@ -162,6 +180,95 @@ export const ChallengeRecordScreen = () => {
       participants: 1247,
       averageScore: 78,
       timeRemaining: "2 days left"
+    }
+  }
+
+  // Analysis progress simulation with rotating messages
+  const simulateAnalysisProgress = () => {
+    setAnalysisProgress(0)
+    setAnalysisMessageIndex(0)
+    
+    const progressInterval = setInterval(() => {
+      setAnalysisProgress(prev => {
+        const increment = Math.random() * 8 + 3 // Random increment between 3-11%
+        const newProgress = Math.min(prev + increment, 85) // Never reach 100% until complete
+        
+        if (newProgress >= 85) {
+          clearInterval(progressInterval)
+        }
+        
+        return newProgress
+      })
+    }, 1200)
+
+    const messageInterval = setInterval(() => {
+      setAnalysisMessageIndex(prev => (prev + 1) % analysisMessages.length)
+    }, 2500)
+    
+    return { progressInterval, messageInterval }
+  }
+
+  // Handle breakdown functionality
+  const handleBreakdown = async () => {
+    if (!challengeData.demoVideoURL) {
+      Alert.alert('Error', 'No challenge video available for breakdown')
+      return
+    }
+
+    let progressInterval: NodeJS.Timeout | null = null
+    let messageInterval: NodeJS.Timeout | null = null
+    
+    setBreakdownLoading(true)
+    setScreenLoading(true)
+    const intervals = simulateAnalysisProgress()
+    progressInterval = intervals.progressInterval
+    messageInterval = intervals.messageInterval
+    
+    try {
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        Alert.alert("Error", "Please log in to use this feature")
+        setBreakdownLoading(false)
+        return
+      }
+      
+      const response = await getDanceBreakdown(token, {
+        video_url: challengeData.demoVideoURL,
+        mode: "manual",
+        target_difficulty: "beginner"
+      })
+      
+      if (response.data.success) {
+        // Complete the progress
+        setAnalysisProgress(100)
+        
+        // Small delay to show completion before navigation
+        setTimeout(() => {
+          // Navigate to LearningPlayground with the breakdown data
+          ;(navigation as any).navigate("LearningPlayground", {
+            breakdownData: response.data
+          })
+        }, 800)
+      } else {
+        Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
+      }
+    } catch (error: any) {
+      console.error("Dance breakdown error:", error)
+      Alert.alert(
+        "Analysis Failed", 
+        error.response?.data?.message || error.message || "Failed to analyze the video"
+      )
+    } finally {
+      // Clean up intervals
+      if (progressInterval) clearInterval(progressInterval)
+      if (messageInterval) clearInterval(messageInterval)
+      
+      setTimeout(() => {
+        setBreakdownLoading(false)
+        setScreenLoading(false)
+        setAnalysisProgress(0)
+        setAnalysisMessageIndex(0)
+      }, 1000)
     }
   }
 
@@ -748,10 +855,10 @@ export const ChallengeRecordScreen = () => {
               Submit and get your score
             </Text>
             
-              {/* Two Main Action Buttons */}
+              {/* Three Main Action Buttons */}
               <View style={styles.mainActionButtons}>
                 {/* Record & Compare Button */}
-            <TouchableOpacity 
+            {/* <TouchableOpacity 
                   style={[
                     styles.actionButton, 
                     styles.recordCompareButton,
@@ -766,7 +873,7 @@ export const ChallengeRecordScreen = () => {
                   ]}>
                     Practice
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
             
                 {/* Add Submission Video Button */}
               <TouchableOpacity 
@@ -783,6 +890,25 @@ export const ChallengeRecordScreen = () => {
                     { color: theme.colors.tint }
                   ]}>
                     Add Submission Video
+                </Text>
+              </TouchableOpacity>
+
+                {/* BreakDown Button */}
+              <TouchableOpacity 
+                  style={[
+                    styles.actionButton, 
+                    styles.breakdownButton,
+                    { borderColor: theme.colors.palette.neutral300, backgroundColor: theme.colors.palette.neutral200 }
+                  ]}
+                onPress={handleBreakdown}
+                disabled={breakdownLoading}
+              >
+                  <MaterialIcons name="analytics" size={20} color={theme.colors.text} />
+                  <Text style={[
+                    styles.actionButtonText, 
+                    { color: theme.colors.text }
+                  ]}>
+                    {breakdownLoading ? "Analyzing..." : "Dance Breakdown"}
                 </Text>
               </TouchableOpacity>
               </View>
@@ -1287,7 +1413,7 @@ export const ChallengeRecordScreen = () => {
         ]}>
           <View style={styles.stickyButtonsWrapper}>
             {/* Record & Compare Button */}
-            <TouchableOpacity 
+            {/* <TouchableOpacity 
               style={[
                 styles.stickyActionButton, 
                 styles.stickyRecordButton,
@@ -1302,7 +1428,7 @@ export const ChallengeRecordScreen = () => {
               ]}>
                 Practice
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
 
             {/* Add Submission Video Button */}
             <TouchableOpacity 
@@ -1324,9 +1450,110 @@ export const ChallengeRecordScreen = () => {
                 Add Video
               </Text>
             </TouchableOpacity>
+
+            {/* BreakDown Button */}
+            <TouchableOpacity 
+              style={[
+                styles.stickyActionButton, 
+                styles.stickyBreakdownButton,
+                { 
+                  borderColor: theme.colors.palette.neutral300, 
+                  backgroundColor: theme.colors.palette.neutral200 
+                }
+              ]}
+              onPress={handleBreakdown}
+              disabled={breakdownLoading}
+            >
+              <MaterialIcons name="analytics" size={20} color={theme.colors.text} />
+              <Text style={[
+                styles.stickyButtonText, 
+                { color: theme.colors.text }
+              ]}>
+                {breakdownLoading ? "Analyzing..." : "Dance Breakdown"}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       )}
+
+      {/* Screen Loading Modal for Breakdown */}
+      <Modal
+        visible={screenLoading}
+        transparent={true}
+        animationType="fade"
+        statusBarTranslucent={true}
+      >
+        <View style={[styles.screenLoadingOverlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+          <View style={[styles.screenLoadingContent, { 
+            backgroundColor: theme.colors.background,
+            borderRadius: 16,
+            padding: 32,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 8,
+            minWidth: 280,
+            maxWidth: 320,
+          }]}>
+            <ActivityIndicator size="large" color={theme.colors.tint} />
+            <Text style={[styles.screenLoadingTitle, { 
+              color: theme.colors.text,
+              fontSize: 18,
+              fontWeight: 'bold',
+              marginTop: 16,
+              textAlign: 'center',
+            }]}>
+              {analysisMessages[analysisMessageIndex]}
+            </Text>
+            
+            {/* Progress Bar */}
+            <View style={[styles.analysisProgressContainer, { 
+              width: '100%',
+              marginVertical: 16,
+            }]}>
+              <View style={[styles.analysisProgressBarBackground, { 
+                width: '100%',
+                height: 12,
+                backgroundColor: theme.colors.palette.neutral300,
+                borderRadius: 6,
+                overflow: 'hidden',
+              }]}>
+                <View 
+                  style={[
+                    styles.analysisProgressBarFill, { 
+                      height: '100%',
+                      backgroundColor: theme.colors.tint,
+                      borderRadius: 6,
+                      width: `${analysisProgress}%`
+                    }
+                  ]} 
+                />
+              </View>
+              <Text style={[styles.analysisProgressText, { 
+                color: theme.colors.text,
+                fontSize: 14,
+                fontWeight: '600',
+                textAlign: 'center',
+                marginTop: 4,
+              }]}>
+                {Math.round(analysisProgress)}%
+              </Text>
+            </View>
+            
+            <Text style={[styles.screenLoadingSubtitle, { 
+              color: theme.colors.textDim,
+              fontSize: 14,
+              marginTop: 4,
+              textAlign: 'center',
+            }]}>
+              This may take a few moments
+            </Text>
+          </View>
+        </View>
+      </Modal>
 
       {/* Animated Loading Screen - Rendered at root level */}
       <AnimatedLoadingScreen
@@ -2321,5 +2548,38 @@ const styles = StyleSheet.create({
   mobileSubmissionsTitle: {
     fontSize: 16,
     marginBottom: 12,
+  },
+  breakdownButton: {
+    // Styles for the BreakDown button
+  },
+  stickyBreakdownButton: {
+    // Styles for the BreakDown button in sticky buttons
+  },
+  // Screen loading modal styles
+  screenLoadingOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  screenLoadingContent: {
+    // Styles applied inline
+  },
+  screenLoadingTitle: {
+    // Styles applied inline
+  },
+  screenLoadingSubtitle: {
+    // Styles applied inline
+  },
+  analysisProgressContainer: {
+    // Styles applied inline
+  },
+  analysisProgressBarBackground: {
+    // Styles applied inline
+  },
+  analysisProgressBarFill: {
+    // Styles applied inline
+  },
+  analysisProgressText: {
+    // Styles applied inline
   },
 }) 

@@ -1,11 +1,14 @@
 import React, { useState, useRef } from 'react'
-import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform, useWindowDimensions } from 'react-native'
+import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform, useWindowDimensions, Alert } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { Challenge } from '@/types/challenge.types'
 import { Video, ResizeMode } from 'expo-av'
 import { MaterialIcons } from '@expo/vector-icons'
+import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
+import { getToken } from '@/infra/storage/tokenStorage'
+import { useNavigation } from '@react-navigation/native'
 
 
 export interface ChallengeCardProps {
@@ -16,6 +19,7 @@ export interface ChallengeCardProps {
 
 export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress, onTryChallenge }) => {
   const { themed, theme } = useAppTheme()
+  const navigation = useNavigation()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
   const isMobile = width < 768
@@ -32,6 +36,20 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   const [videoLoading, setVideoLoading] = useState(true)
   const videoRef = useRef<Video>(null)
   const modalVideoRef = useRef<Video>(null)
+
+  // Breakdown functionality state variables
+  const [breakdownLoading, setBreakdownLoading] = useState(false)
+  const [screenLoading, setScreenLoading] = useState(false)
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [analysisMessages] = useState([
+    "Analyzing dance moves...",
+    "Breaking down choreography...",
+    "Identifying dance steps...",
+    "Processing movement patterns...",
+    "Creating step-by-step guide...",
+    "Finalizing breakdown..."
+  ])
 
   // Get the video URL to use
   const getVideoUrl = () => {
@@ -97,6 +115,87 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   }
 
   const status = getChallengeStatus(challenge)
+
+  // Analysis progress simulation with rotating messages
+  const simulateAnalysisProgress = () => {
+    setAnalysisProgress(0)
+    setAnalysisMessageIndex(0)
+    
+    const progressInterval = setInterval(() => {
+      setAnalysisProgress(prev => {
+        const increment = Math.random() * 8 + 3 // Random increment between 3-11%
+        const newProgress = Math.min(prev + increment, 85) // Never reach 100% until complete
+        
+        if (newProgress >= 85) {
+          clearInterval(progressInterval)
+        }
+        
+        return newProgress
+      })
+    }, 1200)
+
+    const messageInterval = setInterval(() => {
+      setAnalysisMessageIndex(prev => (prev + 1) % analysisMessages.length)
+    }, 2000)
+
+    return { progressInterval, messageInterval }
+  }
+
+  // Handle dance breakdown
+  const handleBreakdown = async () => {
+    try {
+      setBreakdownLoading(true)
+      setScreenLoading(true)
+      
+      // Start progress simulation
+      const { progressInterval, messageInterval } = simulateAnalysisProgress()
+      
+      const token = await getToken()
+      if (!token) {
+        Alert.alert('Error', 'Please login to use this feature')
+        return
+      }
+
+      const response = await getDanceBreakdown(token, {
+        video_url: challenge.demoVideoURL,
+        target_difficulty: 'beginner',
+        mode: 'manual'
+      })
+
+      // Clear intervals
+      clearInterval(progressInterval)
+      clearInterval(messageInterval)
+      
+      if (response.data.success) {
+        setAnalysisProgress(100)
+        setAnalysisMessageIndex(analysisMessages.length - 1)
+        
+        // Small delay to show completion
+        setTimeout(() => {
+          setScreenLoading(false)
+          setBreakdownLoading(false)
+          
+          // Navigate to Learning Playground with breakdown data
+          ;(navigation as any).navigate('LearningPlayground', { breakdownData: response.data })
+        }, 1000)
+      } else {
+        throw new Error(response.data.error_message || 'Failed to analyze dance')
+      }
+    } catch (error: any) {
+      console.error('Breakdown error:', error)
+      setScreenLoading(false)
+      setBreakdownLoading(false)
+      
+      let errorMessage = 'Failed to analyze dance'
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      Alert.alert('Analysis Failed', errorMessage)
+    }
+  }
 
   return (
     <TouchableOpacity 
@@ -188,14 +287,27 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                 </View>
               </View>
               
-              {/* Try Button */}
-              <TouchableOpacity 
-                style={[styles.desktopTryButton, { backgroundColor: theme.colors.tint }]}
-                onPress={() => onTryChallenge?.(challenge)}
-              >
-                <Icon icon="heart" size={16} color={theme.colors.text} />
-                <Text text="Try Challenge" style={[styles.desktopTryButtonText, { color: theme.colors.text }]} />
-              </TouchableOpacity>
+              {/* Action Buttons Row */}
+              <View style={styles.desktopActionButtonsRow}>
+                {/* Try Button */}
+                <TouchableOpacity 
+                  style={[styles.desktopTryButton, { backgroundColor: theme.colors.tint }]}
+                  onPress={() => onTryChallenge?.(challenge)}
+                >
+                  <Icon icon="heart" size={16} color={theme.colors.text} />
+                  <Text text="Try Challenge" style={[styles.desktopTryButtonText, { color: theme.colors.text }]} />
+                </TouchableOpacity>
+                
+                {/* Dance Breakdown Button */}
+                <TouchableOpacity 
+                  style={[styles.desktopBreakdownButton, { backgroundColor: theme.colors.palette.accent500 }]}
+                  onPress={handleBreakdown}
+                  disabled={breakdownLoading}
+                >
+                  <Icon icon="view" size={16} color={theme.colors.palette.neutral100} />
+                  <Text text={breakdownLoading ? "Analyzing..." : "Dance Breakdown"} style={[styles.desktopBreakdownButtonText, { color: theme.colors.palette.neutral100 }]} />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         ) : (
@@ -328,29 +440,129 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                 </View>
               </View>
 
-              {/* Try Button */}
-              <TouchableOpacity 
-                style={[
-                  styles.tryButtonSmall, 
-                  { backgroundColor: theme.colors.tint },
-                  isMobile && styles.mobileTryButton
-                ]}
-                onPress={() => onTryChallenge?.(challenge)}
-              >
-                <Icon icon="heart" size={isMobile ? 12 : 14} color={theme.colors.text} />
-                <Text 
-                  text="Try" 
+              {/* Action Buttons Row */}
+              <View style={[styles.mobileActionButtonsRow, isMobile && styles.mobileActionButtonsRowMobile]}>
+                {/* Try Button */}
+                <TouchableOpacity 
                   style={[
-                    styles.tryButtonText, 
-                    { color: theme.colors.text },
-                    isMobile && styles.mobileTryButtonText
-                  ]} 
-                />
-              </TouchableOpacity>
+                    styles.tryButtonSmall, 
+                    { backgroundColor: theme.colors.tint },
+                    isMobile && styles.mobileTryButton
+                  ]}
+                  onPress={() => onTryChallenge?.(challenge)}
+                >
+                  <Icon icon="heart" size={isMobile ? 12 : 14} color={theme.colors.text} />
+                  <Text 
+                    text="Try" 
+                    style={[
+                      styles.tryButtonText, 
+                      { color: theme.colors.text },
+                      isMobile && styles.mobileTryButtonText
+                    ]} 
+                  />
+                </TouchableOpacity>
+                
+                {/* Dance Breakdown Button */}
+                <TouchableOpacity 
+                  style={[
+                    styles.breakdownButtonSmall, 
+                    { backgroundColor: theme.colors.palette.accent500 },
+                    isMobile && styles.mobileBreakdownButton
+                  ]}
+                  onPress={handleBreakdown}
+                  disabled={breakdownLoading}
+                >
+                  <Icon icon="view" size={isMobile ? 12 : 14} color={theme.colors.palette.neutral100} />
+                  <Text 
+                    text={breakdownLoading ? "..." : "Breakdown"} 
+                    style={[
+                      styles.breakdownButtonText, 
+                      { color: theme.colors.palette.neutral100 },
+                      isMobile && styles.mobileBreakdownButtonText
+                    ]} 
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         )}
       </View>
+
+      {/* Screen Loading Modal for Breakdown */}
+      <Modal
+        visible={screenLoading}
+        transparent={true}
+        animationType="fade"
+        statusBarTranslucent={true}
+      >
+        <View style={[styles.screenLoadingOverlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+          <View style={[styles.screenLoadingContent, { 
+            backgroundColor: theme.colors.background,
+            borderRadius: 16,
+            padding: 32,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 8,
+            minWidth: 280,
+            maxWidth: 320,
+          }]}>
+            <ActivityIndicator size="large" color={theme.colors.tint} />
+            
+            <Text style={[styles.screenLoadingTitle, { 
+              color: theme.colors.text,
+              fontSize: 20,
+              fontWeight: 'bold',
+              marginTop: 24,
+              marginBottom: 8,
+              textAlign: 'center',
+            }]}>
+              Analyzing Dance Moves
+            </Text>
+            
+            <Text style={[styles.screenLoadingSubtitle, { 
+              color: theme.colors.textDim,
+              fontSize: 14,
+              textAlign: 'center',
+              marginBottom: 24,
+              lineHeight: 20,
+            }]}>
+              {analysisMessages[analysisMessageIndex]}
+            </Text>
+            
+            <View style={[styles.analysisProgressContainer, { 
+              width: '100%',
+              marginBottom: 16,
+            }]}>
+              <View style={[styles.analysisProgressBarBackground, { 
+                height: 8,
+                backgroundColor: theme.colors.border,
+                borderRadius: 4,
+                overflow: 'hidden',
+              }]}>
+                <View style={[styles.analysisProgressBarFill, { 
+                  height: '100%',
+                  backgroundColor: theme.colors.tint,
+                  width: `${analysisProgress}%`,
+                  borderRadius: 4,
+                }]} />
+              </View>
+              
+              <Text style={[styles.analysisProgressText, { 
+                color: theme.colors.textDim,
+                fontSize: 12,
+                textAlign: 'center',
+                marginTop: 8,
+              }]}>
+                {Math.round(analysisProgress)}% Complete
+              </Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Video Modal */}
       {/* Video Modal - Updated to match SessionActivityCard pattern */}
@@ -792,6 +1004,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
+  desktopActionButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
   desktopTryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -800,9 +1017,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     gap: 8,
-    marginTop: 8,
+    flex: 1,
   },
   desktopTryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  desktopBreakdownButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    flex: 1,
+  },
+  desktopBreakdownButtonText: {
     fontSize: 14,
     fontWeight: '600',
   },
@@ -897,6 +1128,64 @@ const styles = StyleSheet.create({
   mobileTryButtonText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  mobileActionButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  mobileActionButtonsRowMobile: {
+    gap: 6,
+  },
+  breakdownButtonSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  mobileBreakdownButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 4,
+    borderRadius: 5,
+    gap: 3,
+  },
+  breakdownButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mobileBreakdownButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  // Screen loading modal styles
+  screenLoadingOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  screenLoadingContent: {
+    // Styles applied inline
+  },
+  screenLoadingTitle: {
+    // Styles applied inline
+  },
+  screenLoadingSubtitle: {
+    // Styles applied inline
+  },
+  analysisProgressContainer: {
+    // Styles applied inline
+  },
+  analysisProgressBarBackground: {
+    // Styles applied inline
+  },
+  analysisProgressBarFill: {
+    // Styles applied inline
+  },
+  analysisProgressText: {
+    // Styles applied inline
   },
   // Large mobile-specific styles (iPhone 14 Pro, etc.)
   largeMobileVideoPreviewSection: {
