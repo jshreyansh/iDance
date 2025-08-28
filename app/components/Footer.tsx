@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { View, ViewStyle, TextStyle, Dimensions, TouchableOpacity, TextInput, Image, ImageStyle } from 'react-native'
-import { MaterialIcons } from '@expo/vector-icons'
+import { View, ViewStyle, TextStyle, Dimensions, TouchableOpacity, TextInput, Image, ImageStyle, Linking, Platform } from 'react-native'
+import { MaterialIcons, FontAwesome } from '@expo/vector-icons'
 
 import { Text } from '@/components/Text'
 import { useAppTheme } from '@/theme/context'
+import { useLogo } from '@/utils/useLogo'
 import type { ThemedStyle } from '@/theme/types'
 
 interface FooterLink {
@@ -32,14 +33,36 @@ const resourceLinks: FooterLink[] = [
   { label: "About Us" },
   { label: "Blog" },
   { label: "Help Center" },
-  { label: "Contact" },
+  { 
+    label: "Contact", 
+    onPress: () => Linking.openURL("mailto:ministryofdance101@gmail.com")
+  },
 ]
 
 const socialLinks = [
-  { icon: "twitter", onPress: () => {} },
-  { icon: "camera-alt", onPress: () => {} }, // Instagram
-  { icon: "play-arrow", onPress: () => {} }, // YouTube
-  { icon: "business", onPress: () => {} }, // LinkedIn
+  { 
+    icon: "instagram", 
+    iconSet: "FontAwesome",
+    label: "Instagram",
+    onPress: () => Linking.openURL("https://www.instagram.com/dansync.ai/")
+  },
+  { 
+    icon: "youtube-play", 
+    iconSet: "FontAwesome",
+    label: "YouTube",
+    onPress: () => Linking.openURL("https://www.youtube.com/@dansyncai")
+  },
+  { 
+    icon: "whatsapp", 
+    iconSet: "FontAwesome",
+    label: "WhatsApp",
+    onPress: () => {
+      const whatsappUrl = Platform.OS === 'web' 
+        ? "https://wa.me/918770026706" 
+        : "whatsapp://send?phone=918770026706"
+      Linking.openURL(whatsappUrl)
+    }
+  },
 ]
 
 export const Footer: React.FC<FooterProps> = ({ style }) => {
@@ -47,6 +70,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
   const { width } = Dimensions.get('window')
   const isDesktop = width >= 1024
   const isTablet = width >= 768 && width < 1024
+  const logoUrl = useLogo()
   
   const [email, setEmail] = useState('')
 
@@ -66,7 +90,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
         <View style={themed($companySection)}>
           <View style={themed($logoSection)}>
             <Image 
-              source={{ uri: "https://tanmay3188.s3.ap-south-1.amazonaws.com/imagepp.png" }}
+              source={{ uri: logoUrl }}
               style={themed($logoImage)}
               resizeMode="contain"
             />
@@ -86,7 +110,11 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
                 style={themed($socialButton)}
                 onPress={social.onPress}
               >
-                <MaterialIcons name={social.icon as any} size={20} color="#ffffff" />
+                {social.iconSet === "FontAwesome" ? (
+                  <FontAwesome name={social.icon as any} size={20} color="#ffffff" />
+                ) : (
+                  <MaterialIcons name={social.icon as any} size={20} color="#ffffff" />
+                )}
               </TouchableOpacity>
             ))}
           </View>
@@ -110,6 +138,29 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
               <Text text={link.label} style={themed($linkText)} />
             </TouchableOpacity>
           ))}
+        </View>
+
+        {/* Contact Section */}
+        <View style={themed($linksSection)}>
+          <Text text="Contact Us" style={themed($sectionTitle)} />
+          <TouchableOpacity 
+            style={themed($linkItem)} 
+            onPress={() => Linking.openURL("tel:+918770026706")}
+          >
+            <View style={themed($contactItem)}>
+              <MaterialIcons name="phone" size={16} color={theme.colors.textDim} />
+              <Text text="+91 8770026706" style={themed($linkText)} />
+            </View>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={themed($linkItem)} 
+            onPress={() => Linking.openURL("mailto:ministryofdance101@gmail.com")}
+          >
+            <View style={themed($contactItem)}>
+              <MaterialIcons name="email" size={16} color={theme.colors.textDim} />
+              <Text text="ministryofdance101@gmail.com" style={themed($linkText)} />
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Newsletter Section */}
@@ -169,7 +220,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
           
           {/* Powered by AI */}
           <View style={themed($poweredBySection)}>
-            <Text text="Powered by AI" style={themed($poweredByText)} />
+            <Text text="Powered by Rhythm and Ai" style={themed($poweredByText)} />
             <View style={themed($statusDot)} />
           </View>
         </View>
@@ -400,4 +451,10 @@ const $statusDot: ThemedStyle<ViewStyle> = ({ colors }) => ({
   height: 8,
   borderRadius: 4,
   backgroundColor: '#10B981',
+})
+
+const $contactItem: ThemedStyle<ViewStyle> = () => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 8,
 }) 
