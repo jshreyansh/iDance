@@ -365,7 +365,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($trustText),
                 isDesktop ? { textAlign: 'left' } : { textAlign: 'left' }
               ]}>
-                2,000+ Actice Dancers • Curated Dance Library 
+                2,000+ Active Dancers • Curated Dance Library 
               </Text>
             </Animated.View>
           </Animated.View>
