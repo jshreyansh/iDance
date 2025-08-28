@@ -16,6 +16,7 @@ import { $styles } from "@/theme/styles"
 import type { Theme, ThemedStyle } from "@/theme/types"
 import { hasValidStringProp } from "@/utils/hasValidStringProp"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
+import { useLogo } from "@/utils/useLogo"
 
 import * as Demos from "./demos"
 import { DrawerIconButton } from "./DrawerIconButton"
@@ -108,6 +109,7 @@ export const DemoShowroomScreen: FC<DemoTabScreenProps<"DemoShowroom">> =
     const params = route.params
 
     const { themed, theme } = useAppTheme()
+    const logoUrl = useLogo()
 
     const toggleDrawer = useCallback(() => {
       if (!open) {
@@ -193,7 +195,7 @@ export const DemoShowroomScreen: FC<DemoTabScreenProps<"DemoShowroom">> =
         renderDrawerContent={() => (
           <View style={themed([$drawer, $drawerInsets])}>
             <View style={themed($logoContainer)}>
-              <Image source={logo} style={$logoImage} />
+              <Image source={{ uri: logoUrl }} style={$logoImage} />
             </View>
             <ListView<DemoListItem["item"]>
               ref={menuRef}

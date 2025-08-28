@@ -478,6 +478,9 @@ export const LearningPlaygroundScreen = () => {
         setUserRecordingUrl(url)
         setRecordingChunks(chunks)
         
+        // Set comparison playback rate to match the segment recording rate
+        setComparisonPlaybackRate(segmentPlaybackRate)
+        
         // Show comparison modal
         setShowComparisonModal(true)
       }
@@ -618,9 +621,16 @@ export const LearningPlaygroundScreen = () => {
     if (!referenceVideoRef || !userVideoRef) return
     
     try {
-      // Set both videos to the same playback rate
+      // Ensure reference video starts at segment start time
+      await referenceVideoRef.setPositionAsync(segmentStartTime * 1000)
+      
+      // Ensure user video starts from the beginning
+      await userVideoRef.setPositionAsync(0)
+      
+      // Set reference video to the comparison rate (matches recording speed)
+      // User video should always play at 1.0x (natural speed of user's performance)
       await referenceVideoRef.setRateAsync(comparisonPlaybackRate, true)
-      await userVideoRef.setRateAsync(comparisonPlaybackRate, true)
+      await userVideoRef.setRateAsync(1.0, true)
       
       // Start both videos simultaneously
       await referenceVideoRef.playAsync()
@@ -628,7 +638,7 @@ export const LearningPlaygroundScreen = () => {
       
       setIsComparisonPlaying(true)
       
-      console.log('Started synchronized playback')
+      console.log('Started synchronized playback from segment start:', segmentStartTime, 'at rate:', comparisonPlaybackRate)
     } catch (error) {
       console.error('Failed to start synchronized playback:', error)
     }
@@ -655,8 +665,9 @@ export const LearningPlaygroundScreen = () => {
     
     if (isComparisonPlaying && referenceVideoRef && userVideoRef) {
       try {
+        // Only adjust reference video speed - user video stays at 1.0x
         await referenceVideoRef.setRateAsync(newRate, true)
-        await userVideoRef.setRateAsync(newRate, true)
+        await userVideoRef.setRateAsync(1.0, true)
       } catch (error) {
         console.error('Failed to change comparison playback rate:', error)
       }
@@ -682,11 +693,12 @@ export const LearningPlaygroundScreen = () => {
         })
         
         // Loop user video back to start (0 seconds)
+        // User video should always play at 1.0x (natural speed)
         if (userVideoRef) {
           userVideoRef.setStatusAsync({
             positionMillis: 0,
             shouldPlay: true,
-            rate: comparisonPlaybackRate,
+            rate: 1.0,
             shouldCorrectPitch: true,
           }).catch((error) => {
             console.error('User video loop failed:', error)
@@ -704,7 +716,7 @@ export const LearningPlaygroundScreen = () => {
         userVideoRef.setStatusAsync({
           positionMillis: 0,
           shouldPlay: true,
-          rate: comparisonPlaybackRate,
+          rate: 1.0,
           shouldCorrectPitch: true,
         }).catch((error) => {
           console.error('User video loop failed:', error)
@@ -717,11 +729,14 @@ export const LearningPlaygroundScreen = () => {
   useEffect(() => {
     if (isRecording && isSegmentMode) {
       const segmentDuration = segmentEndTime - segmentStartTime
-      if (recordingTime >= segmentDuration) {
+      // Adjust recording duration based on segment playback rate
+      // If segment is slowed down (e.g., 0.5x), recording should take twice as long
+      const adjustedDuration = segmentDuration / segmentPlaybackRate
+      if (recordingTime >= adjustedDuration) {
         stopRecording()
       }
     }
-  }, [recordingTime, isRecording, isSegmentMode, segmentStartTime, segmentEndTime])
+  }, [recordingTime, isRecording, isSegmentMode, segmentStartTime, segmentEndTime, segmentPlaybackRate])
 
   // Video control functions
   const handlePlayPause = async () => {
@@ -2941,9 +2956,10 @@ export const LearningPlaygroundScreen = () => {
                         useNativeControls={false}
                         onPlaybackStatusUpdate={handleReferenceVideoStatusUpdate}
                         onLoad={() => {
-                          // Seek to segment start
+                          // Seek to segment start and set the correct playback rate
                           if (referenceVideoRef) {
                             referenceVideoRef.setPositionAsync(segmentStartTime * 1000)
+                            referenceVideoRef.setRateAsync(comparisonPlaybackRate, true)
                           }
                         }}
                       />

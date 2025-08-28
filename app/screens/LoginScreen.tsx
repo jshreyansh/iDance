@@ -17,6 +17,7 @@ import { saveUserData } from '@/infra/storage/tokenStorage'
 import { removeToken, removeUserData } from '@/infra/storage/tokenStorage'
 import { useGoogleAuth } from "@/utils/useGoogleAuth"
 import { useResponsive } from "@/utils/useResponsive"
+import { useLogo } from "@/utils/useLogo"
 import { MaterialIcons } from '@expo/vector-icons'
 import { runGoogleAuthTests } from "@/utils/testGoogleConfig"
 
@@ -28,6 +29,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   const [password, setPassword] = useState("")
   const [isPasswordHidden, setIsPasswordHidden] = useState(true)
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const logoUrl = useLogo()
   const [response, setResponse] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showErrorModal, setShowErrorModal] = useState(false)
@@ -172,7 +174,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
             <Image 
-              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
+              source={{ uri: logoUrl }}
               style={themed($logoImage)}
               resizeMode="contain"
             />

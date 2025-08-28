@@ -8,7 +8,13 @@ import { DemoUseCase } from "../DemoUseCase"
 export const DemoEmptyState: Demo = {
   name: "EmptyState",
   description: "demoEmptyState:description",
-  data: ({ theme }) => [
+  data: ({ theme }) => {
+    // Use the dynamic logo URL based on theme
+    const logoUrl = theme.isDark 
+      ? "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png"
+      : "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logoblack.png"
+    
+    return [
     <DemoUseCase
       name="demoEmptyState:useCase.presets.name"
       description="demoEmptyState:useCase.presets.description"
@@ -21,7 +27,7 @@ export const DemoEmptyState: Demo = {
       description="demoEmptyState:useCase.passingContent.description"
     >
       <EmptyState
-        imageSource={require("@assets/images/logo.png")}
+        imageSource={{ uri: logoUrl }}
         headingTx="demoEmptyState:useCase.passingContent.customizeImageHeading"
         contentTx="demoEmptyState:useCase.passingContent.customizeImageContent"
       />
@@ -72,5 +78,6 @@ export const DemoEmptyState: Demo = {
         }}
       />
     </DemoUseCase>,
-  ],
+  ]
+  },
 }

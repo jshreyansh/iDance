@@ -26,6 +26,7 @@ import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
+import { useLogo } from "@/utils/useLogo"
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
@@ -92,6 +93,7 @@ function DemoNavigatorContent() {
   const [showUserMenu, setShowUserMenu] = useState(false)
   const tabNavigatorRef = useRef(null)
   const { user, logout } = useAuth()
+  const logoUrl = useLogo()
   const {
     themed,
     theme: { colors, isDark },
@@ -138,7 +140,7 @@ function DemoNavigatorContent() {
           <View style={themed($sidebar)}>
             <View style={themed($sidebarHeader)}>
               <Image 
-                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
+                source={{ uri: logoUrl }}
                 style={themed($sidebarLogo)}
                 resizeMode="contain"
               />

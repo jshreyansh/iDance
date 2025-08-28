@@ -14,6 +14,7 @@ import { Footer } from "@/components/Footer"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
+import { useLogo } from "@/utils/useLogo"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 
 const BACKGROUND_VIDEO_URL = "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/bg.mp4"
@@ -27,6 +28,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const $bottomContainerInsets = useSafeAreaInsetsStyle(["bottom"])
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
+  const logoUrl = useLogo()
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current
@@ -190,10 +192,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
+                source={{ uri: logoUrl }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
+              
+              
               <Text text="Dansync" preset="subheading" style={themed($logoText)} />
             </Animated.View>
               <View style={themed($headerButtons)}>
@@ -236,7 +240,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
+                source={{ uri: logoUrl }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
@@ -377,7 +381,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 <iframe
                   width="100%"
                   height="100%"
-                  src="https://www.youtube.com/embed/CE6fzI3APAQ"
+                  src="https://www.youtube.com/embed/oyxYeYb-sQM"
                   title="Dansync Master the Art of Dance with AI"
                   frameBorder="0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -695,9 +699,9 @@ const $demoImage: ThemedStyle<ImageStyle> = () => ({
 
 const $youtubeVideoContainer: ThemedStyle<ViewStyle> = () => ({
   width: '100%',
-  height: 400,
+  height: 300,
   borderRadius: 12,
-  maxWidth: 480,
+  maxWidth: 550,
   overflow: 'hidden',
   backgroundColor: '#000',
 })

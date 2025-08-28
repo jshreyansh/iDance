@@ -16,6 +16,7 @@ import { getUserInfo } from "@/infra/api/endpoints/auth.api"
 import { Alert } from "react-native"
 import { useGoogleAuth } from "@/utils/useGoogleAuth"
 import { useResponsive } from "@/utils/useResponsive"
+import { useLogo } from "@/utils/useLogo"
 import { MaterialIcons } from '@expo/vector-icons'
 
 export const SignUpScreen: FC = () => {
@@ -24,6 +25,7 @@ export const SignUpScreen: FC = () => {
   const [password, setPassword] = useState("")
   const [isPasswordHidden, setIsPasswordHidden] = useState(true)
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const logoUrl = useLogo()
   const [response, setResponse] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showErrorModal, setShowErrorModal] = useState(false)
@@ -167,7 +169,7 @@ export const SignUpScreen: FC = () => {
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
             <Image 
-              source={{ uri: "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png" }}
+              source={{ uri: logoUrl }}
               style={themed($logoImage)}
               resizeMode="contain"
             />
