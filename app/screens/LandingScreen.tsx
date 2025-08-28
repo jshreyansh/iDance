@@ -407,7 +407,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               <iframe
                 width="100%"
                 height="100%"
-                src="https://www.youtube.com/embed/CE6fzI3APAQ"
+                src="https://www.youtube.com/embed/oyxYeYb-sQM"
                 title="Dansync Master the Art of Dance with AI"
                 frameBorder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
