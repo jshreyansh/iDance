@@ -209,7 +209,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                     onPress={goToLogin}
                     activeOpacity={0.7}
                   >
-                    <Text text="Sign In" style={themed($headerButtonText)} />
+                    <Text text="Log In" style={themed($headerButtonText)} />
                   </TouchableOpacity>
                 </Animated.View>
                 <Animated.View style={{
@@ -217,10 +217,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 }}>
                   <TouchableOpacity 
                     style={themed($headerSignUpButton)}
-                    onPress={goToSignUp}
+                    onPress={goToLogin}
                     activeOpacity={0.8}
                   >
-                    <Text text="Get the app" style={themed($headerSignUpButtonText)} />
+                    <Text text="Log in" style={themed($headerSignUpButtonText)} />
                   </TouchableOpacity>
                 </Animated.View>
               </View>
@@ -252,10 +252,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }}>
                 <TouchableOpacity 
                   style={themed($headerButton)}
-                  onPress={goToLogin}
+                  onPress={goToSignUp}
                   activeOpacity={0.7}
                 >
-                  <Text text="Sign In" style={themed($headerButtonText)} />
+                  <Text text="Sign Up" style={themed($headerButtonText)} />
                 </TouchableOpacity>
               </Animated.View>
               <Animated.View style={{
@@ -263,10 +263,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }}>
                 <TouchableOpacity 
                   style={themed($headerSignUpButton)}
-                  onPress={goToSignUp}
+                  onPress={goToLogin}
                   activeOpacity={0.8}
                 >
-                  <Text text="Get the app" style={themed($headerSignUpButtonText)} />
+                  <Text text="Log In" style={themed($headerSignUpButtonText)} />
                 </TouchableOpacity>
               </Animated.View>
             </View>
@@ -288,7 +288,9 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             gap: 32,
             paddingHorizontal: 64 // Large padding for desktop
           } : {
-            paddingHorizontal: 16 // Small padding for mobile
+            paddingHorizontal: 16, // Small padding for mobile
+            // marginBottom: 16,
+            // marginTop: 16,
           }
         ]}>
           <Animated.View style={[{ 
@@ -306,17 +308,17 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               testID="landing-heading"
               style={[
                 themed($heroHeading),
-                isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' }
+                isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' ,marginBottom: 20}
               ]}
               text="The World's First AI Dance Studio"
               preset="heading"
             />
             <Text 
-              text="The home for dancers to create, explore styles, and master moves—learning 10x faster with AI and a global community"
-              preset="formLabel" 
+              text="for dancers to create, explore styles, and master moves"
+              preset="subheading" 
               style={[
                 themed($heroSubheading),
-                isDesktop ? { fontSize: 18, lineHeight: 32, textAlign: 'left' } : { textAlign: 'left' }
+                isDesktop ? { fontSize: 24, lineHeight: 32, textAlign: 'left' } : {fontSize: 24, textAlign: 'left' }
               ]}
             />
             <View style={{ 
@@ -332,10 +334,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }}>
                 <TouchableOpacity 
                   style={themed($primaryCta)} 
-                  onPress={goToSignUp}
+                  onPress={goToLogin}
                   activeOpacity={0.8}
                 >
-                  <Text style={themed($primaryCtaText)}>Get the app</Text>
+                  <Text style={themed($primaryCtaText)}>Log in</Text>
                 </TouchableOpacity>
               </Animated.View>
               <Animated.View style={{
@@ -363,7 +365,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($trustText),
                 isDesktop ? { textAlign: 'left' } : { textAlign: 'left' }
               ]}>
-                10,000+ challenges • Curated Dance Library 
+                2,000+ Actice Dancers • Curated Dance Library 
               </Text>
             </Animated.View>
           </Animated.View>
@@ -619,7 +621,7 @@ const $primaryCta: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 
 const $primaryCtaText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
-  fontSize: 16,
+  fontSize: 20,
   fontWeight: '600',
 })
 
