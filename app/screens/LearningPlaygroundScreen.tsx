@@ -189,16 +189,44 @@ export const LearningPlaygroundScreen = () => {
   const [comparisonPlaybackRate, setComparisonPlaybackRate] = useState(1.0)
   const [referenceVideoRef, setReferenceVideoRef] = useState<Video | null>(null)
   const [userVideoRef, setUserVideoRef] = useState<Video | null>(null)
+  
+  // Validation Popup State
+  const [showValidationPopup, setShowValidationPopup] = useState(false)
+  const [validationErrors, setValidationErrors] = useState<string[]>([])
 
   // Validate step selection when it changes
   useEffect(() => {
     validateStepSelection(selectedSteps)
   }, [selectedSteps, stepInfo])
+
+  // Auto-scroll to current step in horizontal navigation
+  useEffect(() => {
+    const scrollToCurrentStep = () => {
+      if (scrollViewRef.current && stepInfo.length > 0) {
+        const stepSize = Dimensions.get('window').width < 400 ? 32 : 36
+        const gap = Dimensions.get('window').width < 400 ? 8 : 12
+        const padding = Dimensions.get('window').width < 400 ? 16 : 20
+        
+        // Calculate the position to scroll to
+        const scrollPosition = (currentStep * (stepSize + gap)) + padding - (Dimensions.get('window').width / 2) + (stepSize / 2)
+        
+        scrollViewRef.current.scrollTo({
+          x: Math.max(0, scrollPosition),
+          animated: true,
+        })
+      }
+    }
+
+    // Add a small delay to ensure the scroll view is ready
+    const timer = setTimeout(scrollToCurrentStep, 100)
+    return () => clearTimeout(timer)
+  }, [currentStep, stepInfo.length])
   
   // Refs
   const videoRef = useRef<Video>(null)
   const slideAnim = useRef(new Animated.Value(0)).current
   const drawerAnim = useRef(new Animated.Value(0)).current
+  const scrollViewRef = useRef<ScrollView>(null)
 
   // Get the breakdown data from route params
   useEffect(() => {
@@ -359,40 +387,38 @@ export const LearningPlaygroundScreen = () => {
     setIsValidForRecording(isConsecutiveSteps && isValidDuration)
   }
 
-  const handleRecordButtonPress = () => {
-    if (isValidForRecording) {
-      setShowStepSelectionModal(true)
-    } else {
-      // Show helpful message to guide user
-      if (selectedSteps.length === 0) {
-        Alert.alert(
-          "Select Steps to Practice",
-          "Please select consecutive steps (minimum 5 seconds) to practice with recording and comparison.\n\nTap the list icon in the header to select steps.",
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Select Steps", onPress: () => setShowStepList(true) }
-          ]
-        )
-      } else if (!isConsecutive) {
-        Alert.alert(
-          "Non-Consecutive Steps",
-          "Please select consecutive steps only. You cannot skip steps in between.",
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Select Steps", onPress: () => setShowStepList(true) }
-          ]
-        )
-      } else if (totalDuration < 5) {
-        Alert.alert(
-          "Duration Too Short",
-          `Your selection is ${totalDuration.toFixed(1)} seconds. Please select more steps to reach the minimum 5 seconds.`,
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Select Steps", onPress: () => setShowStepList(true) }
-          ]
-        )
-      }
+  const checkValidationAndShowPopup = () => {
+    const errors: string[] = []
+    
+    if (selectedSteps.length === 0) {
+      errors.push('Please select at least one step to record')
     }
+    
+    if (selectedSteps.length > 0 && !isConsecutive) {
+      errors.push('Please select consecutive steps only')
+    }
+    
+    if (selectedSteps.length > 0 && totalDuration < 5) {
+      errors.push('Selected steps must be at least 5 seconds long')
+    }
+    
+    if (errors.length > 0) {
+      setValidationErrors(errors)
+      setShowValidationPopup(true)
+      return false
+    }
+    
+    return true
+  }
+
+  const handleRecordButtonPress = () => {
+    // Check validation first
+    if (!checkValidationAndShowPopup()) {
+      return
+    }
+    
+    // If valid, show step selection modal
+    setShowStepSelectionModal(true)
   }
 
   const handleStartRecording = async () => {
@@ -724,6 +750,12 @@ export const LearningPlaygroundScreen = () => {
       
       setCurrentStep(stepIndex)
       const step = stepInfo[stepIndex]
+      
+      // If looping is active, update the loop step index to the new step
+      if (isLooping) {
+        setLoopStepIndex(stepIndex)
+      }
+      
       if (videoRef.current && step) {
         // Set auto-advancing flag to prevent conflicts
         setIsAutoAdvancing(true)
@@ -911,14 +943,17 @@ export const LearningPlaygroundScreen = () => {
   const TimelineBar = () => {
     if (videoDuration === 0) return null
 
+    const isSmallScreen = Dimensions.get('window').width < 400
+    const timelineHeight = isSmallScreen ? 25 : 35
+
     return (
       <View style={{
-        height: 40,
+        height: timelineHeight,
         backgroundColor: theme.colors.background,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
         paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingVertical: isSmallScreen ? 6 : 8,
         marginBottom: 0, // No bottom margin
         width: '100%', // Ensure full width
         overflow: 'hidden', // Prevent overflow
@@ -963,121 +998,102 @@ export const LearningPlaygroundScreen = () => {
   const StepNavigationDots = () => {
     if (videoDuration === 0) return null
 
-    // Calculate how many steps can fit in one row based on screen width
     const screenWidth = Dimensions.get('window').width
-    const stepSize = 28 // Further reduced for better fit
-    const gap = 6 // Reduced gap
-    const padding = 16
-    const availableWidth = screenWidth - (padding * 2)
-    const stepsPerRow = Math.max(1, Math.floor(availableWidth / (stepSize + gap)))
-    
-    // Group steps into rows
-    const rows = []
-    for (let i = 0; i < stepInfo.length; i += stepsPerRow) {
-      rows.push(stepInfo.slice(i, i + stepsPerRow))
-    }
+    const isSmallScreen = screenWidth < 400
+    const stepSize = isSmallScreen ? 32 : 36 // Slightly larger for better touch targets
+    const gap = isSmallScreen ? 8 : 12 // Comfortable gap between steps
+    const padding = isSmallScreen ? 16 : 20 // Padding for the scrollable area
 
     return (
       <View style={{
-        minHeight: 60,
-        maxHeight: rows.length > 1 ? 120 : 60,
+        height: isSmallScreen ? 55 : 75, // Reduced height to match new calculations
         backgroundColor: theme.colors.background,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
-        paddingVertical: 8,
-        marginBottom: 0,
+        paddingVertical: isSmallScreen ? 8 : 12,
         width: '100%',
         overflow: 'hidden',
       }}>
         <ScrollView 
-          showsVerticalScrollIndicator={false}
+          ref={scrollViewRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingVertical: 4,
+            paddingHorizontal: padding,
+            alignItems: 'center',
+            gap: gap,
           }}
           style={{
             flex: 1,
           }}
-          bounces={false}
+          bounces={true}
+          decelerationRate="fast"
+          snapToInterval={stepSize + gap} // Snap to each step
+          snapToAlignment="center"
         >
-          {rows.map((row, rowIndex) => (
-            <View
-              key={rowIndex}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: gap,
-                marginBottom: rowIndex < rows.length - 1 ? 8 : 0,
-                paddingVertical: 2,
-              }}
-            >
-              {row.map((step, stepIndex) => {
-                const globalIndex = rowIndex * stepsPerRow + stepIndex
-                const isActive = globalIndex === currentStep
-                const isSelected = selectedSteps.includes(globalIndex)
+          {stepInfo.map((step, index) => {
+            const isActive = index === currentStep
+            const isSelected = selectedSteps.includes(index)
+            
+            return (
+              <TouchableOpacity
+                key={index}
+                onPress={() => handleStepSelect(index)}
+                style={{
+                  width: stepSize,
+                  height: stepSize,
+                  borderRadius: stepSize / 2,
+                  backgroundColor: isSelected 
+                    ? theme.colors.tint 
+                    : isActive 
+                      ? theme.colors.tint + '80' 
+                      : theme.colors.background,
+                  borderWidth: 2,
+                  borderColor: isSelected 
+                    ? theme.colors.tint 
+                    : isActive 
+                      ? theme.colors.tint 
+                      : theme.colors.tint,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.2,
+                  shadowRadius: 2,
+                  elevation: 2,
+                  flexShrink: 0,
+                  position: 'relative',
+                }}
+              >
+                <Text style={{
+                  color: isSelected || isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
+                  fontSize: isSmallScreen ? 12 : 14,
+                  fontWeight: 'bold',
+                }}>
+                  {index + 1}
+                </Text>
                 
-                return (
-                  <TouchableOpacity
-                    key={globalIndex}
-                    onPress={() => handleStepSelect(globalIndex)}
-                    style={{
-                      width: stepSize,
-                      height: stepSize,
-                      borderRadius: stepSize / 2,
-                      backgroundColor: isSelected 
-                        ? theme.colors.tint 
-                        : isActive 
-                          ? theme.colors.tint + '80' 
-                          : theme.colors.background,
-                      borderWidth: 2,
-                      borderColor: isSelected 
-                        ? theme.colors.tint 
-                        : isActive 
-                          ? theme.colors.tint 
-                          : theme.colors.tint,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.2,
-                      shadowRadius: 2,
-                      elevation: 2,
-                      flexShrink: 0,
-                      position: 'relative',
-                    }}
-                  >
-                    <Text style={{
-                      color: isSelected || isActive ? theme.colors.palette.neutral100 : theme.colors.tint,
-                      fontSize: 10,
-                      fontWeight: 'bold',
-                    }}>
-                      {globalIndex + 1}
-                    </Text>
-                    
-                    {/* Selection indicator */}
-                    {isSelected && (
-                      <View style={{
-                        position: 'absolute',
-                        top: -2,
-                        right: -2,
-                        backgroundColor: theme.colors.success,
-                        borderRadius: 6,
-                        width: 12,
-                        height: 12,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderWidth: 1,
-                        borderColor: 'white',
-                      }}>
-                        <MaterialIcons name="check" size={8} color="white" />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-          ))}
+                {/* Selection indicator */}
+                {isSelected && (
+                  <View style={{
+                    position: 'absolute',
+                    top: -3,
+                    right: -3,
+                    backgroundColor: theme.colors.success,
+                    borderRadius: 8,
+                    width: 16,
+                    height: 16,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: 'white',
+                  }}>
+                    <MaterialIcons name="check" size={10} color="white" />
+                  </View>
+                )}
+              </TouchableOpacity>
+            )
+          })}
         </ScrollView>
       </View>
     )
@@ -1147,17 +1163,18 @@ export const LearningPlaygroundScreen = () => {
       }
     }
     
-    // Reserve space for controls: header + video controls + timeline + step dots
-    const headerHeight = 60 // Header height
-    const videoControlsHeight = 60 // Video controls overlay
-    const timelineHeight = 40 // Timeline bar
-    const stepDotsHeight = 50 // Step navigation dots
+    // Optimize reserved space for smaller screens
+    const isSmallScreen = screenWidth < 400 // iPhone SE and similar small devices
+    const headerHeight = isSmallScreen ? 45 : 55 // Further reduced header height
+    const videoControlsHeight = isSmallScreen ? 45 : 55 // Further reduced controls height
+    const timelineHeight = isSmallScreen ? 25 : 35 // Further reduced timeline height
+    const stepDotsHeight = isSmallScreen ? 55 : 75 // Slightly reduced step dots height
     const reservedSpace = headerHeight + videoControlsHeight + timelineHeight + stepDotsHeight
     
     // Calculate available space
     const availableWidth = screenWidth
     const availableHeight = screenHeight - reservedSpace
-    const minVideoHeight = screenHeight * 0.5 // Minimum 50% of screen height
+    const minVideoHeight = isSmallScreen ? screenHeight * 0.65 : screenHeight * 0.55 // Even higher minimum to reduce black space
     
     // If we have the video's natural size, use it to calculate proper dimensions
     if (videoNaturalSize && videoNaturalSize.width > 0 && videoNaturalSize.height > 0) {
@@ -1173,7 +1190,7 @@ export const LearningPlaygroundScreen = () => {
         videoWidth = videoHeight * videoAspectRatio
       }
       
-      // Ensure minimum height
+      // Ensure minimum height (higher for small screens to reduce black space)
       if (videoHeight < minVideoHeight) {
         videoHeight = minVideoHeight
         videoWidth = videoHeight * videoAspectRatio
@@ -1202,8 +1219,8 @@ export const LearningPlaygroundScreen = () => {
         <View style={{
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 16,
-          paddingVertical: 12,
+          paddingHorizontal: screenWidth < 400 ? 12 : 16,
+          paddingVertical: screenWidth < 400 ? 8 : 12,
           borderBottomWidth: 1,
           borderBottomColor: theme.colors.border,
           backgroundColor: theme.colors.background,
@@ -1212,7 +1229,7 @@ export const LearningPlaygroundScreen = () => {
           <TouchableOpacity onPress={handleBackPress} style={{ marginRight: 16 }}>
             <MaterialIcons name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
-          <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: 'bold', flex: 1 }}>
+          <Text style={{ color: theme.colors.text, fontSize: screenWidth < 400 ? 16 : 18, fontWeight: 'bold', flex: 1 }}>
             {breakdownData.title}
           </Text>
           <TouchableOpacity onPress={handleStepListToggle} style={{ marginLeft: 16, position: 'relative' }}>
@@ -1251,7 +1268,8 @@ export const LearningPlaygroundScreen = () => {
           flex: 1, 
           flexDirection: 'column',
           alignItems: 'center', // Center the video container
-          overflow: 'hidden', // Prevent content from overflowing
+          overflow: 'hidden',
+          // Prevent content from overflowing
         }}>
           {/* Video Player Container */}
           <View style={{ 
@@ -1262,9 +1280,7 @@ export const LearningPlaygroundScreen = () => {
             overflow: 'hidden',
             zIndex: isFullScreen ? 1000 : 1,
             alignSelf: 'center',
-            justifyContent: 'center',
-            alignItems: 'center',
-            minHeight: 300, // Ensure minimum height for web
+            minHeight: screenWidth < 400 ? 280 : 320, // Increased minimum height to reduce black space
           }}>
           
           {/* Gradient Overlay for Step Info */}
@@ -1415,18 +1431,12 @@ export const LearningPlaygroundScreen = () => {
             style={{ 
               width: '100%',
               height: '100%',
-              display :"flex",
-              justifyContent :"center",
-              marginTop : 100,
-              marginBottom : 100,
-              alignItems :"center",
-              alignSelf :"center",
               backgroundColor: '#000',
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
               ],
             }}
-            resizeMode={ResizeMode.CONTAIN}
+            resizeMode={ResizeMode.COVER}
             shouldPlay={false}
             isLooping={false}
             isMuted={isMuted}
@@ -1677,7 +1687,7 @@ export const LearningPlaygroundScreen = () => {
             left: 0,
             right: 0,
             backgroundColor: 'rgba(0,0,0,0.4)',
-            padding: 4,
+            padding: screenWidth < 400 ? 2 : 4, // Reduced padding for small screens
             flexDirection: 'row',
             justifyContent: 'space-around',
             alignItems: 'center',
@@ -1685,7 +1695,7 @@ export const LearningPlaygroundScreen = () => {
             <TouchableOpacity onPress={isSegmentMode ? handleSegmentPlayPause : handlePlayPause} style={styles.controlButton}>
               <MaterialIcons 
                 name={isPlaying ? "pause" : "play-arrow"} 
-                size={32} 
+                size={screenWidth < 400 ? 28 : 32} 
                 color="white" 
               />
               <Text style={styles.controlButtonText}>Play</Text>
@@ -1694,7 +1704,7 @@ export const LearningPlaygroundScreen = () => {
             <TouchableOpacity onPress={isSegmentMode ? handleSegmentSpeedChange : handleSpeedChange} style={styles.controlButton}>
               <MaterialIcons 
                 name="speed" 
-                size={24} 
+                size={screenWidth < 400 ? 20 : 24} 
                 color={(isSegmentMode ? showSegmentSpeedSlider : showSpeedSlider) ? theme.colors.tint : "white"} 
               />
               <Text style={styles.controlButtonText}>Speed</Text>
@@ -1703,7 +1713,7 @@ export const LearningPlaygroundScreen = () => {
             <TouchableOpacity onPress={handleMirrorToggle} style={styles.controlButton}>
               <MaterialIcons 
                 name="flip" 
-                size={24} 
+                size={screenWidth < 400 ? 20 : 24} 
                 color={isMirrored ? theme.colors.tint : "white"} 
               />
               <Text style={styles.controlButtonText}>Mirror</Text>
@@ -1712,7 +1722,7 @@ export const LearningPlaygroundScreen = () => {
             <TouchableOpacity onPress={handleMuteToggle} style={styles.controlButton}>
               <MaterialIcons 
                 name={isMuted ? "volume-off" : "volume-up"} 
-                size={24} 
+                size={screenWidth < 400 ? 20 : 24} 
                 color="white" 
               />
               <Text style={styles.controlButtonText}>Mute</Text>
@@ -1762,7 +1772,7 @@ export const LearningPlaygroundScreen = () => {
             }} style={styles.controlButton}>
               <MaterialIcons 
                 name="repeat" 
-                size={24} 
+                size={screenWidth < 400 ? 20 : 24} 
                 color={isLooping ? theme.colors.tint : "white"} 
               />
               <Text style={styles.controlButtonText}>Loop</Text>
@@ -1771,7 +1781,7 @@ export const LearningPlaygroundScreen = () => {
             <TouchableOpacity onPress={handleRecordButtonPress} style={styles.controlButton}>
               <MaterialIcons 
                 name="fiber-manual-record" 
-                size={24} 
+                size={screenWidth < 400 ? 20 : 24} 
                 color={isValidForRecording ? theme.colors.tint : "rgba(255,255,255,0.6)"} 
               />
               <Text style={[styles.controlButtonText, { 
@@ -1820,7 +1830,7 @@ export const LearningPlaygroundScreen = () => {
                   { scaleX: isMirrored ? -1 : 1 },
                 ],
               }}
-              resizeMode={ResizeMode.CONTAIN}
+              resizeMode={ResizeMode.COVER}
               shouldPlay={isPlaying}
               isLooping={isLooping}
               isMuted={isMuted}
@@ -2116,6 +2126,277 @@ export const LearningPlaygroundScreen = () => {
           </View>
         )}
 
+        {/* Validation Popup */}
+        {showValidationPopup && (
+          <View style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 1000,
+            padding: 16,
+          }}>
+            <View style={{
+              backgroundColor: theme.colors.background,
+              borderRadius: 12,
+              width: '100%',
+              maxWidth: 320,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 8,
+              elevation: 8,
+            }}>
+              {/* Popup Header */}
+              <View style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: theme.colors.border,
+              }}>
+                <Text style={{
+                  color: theme.colors.text,
+                  fontSize: 18,
+                  fontWeight: '700',
+                  flex: 1,
+                }}>
+                  Let's Practice!
+                </Text>
+                <TouchableOpacity
+                  style={{ padding: 2 }}
+                  onPress={() => setShowValidationPopup(false)}
+                >
+                  <MaterialIcons name="close" size={20} color={theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Popup Content */}
+              <View style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                alignItems: 'center',
+              }}>
+                <View style={{
+                  alignItems: 'center',
+                  marginBottom: 12,
+                }}>
+                  <View style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: theme.colors.tint + '15',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}>
+                    <MaterialIcons name="school" size={24} color={theme.colors.tint} />
+                  </View>
+                  <Text style={{
+                    color: theme.colors.text,
+                    fontSize: 16,
+                    fontWeight: '700',
+                    marginBottom: 4,
+                    textAlign: 'center',
+                  }}>
+                    Master Your Moves
+                  </Text>
+                  <Text style={{
+                    color: theme.colors.textDim,
+                    fontSize: 12,
+                    textAlign: 'center',
+                    lineHeight: 16,
+                  }}>
+                    Professional dance practice with AI coaching
+                  </Text>
+                </View>
+                
+                <View style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-around',
+                  width: '100%',
+                  marginBottom: 12,
+                  paddingHorizontal: 8,
+                }}>
+                  <View style={{
+                    alignItems: 'center',
+                    flex: 1,
+                    paddingVertical: 6,
+                  }}>
+                    <View style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
+                      backgroundColor: theme.colors.tint + '20',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    }}>
+                      <MaterialIcons name="checklist" size={14} color={theme.colors.tint} />
+                    </View>
+                    <Text style={{
+                      color: theme.colors.text,
+                      fontSize: 11,
+                      fontWeight: '600',
+                      marginBottom: 1,
+                      textAlign: 'center',
+                    }}>
+                      Select
+                    </Text>
+                    <Text style={{
+                      color: theme.colors.textDim,
+                      fontSize: 9,
+                      textAlign: 'center',
+                    }}>
+                      5+ sec
+                    </Text>
+                  </View>
+                  
+                  <View style={{
+                    alignItems: 'center',
+                    flex: 1,
+                    paddingVertical: 6,
+                  }}>
+                    <View style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
+                      backgroundColor: theme.colors.tint + '20',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    }}>
+                      <MaterialIcons name="videocam" size={14} color={theme.colors.tint} />
+                    </View>
+                    <Text style={{
+                      color: theme.colors.text,
+                      fontSize: 11,
+                      fontWeight: '600',
+                      marginBottom: 1,
+                      textAlign: 'center',
+                    }}>
+                      Record
+                    </Text>
+                    <Text style={{
+                      color: theme.colors.textDim,
+                      fontSize: 9,
+                      textAlign: 'center',
+                    }}>
+                      Practice
+                    </Text>
+                  </View>
+                  
+                  <View style={{
+                    alignItems: 'center',
+                    flex: 1,
+                    paddingVertical: 6,
+                  }}>
+                    <View style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
+                      backgroundColor: theme.colors.tint + '20',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    }}>
+                      <MaterialIcons name="analytics" size={14} color={theme.colors.tint} />
+                    </View>
+                    <Text style={{
+                      color: theme.colors.text,
+                      fontSize: 11,
+                      fontWeight: '600',
+                      marginBottom: 1,
+                      textAlign: 'center',
+                    }}>
+                      Feedback
+                    </Text>
+                    <Text style={{
+                      color: theme.colors.textDim,
+                      fontSize: 9,
+                      textAlign: 'center',
+                    }}>
+                      AI coach
+                    </Text>
+                  </View>
+                </View>
+                
+                {validationErrors.length > 0 && (
+                  <View style={{
+                    width: '100%',
+                    marginTop: 8,
+                    paddingTop: 8,
+                    borderTopWidth: 1,
+                    borderTopColor: theme.colors.border,
+                  }}>
+                    <View style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      backgroundColor: theme.colors.error + '10',
+                      borderColor: theme.colors.error + '30',
+                      borderWidth: 1,
+                      borderRadius: 6,
+                    }}>
+                      <MaterialIcons name="info" size={14} color={theme.colors.error} />
+                      <Text style={{
+                        color: theme.colors.text,
+                        fontSize: 11,
+                        flex: 1,
+                        lineHeight: 14,
+                      }}>
+                        {validationErrors[0]}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+
+              {/* Popup Footer */}
+              <View style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderTopWidth: 1,
+                borderTopColor: theme.colors.border,
+                alignItems: 'center',
+              }}>
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: theme.colors.tint,
+                    borderColor: theme.colors.tint,
+                    borderWidth: 1,
+                    borderRadius: 10,
+                    paddingVertical: 12,
+                    paddingHorizontal: 24,
+                    minWidth: 100,
+                    alignItems: 'center',
+                  }}
+                  onPress={() => {
+                    setShowValidationPopup(false)
+                    setShowStepList(true)
+                  }}
+                >
+                  <Text style={{
+                    color: theme.colors.palette.neutral100,
+                    fontWeight: '700',
+                    fontSize: 14,
+                  }}>
+                    Get Started!
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Step Selection Modal (Phase 1) */}
         {showStepSelectionModal && (
           <View style={{
@@ -2314,15 +2595,38 @@ export const LearningPlaygroundScreen = () => {
             maxHeight: '70%',
             zIndex: 200,
           }}>
+            {/* Header with handle and close button */}
             <View style={{
-              width: 40,
-              height: 4,
-              backgroundColor: theme.colors.border,
-              borderRadius: 2,
-              alignSelf: 'center',
-              marginTop: 8,
-              marginBottom: 16,
-            }} />
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 16,
+            }}>
+              {/* Drag handle */}
+              <View style={{
+                width: 40,
+                height: 4,
+                backgroundColor: theme.colors.border,
+                borderRadius: 2,
+                alignSelf: 'center',
+                flex: 1,
+              }} />
+              
+              {/* Close button */}
+              <TouchableOpacity
+                onPress={() => setShowStepList(false)}
+                style={{
+                  padding: 8,
+                  borderRadius: 20,
+                  backgroundColor: theme.colors.palette.neutral100,
+                  marginLeft: 16,
+                }}
+              >
+                <MaterialIcons name="close" size={20} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
             
             <ScrollView style={{ paddingHorizontal: 16 }}>
               <View style={{ marginBottom: 16 }}>
@@ -2631,7 +2935,7 @@ export const LearningPlaygroundScreen = () => {
                           height: '100%',
                           minHeight: 600,
                         }}
-                        resizeMode={ResizeMode.CONTAIN}
+                        resizeMode={ResizeMode.COVER}
                         shouldPlay={false}
                         isMuted={false}
                         useNativeControls={false}
@@ -2671,7 +2975,7 @@ export const LearningPlaygroundScreen = () => {
                             height: '100%',
                             minHeight: 400,
                           }}
-                          resizeMode={ResizeMode.CONTAIN}
+                          resizeMode={ResizeMode.COVER}
                           shouldPlay={false}
                           isMuted={true}
                           useNativeControls={false}
@@ -2707,13 +3011,13 @@ const styles = StyleSheet.create({
   controlButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: Dimensions.get('window').width < 400 ? 2 : 4, // Reduced padding for small screens
   },
   controlButtonText: {
     color: 'white',
-    fontSize: 10,
+    fontSize: Dimensions.get('window').width < 400 ? 9 : 10, // Smaller font for small screens
     fontWeight: '500',
-    marginTop: 2,
+    marginTop: Dimensions.get('window').width < 400 ? 1 : 2, // Reduced margin for small screens
     textAlign: 'center',
   },
 })
