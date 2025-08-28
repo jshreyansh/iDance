@@ -128,7 +128,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
       {/* Full-screen Spline embedding */}
       <View style={themed($backgroundLayer)} pointerEvents="none">
         {/* Spline 3D Design */}
-        <iframe 
+        {/* <iframe 
           src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/' 
           frameBorder='0' 
           width='100%' 
@@ -142,10 +142,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             border: 'none',
             zIndex: 1,
           }}
-        />
+        /> */}
         
         {/* Commented out video backgrounds for reference */}
-        {/* 
+        
         <Video
           source={{ uri: BACKGROUND_VIDEO_URL }}
           style={themed($backgroundVideo)}
@@ -164,7 +164,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           isMuted
           shouldCorrectPitch={true}
         />
-        */}
+       
         
         <View style={themed($backgroundOverlay)} />
       </View>
