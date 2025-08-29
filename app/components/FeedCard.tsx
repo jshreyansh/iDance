@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     aspectRatio: 1, // Square container like SessionActivityCard
-    backgroundColor: '#000',
+    
   },
   videoContainer: {
     width: '100%',

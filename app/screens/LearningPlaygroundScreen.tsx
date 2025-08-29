@@ -164,10 +164,10 @@ export const LearningPlaygroundScreen = () => {
   const [showStepSelectionModal, setShowStepSelectionModal] = useState(false)
   const [showRecordButton, setShowRecordButton] = useState(false)
   
-  // Video Segment Playback States (Phase 2)
+  // Video Segment Playback States (Phase 2) - Default to Practice Mode
   const [segmentStartTime, setSegmentStartTime] = useState(0)
   const [segmentEndTime, setSegmentEndTime] = useState(0)
-  const [isSegmentMode, setIsSegmentMode] = useState(false)
+  const [isSegmentMode, setIsSegmentMode] = useState(true) // Default to Practice Mode
   const [segmentPlaybackRate, setSegmentPlaybackRate] = useState(1.0)
   const [showSegmentSpeedSlider, setShowSegmentSpeedSlider] = useState(false)
   
@@ -319,6 +319,19 @@ export const LearningPlaygroundScreen = () => {
     })
     
     setStepInfo(parsedSteps)
+    
+    // Auto-select the first step when steps are loaded
+    if (parsedSteps.length > 0) {
+      setSelectedSteps([0])
+      setCurrentStep(0)
+      
+      // Initialize Practice Mode with first step as default segment
+      const firstStep = parsedSteps[0]
+      if (firstStep) {
+        setSegmentStartTime(firstStep.startSeconds)
+        setSegmentEndTime(firstStep.endSeconds)
+      }
+    }
   }
 
   // Convert timestamp to seconds
@@ -362,7 +375,14 @@ export const LearningPlaygroundScreen = () => {
     if (steps.length === 0) {
       setIsConsecutive(true)
       setTotalDuration(0)
-      setIsValidForRecording(false)
+      setIsValidForRecording(true) // Always allow recording (current step)
+      
+      // Update segment bounds to current step
+      const currentStepData = stepInfo[currentStep]
+      if (currentStepData && isSegmentMode) {
+        setSegmentStartTime(currentStepData.startSeconds)
+        setSegmentEndTime(currentStepData.endSeconds)
+      }
       return
     }
 
@@ -379,12 +399,21 @@ export const LearningPlaygroundScreen = () => {
       return total + (step ? step.endSeconds - step.startSeconds : 0)
     }, 0)
 
-    // Validate minimum duration (5 seconds)
-    const isValidDuration = duration >= 5
-
     setIsConsecutive(isConsecutiveSteps)
     setTotalDuration(duration)
-    setIsValidForRecording(isConsecutiveSteps && isValidDuration)
+    
+    // Always allow recording - validation happens at recording time
+    setIsValidForRecording(true)
+    
+    // Update segment bounds if in Practice Mode and consecutive steps
+    if (isSegmentMode && isConsecutiveSteps && steps.length > 0) {
+      const firstStep = stepInfo[steps[0]]
+      const lastStep = stepInfo[steps[steps.length - 1]]
+      if (firstStep && lastStep) {
+        setSegmentStartTime(firstStep.startSeconds)
+        setSegmentEndTime(lastStep.endSeconds)
+      }
+    }
   }
 
   const checkValidationAndShowPopup = () => {
@@ -436,7 +465,11 @@ export const LearningPlaygroundScreen = () => {
         setSegmentStartTime(firstStep.startSeconds)
         setSegmentEndTime(lastStep.endSeconds)
         setIsSegmentMode(true)
-        setSegmentPlaybackRate(playbackRate) // Use current playback rate as default
+        // Only set segment playback rate if we're not already in segment mode
+        // This preserves any segment speed adjustments the user has made
+        if (!isSegmentMode) {
+          setSegmentPlaybackRate(playbackRate) // Use current playback rate as default
+        }
         
         // Jump to the start of the segment
         if (videoRef.current) {
@@ -885,62 +918,86 @@ export const LearningPlaygroundScreen = () => {
           if (idx !== -1 && idx !== currentStepRef.current) {
             currentStepRef.current = idx
             setCurrentStep(idx)
+            
+            // Auto-select the currently playing step (only when not in segment mode or recording)
+            if (!isSegmentMode && !isRecording && !isLooping) {
+              setSelectedSteps([idx])
+            }
           }
         }
 
-        // Handle step completion for looping (ref-based, reentrancy-safe)
+        // Handle step looping (works in both Normal and Practice modes)
         if (isLoopingRef.current && loopStepIndexRef.current !== null) {
-          const step = stepInfo[loopStepIndexRef.current]
-          if (step && typeof status.positionMillis === 'number') {
-            const posMs = status.positionMillis
-            const startMs = step.startSeconds * 1000
-            const endMs = step.endSeconds * 1000
-            const epsilon = 120 // ms window near the end/start
+          if (selectedSteps.length > 0 && selectedSteps.includes(loopStepIndexRef.current)) {
+            // Loop the selected segment
+            const firstStep = stepInfo[selectedSteps[0]]
+            const lastStep = stepInfo[selectedSteps[selectedSteps.length - 1]]
+            
+            if (firstStep && lastStep && typeof status.positionMillis === 'number') {
+              const posMs = status.positionMillis
+              const startMs = firstStep.startSeconds * 1000
+              const endMs = lastStep.endSeconds * 1000
+              const epsilon = 120 // ms window near the end
 
-            // Reset the loop gate shortly after we re-enter the step start
-            if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
-              hasJustLoopedRef.current = false
-            }
-
-            // When at or past the end window and not just looped, jump back
-            if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
-              hasJustLoopedRef.current = true
-              // Atomically set position and keep playing with the same rate
-              videoRef.current?.setStatusAsync({
-                positionMillis: startMs,
-                shouldPlay: true,
-                rate: playbackRateRef.current,
-                shouldCorrectPitch: true,
-              }).catch((error) => {
-                console.error('Loop setStatusAsync failed:', error)
-                // If setStatusAsync fails, disable loop to avoid stuck state
-                setIsLooping(false)
-                setLoopStepIndex(null)
+              // Reset the loop gate shortly after we re-enter the segment start
+              if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
                 hasJustLoopedRef.current = false
-              })
+              }
+
+              // When at or past the end of the selected segment and not just looped, jump back to start
+              if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
+                hasJustLoopedRef.current = true
+                const currentRate = isSegmentMode ? segmentPlaybackRate : playbackRateRef.current
+                videoRef.current?.setStatusAsync({
+                  positionMillis: startMs,
+                  shouldPlay: true,
+                  rate: currentRate,
+                  shouldCorrectPitch: true,
+                }).catch((error) => {
+                  console.error('Loop setStatusAsync failed:', error)
+                  // If setStatusAsync fails, disable loop to avoid stuck state
+                  setIsLooping(false)
+                  setLoopStepIndex(null)
+                  hasJustLoopedRef.current = false
+                })
+              }
+            }
+          } else {
+            // Loop single step (fallback or when no steps selected)
+            const step = stepInfo[loopStepIndexRef.current]
+            if (step && typeof status.positionMillis === 'number') {
+              const posMs = status.positionMillis
+              const startMs = step.startSeconds * 1000
+              const endMs = step.endSeconds * 1000
+              const epsilon = 120 // ms window near the end/start
+
+              // Reset the loop gate shortly after we re-enter the step start
+              if (hasJustLoopedRef.current && posMs < startMs + 2 * epsilon) {
+                hasJustLoopedRef.current = false
+              }
+
+              // When at or past the end window and not just looped, jump back
+              if (!hasJustLoopedRef.current && posMs >= endMs - epsilon) {
+                hasJustLoopedRef.current = true
+                const currentRate = isSegmentMode ? segmentPlaybackRate : playbackRateRef.current
+                videoRef.current?.setStatusAsync({
+                  positionMillis: startMs,
+                  shouldPlay: true,
+                  rate: currentRate,
+                  shouldCorrectPitch: true,
+                }).catch((error) => {
+                  console.error('Loop setStatusAsync failed:', error)
+                  // If setStatusAsync fails, disable loop to avoid stuck state
+                  setIsLooping(false)
+                  setLoopStepIndex(null)
+                  hasJustLoopedRef.current = false
+                })
+              }
             }
           }
         }
 
-        // Handle segment mode looping (Phase 2)
-        if (isSegmentMode && typeof status.positionMillis === 'number') {
-          const posMs = status.positionMillis
-          const startMs = segmentStartTime * 1000
-          const endMs = segmentEndTime * 1000
-          const epsilon = 200 // ms window near the end/start
-
-          // When at or past the end of segment, loop back to start
-          if (posMs >= endMs - epsilon) {
-            videoRef.current?.setStatusAsync({
-              positionMillis: startMs,
-              shouldPlay: true,
-              rate: segmentPlaybackRate,
-              shouldCorrectPitch: true,
-            }).catch((error) => {
-              console.error('Segment loop setStatusAsync failed:', error)
-            })
-          }
-        }
+        // Note: Removed separate segment mode looping - now handled by unified loop system above
       } else if (status.error) {
         console.error('Video error:', status.error)
         setVideoLoading(false)
@@ -1525,17 +1582,55 @@ export const LearningPlaygroundScreen = () => {
                 </TouchableOpacity>
               </View>
               
+              {/* Speed Chips */}
+              <View style={{
+                flexDirection: 'row',
+                gap: 8,
+                marginBottom: 12,
+                justifyContent: 'space-between',
+              }}>
+                {[0.3, 0.5, 1.0, 1.5, 2.0].map((speed) => (
+                  <TouchableOpacity
+                    key={speed}
+                    style={{
+                      flex: 1,
+                      borderWidth: 1,
+                      borderRadius: 6,
+                      paddingVertical: 8,
+                      paddingHorizontal: 4,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: Math.abs(playbackRate - speed) < 0.01 
+                        ? theme.colors.tint 
+                        : 'transparent',
+                      borderColor: theme.colors.tint,
+                    }}
+                    onPress={() => handleSpeedSliderChange(speed)}
+                  >
+                    <Text style={{
+                      fontSize: 12,
+                      fontWeight: '600',
+                      color: Math.abs(playbackRate - speed) < 0.01 
+                        ? 'white' 
+                        : theme.colors.tint
+                    }}>
+                      {speed}x
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 marginBottom: 8,
               }}>
                 <Text style={{ color: 'white', fontSize: 12, marginRight: 8 }}>
-                  0.5x
+                  0.3x
                 </Text>
                 <Slider
                   style={{ flex: 1, height: 40 }}
-                  minimumValue={0.5}
+                  minimumValue={0.3}
                   maximumValue={2.0}
                   value={playbackRate}
                   onValueChange={handleSpeedSliderChange}
@@ -1580,17 +1675,55 @@ export const LearningPlaygroundScreen = () => {
                 </TouchableOpacity>
               </View>
               
+              {/* Speed Chips */}
+              <View style={{
+                flexDirection: 'row',
+                gap: 8,
+                marginBottom: 12,
+                justifyContent: 'space-between',
+              }}>
+                {[0.3, 0.5, 1.0, 1.5, 2.0].map((speed) => (
+                  <TouchableOpacity
+                    key={speed}
+                    style={{
+                      flex: 1,
+                      borderWidth: 1,
+                      borderRadius: 6,
+                      paddingVertical: 8,
+                      paddingHorizontal: 4,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: Math.abs(segmentPlaybackRate - speed) < 0.01 
+                        ? theme.colors.tint 
+                        : 'transparent',
+                      borderColor: theme.colors.tint,
+                    }}
+                    onPress={() => handleSegmentSpeedSliderChange(speed)}
+                  >
+                    <Text style={{
+                      fontSize: 12,
+                      fontWeight: '600',
+                      color: Math.abs(segmentPlaybackRate - speed) < 0.01 
+                        ? 'white' 
+                        : theme.colors.tint
+                    }}>
+                      {speed}x
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 marginBottom: 8,
               }}>
                 <Text style={{ color: 'white', fontSize: 12, marginRight: 8 }}>
-                  0.5x
+                  0.3x
                 </Text>
                 <Slider
                   style={{ flex: 1, height: 40 }}
-                  minimumValue={0.5}
+                  minimumValue={0.3}
                   maximumValue={2.0}
                   value={segmentPlaybackRate}
                   onValueChange={handleSegmentSpeedSliderChange}
