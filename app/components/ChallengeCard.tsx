@@ -654,8 +654,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 79, 79, 0.08)',
     padding: 12,
     width: '100%',
-    maxWidth: 400,
-    minWidth: 320,
+    maxWidth: 320,
+    minWidth: 280,
   },
   cardContent: {
     padding: 12,

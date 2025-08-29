@@ -249,6 +249,17 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             <View style={themed($headerButtons)}>
               <Animated.View style={{
                 transform: [{ scale: scaleAnim }]
+               }}>
+                <TouchableOpacity 
+                  style={themed($headerSignUpButton)}
+                  onPress={goToLogin}
+                  activeOpacity={0.8}
+                >
+                  <Text text="Log In" style={themed($headerSignUpButtonText)} />
+                </TouchableOpacity>
+              </Animated.View>
+              <Animated.View style={{
+                transform: [{ scale: scaleAnim }]
               }}>
                 <TouchableOpacity 
                   style={themed($headerButton)}
@@ -258,17 +269,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                   <Text text="Sign Up" style={themed($headerButtonText)} />
                 </TouchableOpacity>
               </Animated.View>
-              <Animated.View style={{
-                transform: [{ scale: scaleAnim }]
-              }}>
-                <TouchableOpacity 
-                  style={themed($headerSignUpButton)}
-                  onPress={goToLogin}
-                  activeOpacity={0.8}
-                >
-                  <Text text="Log In" style={themed($headerSignUpButtonText)} />
-                </TouchableOpacity>
-              </Animated.View>
+              
             </View>
           </View>
         )}

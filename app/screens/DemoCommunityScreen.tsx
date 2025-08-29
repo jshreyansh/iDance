@@ -248,7 +248,7 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
         data={challenges}
         renderItem={renderChallengeItem}
         keyExtractor={(item) => item._id}
-        numColumns={isDesktop ? 2 : 1}
+        numColumns={isDesktop ? 3 : 1}
         contentContainerStyle={themed((theme) => $listContent(theme, isMobile, isDesktop))}
         showsVerticalScrollIndicator={true}
         bounces={true}

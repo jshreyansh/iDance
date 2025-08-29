@@ -29,7 +29,7 @@ const defaultSteps: StepData[] = [
   {
     number: 1,
     title: "Upload or Record",
-    description: "Turn any dance video—or your own recording—into a class",
+    description: "Drop in any dance video (or film yourself) and boom — you’ve got a class!",
     icon: "camera-alt",
     gradientColors: ['#F43F5E', '#E91E63'] as [string, string],
     numberColor: '#F43F5E',
@@ -38,8 +38,8 @@ const defaultSteps: StepData[] = [
   },
   {
     number: 2,
-    title: "AI-Powered Tools",
-    description: "Break moves into steps, slow them down, mirror, and loop until you’ve got it",
+    title: "Magic Dance Tools",
+    description: "Slow it down, flip it, loop it — and watch every tricky step turn easy.",
     icon: "visibility",
     gradientColors: ['#6366F1', '#8B5CF6'] as [string, string],
     numberColor: '#6366F1',
@@ -49,7 +49,7 @@ const defaultSteps: StepData[] = [
   {
     number: 3,
     title: "Practice & Get Feedback",
-    description: "Get performance scores + feedback + visual corrections",
+    description: "Dance along, get scores + tips, and see exactly where to fix your moves.",
     icon: "chat-bubble-outline",
     gradientColors: ['#F43F5E', '#EC4899'] as [string, string],
     numberColor: '#F43F5E',
@@ -58,8 +58,8 @@ const defaultSteps: StepData[] = [
   },
   {
     number: 4,
-    title: "Challenges & Community",
-    description: "Take on trending routines, share progress, and connect with dancers worldwide",
+    title: "Join the Vibe",
+    description: "Take on fun challenges, share your progress, and dance with people everywhere.",
     icon: "emoji-events",
     gradientColors: ['#6366F1', '#F43F5E'] as [string, string],
     numberColor: '#6366F1',
@@ -70,7 +70,7 @@ const defaultSteps: StepData[] = [
 
 export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
   title = "How Dansync Works",
-  description = "Our AI-powered movement analysis breaks down the most complex movements into simple, manageable steps while providing real-time feedback to help you achieve perfect form!",
+  description = "Learning dance shouldn’t feel like reading a manual — we keep it playful, easy, and exciting!",
   steps = defaultSteps,
   style
 }) => {

@@ -1501,7 +1501,7 @@ export const DesktopLearningPlaygroundScreen = () => {
             </View>
 
             {/* Steps List Panel */}
-            <View style={[styles.panel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border, flex: 1 }]}>
+            <View style={[styles.panel, { backgroundColor: theme.colors.background, borderColor: theme.colors.background, flex: 1 }]}>
               <View style={{ marginBottom: 16 }}>
                 <Text style={[styles.panelTitle, { color: theme.colors.text }]}>Dance Steps List</Text>
                 <View style={styles.timelineContainer}>
@@ -2135,7 +2135,7 @@ const styles = StyleSheet.create({
   panel: {
     borderRadius: 10,
     borderWidth: 1,
-    padding: 20,
+    padding: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -2145,7 +2145,7 @@ const styles = StyleSheet.create({
   panelTitle: {
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 0,
   },
   panelSubtitle: {
     fontSize: 18,
@@ -2156,8 +2156,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 12,
+    marginBottom: 6,
+    paddingBottom: 2,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0,0,0,0.08)',
   },
@@ -2322,7 +2322,7 @@ const styles = StyleSheet.create({
   },
   timelineContainer: {
     height: 48,
-    marginBottom: 16,
+    marginBottom: 2,
     position: 'relative',
   },
   timelineBar: {
@@ -2330,7 +2330,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 24,
-    height: 6,
+    height: 2,
     borderRadius: 3,
   },
   timelineStep: {
