@@ -1,3 +1,5 @@
+import { VideoDimensions } from '@/utils/videoHelpers'
+
 export interface Challenge {
   _id: string
   title: string
@@ -9,6 +11,7 @@ export interface Challenge {
   demoVideoURL: string
   demoVideoFileKey: string
   thumbnailURL: string | null
+  demoDimensions?: VideoDimensions
   points: number
   badgeName: string
   badgeIconURL: string

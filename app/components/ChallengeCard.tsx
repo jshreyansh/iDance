@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform, useWindowDimensions, Alert } from 'react-native'
+import { View, ViewStyle, TextStyle, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Platform, useWindowDimensions, Alert, Dimensions } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -9,6 +9,63 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation } from '@react-navigation/native'
+import { VideoDimensions } from '@/utils/videoHelpers'
+import { VideoPlayer } from './VideoPlayer'
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size for challenge videos
+const getChallengeVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    // Fallback to default modal sizing
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  // Calculate modal size based on screen dimensions
+  const maxModalWidth = SCREEN_WIDTH * 0.9
+  const maxModalHeight = SCREEN_HEIGHT * 0.8
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait challenge videos, prioritize fitting within screen height
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    // Ensure width doesn't exceed screen bounds
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape challenge videos, prioritize fitting within screen width
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    // Ensure height doesn't exceed screen bounds
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    // Square challenge videos - use balanced sizing
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 
 export interface ChallengeCardProps {
@@ -568,7 +625,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
       {/* Video Modal - Updated to match SessionActivityCard pattern */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
         <View style={styles.videoModalOverlay}>
-          <View style={styles.videoModalContent}>
+          <View style={[styles.videoModalContent, getChallengeVideoModalStyle(challenge.demoDimensions)]}>
             <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
               <MaterialIcons name="close" size={28} color="#fff" />
             </TouchableOpacity>
@@ -580,19 +637,19 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
               </View>
             ) : (
               <>
-                <Video
-                  ref={modalVideoRef}
-                  source={{ uri: getVideoUrl()! }}
+                <VideoPlayer
+                  videoUrl={getVideoUrl()!}
+                  videoDimensions={challenge.demoDimensions}
                   style={styles.modalVideo}
-                  resizeMode={undefined}
-                  shouldPlay={!modalPaused}
-                  isMuted={modalMuted}
-                  useNativeControls={true}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
+                  autoPlay={!modalPaused}
+                  muted={modalMuted}
+                  controls={true}
+                  resizeMode={ResizeMode.CONTAIN}
                   onError={() => setModalVideoError(true)}
-                  onLoadStart={() => setModalVideoLoading(true)}
                   onLoad={() => setModalVideoLoading(false)}
+                  onDimensionsDetected={(detected) => {
+                    console.log('Challenge video dimensions detected:', detected)
+                  }}
                 />
                 {modalVideoLoading && (
                   <View style={styles.modalVideoLoading}>
@@ -601,23 +658,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   </View>
                 )}
                 
-                {/* Video Controls */}
-                <View style={styles.modalVideoControls}>
-                  <TouchableOpacity onPress={() => setModalPaused(p => !p)}>
-                    <MaterialIcons 
-                      name={modalPaused ? "play-arrow" : "pause"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setModalMuted(m => !m)}>
-                    <MaterialIcons 
-                      name={modalMuted ? "volume-off" : "volume-up"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                </View>
+                {/* Video Controls removed - VideoPlayer component handles controls internally */}
               </>
             )}
           </View>
@@ -828,10 +869,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   videoModalContent: {
-    width: '100%',
-    maxWidth: 800,
-    height: '80%',
-    maxHeight: 600,
+    // Dynamic width and height will be applied via getChallengeVideoModalStyle
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -871,16 +909,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
   },
-  modalVideoControls: {
-    position: 'absolute',
-    bottom: 24,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 32,
-  },
+  // modalVideoControls removed - VideoPlayer component handles controls internally
   videoErrorContainer: {
     flex: 1,
     justifyContent: 'center',

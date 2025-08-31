@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal, ToastAndroid, useWindowDimensions } from 'react-native'
+import { View, StyleSheet, Alert, Text, TouchableOpacity, ActivityIndicator, Platform, ScrollView, FlatList, Modal, ToastAndroid, useWindowDimensions, Dimensions } from 'react-native'
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
 import { useAppTheme } from '@/theme/context'
@@ -13,12 +13,70 @@ import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
+import { VideoDimensions } from '@/utils/videoHelpers'
+import { VideoPlayer } from '@/components/VideoPlayer'
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size for challenge record screen videos
+const getChallengeRecordVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    // Fallback to default modal sizing
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  // Calculate modal size based on screen dimensions
+  const maxModalWidth = SCREEN_WIDTH * 0.9
+  const maxModalHeight = SCREEN_HEIGHT * 0.8
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait challenge videos, prioritize fitting within screen height
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    // Ensure width doesn't exceed screen bounds
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape challenge videos, prioritize fitting within screen width
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    // Ensure height doesn't exceed screen bounds
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    // Square challenge videos - use balanced sizing
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 interface Challenge {
   _id: string
   title: string
   description: string
   demoVideoURL?: string
+  demoDimensions?: VideoDimensions
   totalSubmissions?: number
   averageScore?: number
   endTime?: string
@@ -140,18 +198,16 @@ export const ChallengeRecordScreen = () => {
   const [loadingSubmissions, setLoadingSubmissions] = useState(false)
   const [submissionsError, setSubmissionsError] = useState<string | null>(null)
 
-  // Video preview modal state - Updated to match SessionActivityCard pattern
+  // Video preview modal state - Simplified with VideoPlayer component
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null)
   const [previewVideoTitle, setPreviewVideoTitle] = useState<string>('')
+  const [previewVideoDimensions, setPreviewVideoDimensions] = useState<VideoDimensions | undefined>(undefined)
   const [modalVideoError, setModalVideoError] = useState(false)
   const [modalVideoLoading, setModalVideoLoading] = useState(true)
-  const [modalPaused, setModalPaused] = useState(false)
-  const [modalMuted, setModalMuted] = useState(false)
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const previewVideoRef = useRef<Video>(null)
-  const modalVideoRef = useRef<Video>(null)
   const [showAlreadySubmittedModal, setShowAlreadySubmittedModal] = useState(false)
 
   // Breakdown functionality state
@@ -602,14 +658,13 @@ export const ChallengeRecordScreen = () => {
     setUploadedVideoUrl(null)
   }
 
-  const handleVideoPreview = (videoUrl: string, title: string) => {
+  const handleVideoPreview = (videoUrl: string, title: string, videoDimensions?: VideoDimensions) => {
     setPreviewVideoUrl(videoUrl)
     setPreviewVideoTitle(title)
+    setPreviewVideoDimensions(videoDimensions)
     setShowVideoModal(true)
     setModalVideoError(false)
     setModalVideoLoading(true)
-    setModalPaused(false)
-    setModalMuted(false)
   }
 
   const closeVideoModal = () => {
@@ -712,7 +767,7 @@ export const ChallengeRecordScreen = () => {
               <Text style={[styles.desktopVideoTitle, { color: theme.colors.text }]}>
                 Challenge Video
               </Text>
-              <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')} style={styles.desktopVideoContainer}>
+              <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video', challengeData.demoDimensions)} style={styles.desktopVideoContainer}>
                 {challengeData.demoVideoURL && (challengeData.demoVideoURL.includes('.mp4') || challengeData.demoVideoURL.includes('.mov') || challengeData.demoVideoURL.includes('.webm')) ? (
                   <>
                     <Video
@@ -1071,7 +1126,7 @@ export const ChallengeRecordScreen = () => {
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Challenge Video
               </Text>
-            <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video')} style={[
+            <TouchableOpacity onPress={() => handleVideoPreview(challengeData.demoVideoURL!, 'Challenge Demo Video', challengeData.demoDimensions)} style={[
               styles.newVideoContainer,
               {
                 aspectRatio: 9/16,
@@ -1310,10 +1365,10 @@ export const ChallengeRecordScreen = () => {
 
               </ScrollView>
 
-      {/* Video Preview Modal */}
+      {/* Video Preview Modal - Now with Dynamic Sizing and Simplified Controls */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
         <View style={styles.videoModalOverlay}>
-          <View style={styles.videoModalContent}>
+          <View style={[styles.videoModalContent, getChallengeRecordVideoModalStyle(previewVideoDimensions)]}>
             <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
@@ -1325,19 +1380,19 @@ export const ChallengeRecordScreen = () => {
               </View>
             ) : (
               <>
-                <Video
-                  ref={modalVideoRef}
-                  source={{ uri: previewVideoUrl || '' }}
+                <VideoPlayer
+                  videoUrl={previewVideoUrl || ''}
+                  videoDimensions={previewVideoDimensions}
                   style={styles.videoPlayer}
+                  autoPlay={false}
+                  muted={false}
+                  controls={true}
                   resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={!modalPaused}
-                  isMuted={modalMuted}
-                  useNativeControls={true}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
                   onError={() => setModalVideoError(true)}
-                  onLoadStart={() => setModalVideoLoading(true)}
                   onLoad={() => setModalVideoLoading(false)}
+                  onDimensionsDetected={(detected) => {
+                    console.log('Challenge record video dimensions detected:', detected)
+                  }}
                 />
                 {modalVideoLoading && (
                   <View style={styles.modalVideoLoading}>
@@ -1345,22 +1400,6 @@ export const ChallengeRecordScreen = () => {
                     <Text style={styles.modalLoadingText}>Loading video...</Text>
                   </View>
                 )}
-                <View style={styles.videoControls}>
-                  <TouchableOpacity onPress={() => setModalPaused((p: boolean) => !p)}>
-                    <MaterialIcons 
-                      name={modalPaused ? "play-arrow" : "pause"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setModalMuted((m: boolean) => !m)}>
-                    <MaterialIcons 
-                      name={modalMuted ? "volume-off" : "volume-up"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                </View>
               </>
             )}
           </View>
@@ -1899,14 +1938,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   videoModalContent: {
-    width: '100%',
-    height: '80%',
+    // Dynamic width and height will be applied via getChallengeRecordVideoModalStyle
     backgroundColor: '#000',
     borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
-    maxWidth: 800,
-    maxHeight: 600,
   },
   videoModalClose: {
     position: 'absolute',
@@ -1969,15 +2005,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 8,
   },
-  videoControls: {
-    position: 'absolute',
-    bottom: 20,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-  },
+  // videoControls removed - VideoPlayer component handles controls internally
   videoErrorBox: {
     flex: 1,
     justifyContent: 'center',

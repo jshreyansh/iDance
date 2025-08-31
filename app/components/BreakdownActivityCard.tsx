@@ -1,11 +1,68 @@
 import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { AutoImage } from './AutoImage'
 import { Video, ResizeMode } from 'expo-av'
+import { VideoDimensions } from '@/utils/videoHelpers'
+import { VideoPlayer } from './VideoPlayer'
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size for breakdown activity videos
+const getBreakdownActivityVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    // Fallback to default modal sizing
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  // Calculate modal size based on screen dimensions
+  const maxModalWidth = SCREEN_WIDTH * 0.9
+  const maxModalHeight = SCREEN_HEIGHT * 0.8
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait breakdown videos, prioritize fitting within screen height
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    // Ensure width doesn't exceed screen bounds
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape breakdown videos, prioritize fitting within screen width
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    // Ensure height doesn't exceed screen bounds
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    // Square breakdown videos - use balanced sizing
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 interface BreakdownActivityCardProps {
   activity: {
@@ -23,12 +80,14 @@ interface BreakdownActivityCardProps {
     timestamp: string
     previewImage: string
     playableVideoUrl?: string
+    videoDimensions?: VideoDimensions
     metadata: {
       totalSteps: number
       duration: number
       difficulty: string
       originalUrl: string
       playableUrl: string
+      videoDimensions?: VideoDimensions
     }
   }
   onPress?: () => void
@@ -41,10 +100,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [modalVideoError, setModalVideoError] = useState(false)
   const [modalVideoLoading, setModalVideoLoading] = useState(true)
-  const [modalPaused, setModalPaused] = useState(false)
-  const [modalMuted, setModalMuted] = useState(false)
   const videoRef = useRef<Video>(null)
-  const modalVideoRef = useRef<Video>(null)
 
   // Get the video URL to use (prefer playableVideoUrl from API response or metadata)
   const getVideoUrl = () => {
@@ -58,8 +114,6 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
       setShowVideoModal(true)
       setModalVideoError(false)
       setModalVideoLoading(true)
-      setModalPaused(false)
-      setModalMuted(false)
     }
   }
 
@@ -122,26 +176,25 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
         <Text style={[styles.timeAgo, { color: theme.colors.textDim }]}>{formatTime(activity.timestamp)}</Text>
       </View>
 
-      {/* Video Preview */}
+      {/* Video Preview - Now with Dynamic Sizing like FeedCard */}
       {getVideoUrl() && (
         <View style={styles.videoPreview}>
           <TouchableOpacity onPress={handleVideoPreview} style={styles.videoContainer}>
             {getVideoUrl().includes('.mp4') || getVideoUrl().includes('.mov') ? (
               <>
-                <Video
-                  ref={videoRef}
-                  source={{ uri: getVideoUrl() }}
+                <VideoPlayer
+                  videoUrl={getVideoUrl()}
+                  videoDimensions={activity.videoDimensions || activity.metadata?.videoDimensions}
                   style={styles.previewVideo}
+                  autoPlay={false}
+                  muted={true}
+                  loop={false}
+                  controls={false}
                   resizeMode={ResizeMode.COVER}
-                  shouldPlay={false}
-                  isMuted={true}
-                  isLooping={false}
-                  useNativeControls={false}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
                   onError={() => setVideoError(true)}
-                  onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
+                  showLoadingIndicator={false}
+                  maxWidth={SCREEN_WIDTH - 40}
                 />
                 {videoLoading && (
                   <View style={styles.videoLoadingContainer}>
@@ -202,7 +255,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
       {/* Video Modal */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
         <View style={styles.videoModalOverlay}>
-          <View style={styles.videoModalContent}>
+          <View style={[styles.videoModalContent, getBreakdownActivityVideoModalStyle(activity.videoDimensions || activity.metadata?.videoDimensions)]}>
             <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
               <MaterialIcons name="close" size={28} color="#fff" />
             </TouchableOpacity>
@@ -214,19 +267,19 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
               </View>
             ) : (
               <>
-                <Video
-                  ref={modalVideoRef}
-                  source={{ uri: getVideoUrl() }}
+                <VideoPlayer
+                  videoUrl={getVideoUrl()}
+                  videoDimensions={activity.videoDimensions || activity.metadata?.videoDimensions}
                   style={styles.modalVideo}
-                  resizeMode={undefined}
-                  shouldPlay={!modalPaused}
-                  isMuted={modalMuted}
-                  useNativeControls={true}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
+                  autoPlay={false}
+                  muted={false}
+                  controls={true}
+                  resizeMode={ResizeMode.CONTAIN}
                   onError={() => setModalVideoError(true)}
-                  onLoadStart={() => setModalVideoLoading(true)}
                   onLoad={() => setModalVideoLoading(false)}
+                  onDimensionsDetected={(detected) => {
+                    console.log('Breakdown activity video dimensions detected:', detected)
+                  }}
                 />
                 {modalVideoLoading && (
                   <View style={styles.modalVideoLoading}>
@@ -234,24 +287,6 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
                     <Text style={styles.modalLoadingText}>Loading video...</Text>
                   </View>
                 )}
-                
-                {/* Video Controls */}
-                <View style={styles.modalVideoControls}>
-                  <TouchableOpacity onPress={() => setModalPaused(p => !p)}>
-                    <MaterialIcons 
-                      name={modalPaused ? "play-arrow" : "pause"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setModalMuted(m => !m)}>
-                    <MaterialIcons 
-                      name={modalMuted ? "volume-off" : "volume-up"} 
-                      size={28} 
-                      color="#fff" 
-                    />
-                  </TouchableOpacity>
-                </View>
               </>
             )}
           </View>
@@ -391,13 +426,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   videoModalContent: {
-    width: '100%',
-    height: '80%',
+    // Dynamic width and height will be applied via getBreakdownActivityVideoModalStyle
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
-    maxWidth: 800,
-    maxHeight: 600,
     backgroundColor: '#000',
     borderRadius: 16,
     overflow: 'hidden',
@@ -445,14 +477,5 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginTop: 16,
   },
-  modalVideoControls: {
-    position: 'absolute',
-    bottom: 24,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 32,
-  },
+  // modalVideoControls removed - VideoPlayer component handles controls internally
 }) 

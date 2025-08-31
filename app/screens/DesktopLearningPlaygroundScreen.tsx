@@ -19,6 +19,8 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Slider from '@react-native-community/slider'
+import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
+import { VideoPlayer } from '@/components/VideoPlayer'
 
 interface DanceStep {
   step_number: number
@@ -45,6 +47,7 @@ interface DanceBreakdownResponse {
   success: boolean
   video_url: string
   playable_video_url: string
+  videoDimensions?: VideoDimensions
   title: string
   duration: number
   bpm: number | null
@@ -86,6 +89,50 @@ interface StepInfo {
   global_description?: string
   startSeconds: number
   endSeconds: number
+}
+
+// Helper function to get dynamic video panel styles based on video dimensions
+const getVideoPanelDynamicStyle = (videoDimensions: VideoDimensions) => {
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  
+  // Calculate optimal panel size for desktop learning playground
+  const maxPanelWidth = 600  // Maximum width for the panel
+  const maxPanelHeight = 700 // Maximum height for the panel
+  
+  let panelWidth: number
+  let panelHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait videos, prioritize height and calculate width
+    panelHeight = Math.min(maxPanelHeight, 650)-45
+    panelWidth = panelHeight * (videoWidth / videoHeight)
+    
+    // Ensure width doesn't exceed maximum
+    if (panelWidth > maxPanelWidth) {
+      panelWidth = maxPanelWidth
+      panelHeight = panelWidth * (videoHeight / videoWidth)
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape videos, prioritize width and calculate height
+    panelWidth = Math.min(maxPanelWidth, 600)
+    panelHeight = panelWidth * (videoHeight / videoWidth)+10
+    
+    // Ensure height doesn't exceed maximum
+    if (panelHeight > maxPanelHeight) {
+      panelHeight = maxPanelHeight
+      panelWidth = panelHeight * (videoWidth / videoHeight)
+    }
+  } else {
+    // Square videos
+    const size = Math.min(maxPanelWidth, maxPanelHeight, 100)
+    panelWidth = size
+    panelHeight = size
+  }
+  
+  return {
+    width: Math.round(panelWidth),
+    height: Math.round(panelHeight),
+  }
 }
 
 export const DesktopLearningPlaygroundScreen = () => {
@@ -1668,7 +1715,11 @@ export const DesktopLearningPlaygroundScreen = () => {
           </View>
 
           {/* Center Panel: Video Player */}
-          <View style={[styles.videoPanel, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+          <View style={[
+            styles.videoPanel, 
+            breakdownData.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions),
+            { backgroundColor: theme.colors.background, borderColor: theme.colors.border }
+          ]}>
             {videoLoading && (
               <View style={styles.videoLoading}>
                 <ActivityIndicator size="large" color={theme.colors.tint} />
@@ -1701,6 +1752,12 @@ export const DesktopLearningPlaygroundScreen = () => {
                     width: data.naturalSize.width,
                     height: data.naturalSize.height,
                   })
+                }
+                // If we have backend dimensions, use them for optimization
+                if (breakdownData.videoDimensions) {
+                  console.log('Using backend video dimensions:', breakdownData.videoDimensions)
+                  const dynamicStyle = getVideoPanelDynamicStyle(breakdownData.videoDimensions)
+                  console.log('Applied dynamic video panel style:', dynamicStyle)
                 }
                 setVideoLoading(false)
               }}
@@ -2400,8 +2457,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   videoPanel: {
-    width: 480,
-    height: 720,
+    width:346,
+    height: 600,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
@@ -2591,10 +2648,10 @@ const styles = StyleSheet.create({
   },
   comparisonModal: {
     borderRadius: 16,
-    width: '95%',
-    maxWidth: 1400,
-    height: '95%',
-    maxHeight: 1000,
+    width: '98%',
+    maxWidth: 1600,
+    height: '98%',
+    maxHeight: 1200,
     overflow: 'scroll',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -2659,10 +2716,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#000',
-    minHeight: 600,
-    height: 700,
-    minWidth:400,
-    width:500,
+    minHeight: 700,
+    height: 800,
+    minWidth: 500,
+    width: 600,
     
   },
   comparisonModalVideo: {

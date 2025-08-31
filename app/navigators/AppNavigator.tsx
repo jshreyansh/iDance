@@ -18,6 +18,7 @@ import { SignUpScreen } from "@/screens/SignUpScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
 import { ProfileScreen } from "@/screens/ProfileScreen"
 import { NewPostScreen } from "@/screens/NewPostScreen"
+import { NewPostMetadataScreen } from "@/screens/NewPostMetadataScreen"
 import { VideoUploadScreen } from "@/screens/VideoUploadScreen"
 import { VideoCropScreen } from "@/screens/VideoCropScreen"
 import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
@@ -50,6 +51,7 @@ export type AppStackParamList = {
   Settings: undefined // <-- Added Settings screen
   Profile: undefined // <-- Added Profile screen
   NewPost: undefined // <-- Added NewPost screen
+  NewPostMetadata: { videoUri: string; videoName: string; videoType: string; videoSize: number } // <-- Added NewPostMetadata screen for optimized flow
   VideoUpload: { sessionId: string; sessionData: any; processedVideoData?: any } // <-- Added VideoUpload screen with sessionId and sessionData
   VideoCrop: { videoUri: string; sessionId: string; sessionData: any } // <-- Added VideoCrop screen
   ChallengeRecord: { challenge: any } // <-- Added ChallengeRecord screen with challenge data
@@ -108,6 +110,11 @@ const AppStack = () => {
           <Stack.Screen 
             name="NewPost" 
             component={NewPostScreen}
+          />
+          
+          <Stack.Screen 
+            name="NewPostMetadata" 
+            component={NewPostMetadataScreen}
           />
           
           <Stack.Screen 

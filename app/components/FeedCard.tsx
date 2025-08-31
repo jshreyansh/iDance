@@ -9,10 +9,65 @@ import { AutoImage } from './AutoImage'
 import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { useNavigation } from '@react-navigation/native'
+import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
+import { VideoPlayer } from './VideoPlayer'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size based on video dimensions
+const getVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    // Fallback to default modal sizing - use numeric values for consistency
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  // Calculate modal size based on screen dimensions
+  const maxModalWidth = SCREEN_WIDTH * 0.9  // 90% of screen width
+  const maxModalHeight = SCREEN_HEIGHT * 0.8 // 80% of screen height
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait videos, prioritize fitting within screen height
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    // Ensure width doesn't exceed screen bounds
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape videos, prioritize fitting within screen width
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    // Ensure height doesn't exceed screen bounds
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    // Square videos - use balanced sizing
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 export interface FeedCardProps {
   post: {
@@ -32,6 +87,7 @@ export interface FeedCardProps {
     videoURL: string
     processedVideoURL?: string
     videoDuration: number
+    videoDimensions?: VideoDimensions
     tags: string[]
     likesCount: number
     commentsCount: number
@@ -294,7 +350,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
       </View>
 
-      {/* Video Preview - Using SessionActivityCard Structure */}
+      {/* Video Preview - Using New VideoPlayer Component */}
       {getVideoUrl() && (
         <View style={styles.videoPreview}>
           <TouchableOpacity onPress={() => {
@@ -306,20 +362,19 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           }} style={styles.videoContainer}>
             {getVideoUrl() && (getVideoUrl()!.includes('.mp4') || getVideoUrl()!.includes('.mov') || getVideoUrl()!.includes('.webm')) ? (
               <>
-                <Video
-                  ref={videoRef}
-                  source={{ uri: getVideoUrl()! }}
+                <VideoPlayer
+                  videoUrl={getVideoUrl()!}
+                  videoDimensions={post.videoDimensions}
                   style={styles.previewVideo}
+                  autoPlay={false}
+                  muted={true}
+                  loop={false}
+                  controls={false}
                   resizeMode={ResizeMode.COVER}
-                  shouldPlay={false}
-                  isMuted={true}
-                  isLooping={false}
-                  useNativeControls={false}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
                   onError={() => setVideoError(true)}
-                  onLoadStart={() => setVideoLoading(true)}
                   onLoad={() => setVideoLoading(false)}
+                  showLoadingIndicator={false} // We'll handle loading with our own indicator
+                  maxWidth={SCREEN_WIDTH - 40} // Account for padding
                 />
                 {videoLoading && (
                   <View style={styles.videoLoadingContainer}>
@@ -482,10 +537,10 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
       </Modal>
 
-      {/* Video Modal */}
+      {/* Video Modal - Now with Dynamic Sizing */}
       <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
         <View style={styles.videoModalOverlay}>
-          <View style={styles.videoModalContent}>
+          <View style={[styles.videoModalContent, getVideoModalStyle(post.videoDimensions)]}>
             <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
               <Icon icon="x" size={28} color="#fff" />
             </TouchableOpacity>
@@ -497,19 +552,19 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               </View>
             ) : (
               <>
-                <Video
-                  ref={modalVideoRef}
-                  source={{ uri: getVideoUrl()! }}
+                <VideoPlayer
+                  videoUrl={getVideoUrl()!}
+                  videoDimensions={post.videoDimensions}
                   style={styles.videoPlayer}
+                  autoPlay={!paused}
+                  muted={muted}
+                  controls={true}
                   resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={!paused}
-                  isMuted={muted}
-                  useNativeControls={true}
-                  // iOS Safari compatibility
-                  shouldCorrectPitch={true}
                   onError={() => setModalVideoError(true)}
-                  onLoadStart={() => setModalVideoLoading(true)}
                   onLoad={() => setModalVideoLoading(false)}
+                  onDimensionsDetected={(detected) => {
+                    console.log('Modal video dimensions detected:', detected)
+                  }}
                 />
                 {modalVideoLoading && (
                   <View style={styles.modalVideoLoading}>
@@ -699,15 +754,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.9)',
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 20, // Add padding for mobile experience
   },
   videoModalContent: {
-    width: '100%',
-    height: '80%',
+    // Dynamic width and height will be applied via getVideoModalStyle
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
-    maxWidth: 800,
-    maxHeight: 600,
     backgroundColor: '#000',
     borderRadius: 16,
     overflow: 'hidden',

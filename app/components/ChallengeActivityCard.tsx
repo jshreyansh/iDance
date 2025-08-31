@@ -1,10 +1,60 @@
 import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
+import { VideoDimensions } from '@/utils/videoHelpers'
+import { VideoPlayer } from './VideoPlayer'
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size for challenge activity videos
+const getChallengeActivityVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  const maxModalWidth = SCREEN_WIDTH * 0.9
+  const maxModalHeight = SCREEN_HEIGHT * 0.8
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 interface ChallengeActivityCardProps {
   activity: {
@@ -23,7 +73,9 @@ interface ChallengeActivityCardProps {
       thumbnailURL?: string
       difficulty?: string
       description?: string
+      demoDimensions?: VideoDimensions
     }
+    videoDimensions?: VideoDimensions
     metadata: {
       // Challenge specific metadata
       challengeType?: string
@@ -138,20 +190,19 @@ export const ChallengeActivityCard: React.FC<ChallengeActivityCardProps> = ({ ac
               <TouchableOpacity onPress={handleDemoVideoPreview} style={styles.videoContainer}>
                 {getDemoVideoUrl().includes('.mp4') || getDemoVideoUrl().includes('.mov') ? (
                   <>
-                    <Video
-                      ref={videoRef}
-                      source={{ uri: getDemoVideoUrl() }}
+                    <VideoPlayer
+                      videoUrl={getDemoVideoUrl()}
+                      videoDimensions={activity.challenge?.demoDimensions}
                       style={styles.previewVideo}
+                      autoPlay={false}
+                      muted={true}
+                      loop={false}
+                      controls={false}
                       resizeMode={ResizeMode.COVER}
-                      shouldPlay={false}
-                      isMuted={true}
-                      isLooping={false}
-                      useNativeControls={false}
-                      // iOS Safari compatibility
-                      shouldCorrectPitch={true}
                       onError={() => setVideoError(true)}
-                      onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
+                      showLoadingIndicator={false}
+                      maxWidth={(SCREEN_WIDTH - 60) / 2}
                     />
                     {videoLoading && (
                       <View style={styles.videoLoadingContainer}>
@@ -181,20 +232,19 @@ export const ChallengeActivityCard: React.FC<ChallengeActivityCardProps> = ({ ac
               <TouchableOpacity onPress={handleUserVideoPreview} style={styles.videoContainer}>
                 {getUserVideoUrl().includes('.mp4') || getUserVideoUrl().includes('.mov') ? (
                   <>
-                    <Video
-                      ref={videoRef}
-                      source={{ uri: getUserVideoUrl() }}
+                    <VideoPlayer
+                      videoUrl={getUserVideoUrl()}
+                      videoDimensions={activity.videoDimensions}
                       style={styles.previewVideo}
+                      autoPlay={false}
+                      muted={true}
+                      loop={false}
+                      controls={false}
                       resizeMode={ResizeMode.COVER}
-                      shouldPlay={false}
-                      isMuted={true}
-                      isLooping={false}
-                      useNativeControls={false}
-                      // iOS Safari compatibility
-                      shouldCorrectPitch={true}
                       onError={() => setVideoError(true)}
-                      onLoadStart={() => setVideoLoading(true)}
                       onLoad={() => setVideoLoading(false)}
+                      showLoadingIndicator={false}
+                      maxWidth={(SCREEN_WIDTH - 60) / 2}
                     />
                     {videoLoading && (
                       <View style={styles.videoLoadingContainer}>

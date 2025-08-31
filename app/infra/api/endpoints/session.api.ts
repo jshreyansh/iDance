@@ -75,4 +75,25 @@ export const getThumbnailUploadUrl = async (token: string, data: {
     },
   })
   return response.data
+}
+
+export const updateSession = async (token: string, sessionId: string, updateData: {
+  style?: string
+  sessionType?: string
+  isPublic?: boolean
+  sharedToFeed?: boolean
+  remixable?: boolean
+  promptUsed?: string
+  inspirationSessionId?: string
+  location?: string
+  highlightText?: string
+  tags?: string[]
+}) => {
+  const response = await api.put(`/api/sessions/${sessionId}/update`, updateData, {
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+  return response.data
 } 

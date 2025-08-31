@@ -647,7 +647,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
 
             {/* Difficulty Selection */}
             <View style={themed($difficultySection)}>
-              <Text preset="subheading" text="Difficulty Level" style={themed($difficultyLabel)} />
+              <Text preset="subheading" text="Tell us your level so we can tune the studio for you." style={themed($difficultyLabel)} />
               <View style={themed($difficultyOptions)}>
                 {difficultyOptions.map((option) => (
                   <TouchableOpacity
