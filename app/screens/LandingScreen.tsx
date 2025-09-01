@@ -16,6 +16,7 @@ import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 import { useLogo } from "@/utils/useLogo"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
+import { trackPageView, trackButtonClick } from "@/services/analytics"
 
 const BACKGROUND_VIDEO_URL = "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/bg.mp4"
 const OVERLAY_VIDEO_URL = "https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/overlaybg.mp4"
@@ -40,7 +41,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const headerFadeAnim = useRef(new Animated.Value(0)).current
   const trustPulseAnim = useRef(new Animated.Value(1)).current
 
-  useEffect(() => {
+    useEffect(() => {
+    // Track page view for analytics
+    trackPageView('Landing Page', '/')
+    
     // Staggered entrance animations
     const animations = [
       // Header animations
@@ -76,7 +80,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             toValue: 1,
             duration: 2000,
             useNativeDriver: true,
-          }),
+        }),
         ])
       ),
       Animated.parallel([
@@ -116,10 +120,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   }, [])
 
   function goToLogin() {
+    trackButtonClick('Login Button', 'Landing Page')
     navigation.navigate("Login")
   }
 
   function goToSignUp() {
+    trackButtonClick('Sign Up Button', 'Landing Page')
     navigation.navigate("SignUp")
   }
 

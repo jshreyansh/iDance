@@ -130,3 +130,4 @@ export const createVideoDimensions = (width: number, height: number): VideoDimen
     needsDetection: false
   }
 }
+

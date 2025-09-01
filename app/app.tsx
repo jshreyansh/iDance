@@ -34,6 +34,7 @@ import { loadDateFnsLocale } from "./utils/formatDate"
 import * as storage from "./utils/storage"
 import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
+import { initializeAnalytics } from "./services/analytics"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -116,6 +117,10 @@ export function App() {
         } else {
           return configureGlobalAudioSession()
         }
+      })
+      .then(() => {
+        // Initialize Google Analytics
+        initializeAnalytics()
       })
   }, [])
 

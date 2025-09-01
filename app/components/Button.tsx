@@ -13,6 +13,7 @@ import { $styles } from "@/theme/styles"
 import type { ThemedStyle, ThemedStyleArray } from "@/theme/types"
 
 import { Text, TextProps } from "./Text"
+import { trackButtonClick } from "@/services/analytics"
 
 type Presets = "default" | "filled" | "reversed"
 
@@ -114,6 +115,7 @@ export function Button(props: ButtonProps) {
     LeftAccessory,
     disabled,
     disabledStyle: $disabledViewStyleOverride,
+    onPress,
     ...rest
   } = props
 
@@ -147,6 +149,17 @@ export function Button(props: ButtonProps) {
     ]
   }
 
+  const handlePress = () => {
+    // Track button click for analytics
+    if (text) {
+      trackButtonClick(text, 'Button Component')
+    }
+    
+    if (onPress) {
+      onPress()
+    }
+  }
+
   return (
     <Pressable
       style={$viewStyle}
@@ -154,6 +167,7 @@ export function Button(props: ButtonProps) {
       accessibilityState={{ disabled: !!disabled }}
       {...rest}
       disabled={disabled}
+      onPress={handlePress}
     >
       {(state) => (
         <>
