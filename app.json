@@ -9,6 +9,7 @@
   "updates": {
     "fallbackToCacheTimeout": 0
   },
+  
   "newArchEnabled": true,
   "jsEngine": "hermes",
   "assetBundlePatterns": [

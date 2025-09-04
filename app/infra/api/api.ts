@@ -1,9 +1,36 @@
 import axios from 'axios'
 import { Platform } from 'react-native'
-import { EventEmitter } from 'events'
+
+// Cross-platform event emitter for auth events
+class CrossPlatformEventEmitter {
+  private listeners: { [key: string]: Function[] } = {}
+
+  on(event: string, callback: Function) {
+    if (!this.listeners[event]) {
+      this.listeners[event] = []
+    }
+    this.listeners[event].push(callback)
+  }
+
+  off(event: string, callback: Function) {
+    if (!this.listeners[event]) return
+    this.listeners[event] = this.listeners[event].filter(cb => cb !== callback)
+  }
+
+  emit(event: string, ...args: any[]) {
+    if (!this.listeners[event]) return
+    this.listeners[event].forEach(callback => {
+      try {
+        callback(...args)
+      } catch (error) {
+        console.error('Event emitter error:', error)
+      }
+    })
+  }
+}
 
 // Global event emitter for auth events
-export const authEventEmitter = new EventEmitter()
+export const authEventEmitter = new CrossPlatformEventEmitter()
 
 // ===== CONFIGURATION =====
 const IS_LIVE = true  // Change this to switch between live and test
