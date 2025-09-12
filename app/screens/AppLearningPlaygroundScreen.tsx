@@ -162,11 +162,33 @@ export function AppLearningPlaygroundScreen() {
       duration: data.duration,
       naturalSize: data.naturalSize,
       canPlayFastForward: data.canPlayFastForward,
-      canPlaySlowForward: data.canPlaySlowForward
+      canPlaySlowForward: data.canPlaySlowForward,
+      videoUrl: breakdownData?.playable_video_url,
+      platform: Platform.OS
     })
     setDuration(data.duration)
     setLoading(false)
     setError(null)
+  }
+
+  // Validate video URL
+  const getVideoSource = () => {
+    if (!breakdownData?.playable_video_url) {
+      console.error('❌ No video URL provided')
+      return { uri: '' }
+    }
+
+    const videoUrl = breakdownData.playable_video_url
+    console.log('🎬 Video URL:', videoUrl)
+    
+    // Check if URL is valid
+    try {
+      new URL(videoUrl)
+      return { uri: videoUrl }
+    } catch (error) {
+      console.error('❌ Invalid video URL:', videoUrl)
+      return { uri: '' }
+    }
   }
 
   // Enhanced progress handler with performance optimization and looping
@@ -183,16 +205,6 @@ export function AppLearningPlaygroundScreen() {
     }
   }
 
-  // Enhanced error handler with detailed logging
-  const onError = (error: any) => {
-    console.error('❌ Video error:', {
-      error: error.error,
-      code: error.code,
-      message: error.error?.errorString || 'Unknown error'
-    })
-    setError(`Video playback error: ${error.error?.errorString || 'Unknown error'}`)
-    setLoading(false)
-  }
 
   // Enhanced buffer handler
   const onBuffer = (data: any) => {
@@ -222,6 +234,21 @@ export function AppLearningPlaygroundScreen() {
         console.log('🔄 Video restarted from beginning')
       }
     }, 500) // 500ms delay before restart
+  }
+
+  // Enhanced error handler with better logging
+  const onError = (error: any) => {
+    console.error('🎬 Video Error Details:', {
+      error: error.error,
+      errorString: error.errorString,
+      errorCode: error.errorCode,
+      videoUrl: breakdownData?.playable_video_url,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Native',
+      platform: Platform.OS
+    })
+    
+    setError(`Video load error: ${error.errorString || error.error || 'Unknown error'}`)
+    setLoading(false)
   }
 
   // Utility function to parse time string (MM:SS.mmm) to seconds
@@ -604,7 +631,7 @@ export function AppLearningPlaygroundScreen() {
           >
             <Video
               ref={videoRef}
-              source={{ uri: breakdownData.playable_video_url }}
+              source={getVideoSource()}
               style={[
                 $video,
                 isMirrored && { transform: [{ scaleX: -1 }] }
