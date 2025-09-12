@@ -18,7 +18,11 @@ export const FeedHeader: React.FC = () => {
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
   const topPadding = insets.top || (Platform.OS === 'android' ? 24 : 10)
-  const totalHeight = topPadding + 100 // Increased height to accommodate profile section
+  // Platform-specific height: mobile needs more space, web is fine
+  const headerContentHeight = Platform.OS === 'web' ? 80 : 90
+  const totalHeight = topPadding + headerContentHeight
+
+
 
   return (
     <View style={{ position: 'relative' }}>
@@ -44,13 +48,17 @@ export const FeedHeader: React.FC = () => {
       <View style={[styles.headerContainer, { paddingTop: topPadding }]}> 
         {/* Profile Section with Add Button */}
         <View style={styles.profileRow}>
-          <FeedProfileSection />
-          <TouchableOpacity 
-            style={styles.iconButton}
-            onPress={() => navigation.navigate('NewPost')}
-          >
-            <MaterialIcons name="add" size={32} color={theme.colors.tint} />
-          </TouchableOpacity>
+          <View style={styles.profileSection}>
+            <FeedProfileSection />
+          </View>
+          <View style={styles.buttonSection}>
+            <TouchableOpacity 
+              style={styles.iconButton}
+              onPress={() => navigation.navigate('NewPost')}
+            >
+              <MaterialIcons name="add" size={32} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </View>
@@ -61,15 +69,24 @@ const styles = StyleSheet.create({
   headerContainer: {
     width: '100%',
     flexDirection: 'column',
-    paddingBottom: 0,
-    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'web' ? 0 : 16, // Increased bottom padding on mobile
+    paddingHorizontal: Platform.OS === 'web' ? 20 : 16, // Slightly less padding on mobile
     position: 'relative',
-    overflow: 'hidden',
+    overflow: 'visible', // Changed from 'hidden' to 'visible' to prevent button cutoff
   },
   profileRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    minHeight: Platform.OS === 'web' ? 60 : 100, // Increased minimum height on mobile
+    paddingVertical: Platform.OS === 'web' ? 0 : 8, // Add vertical padding on mobile
+  },
+  profileSection: {
+    flex: 1, // Take up available space
+  },
+  buttonSection: {
+    flexShrink: 0, // Don't shrink the button section
+    marginLeft: Platform.OS === 'web' ? 16 : 12, // Ensure spacing between profile and button
   },
   titleRow: {
     flexDirection: 'row',
@@ -78,7 +95,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   iconButton: {
-    padding: 1,
-    borderRadius: 20,
+    padding: Platform.OS === 'web' ? 1 : 8, // Increased padding on mobile for better touch target
+    borderRadius: 24, // Increased border radius for better mobile appearance
+    minWidth: Platform.OS === 'web' ? 32 : 48, // Increased minimum touch target on mobile
+    minHeight: Platform.OS === 'web' ? 32 : 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Platform.OS === 'web' ? 'transparent' : 'rgba(255, 255, 255, 0.1)', // Subtle background on mobile
   },
 }) 

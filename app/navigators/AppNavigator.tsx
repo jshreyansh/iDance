@@ -5,6 +5,7 @@
  * and a "main" flow which the user will use once logged in.
  */
 import { ComponentProps, useRef } from "react"
+import { Platform } from "react-native"
 import { NavigationContainer, NavigatorScreenParams } from "@react-navigation/native"
 import { createNativeStackNavigator, NativeStackScreenProps } from "@react-navigation/native-stack"
 
@@ -12,6 +13,7 @@ import Config from "@/config"
 import { useAuth } from "@/context/AuthContext"
 import { ErrorBoundary } from "@/screens/ErrorScreen/ErrorBoundary"
 import { LandingScreen } from "@/screens/LandingScreen"
+import { OnboardingScreen } from "@/screens/OnboardingScreen"
 import { LoginScreen } from "@/screens/LoginScreen"
 import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
@@ -25,12 +27,14 @@ import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
 import { ChallengeRecordingScreen } from "@/screens/ChallengeRecordingScreen"
 import { AddChallengeDetailsScreen } from "@/screens/AddChallengeDetailsScreen"
 import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
+import { AppLearningPlaygroundScreen } from "@/screens/AppLearningPlaygroundScreen"
 import { DanceStyleDetailScreen } from "@/screens/DanceStyleDetailScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
 import { GlobalBottomDrawer, GlobalBottomDrawerRef } from '@/components/GlobalBottomDrawer'
 import { GlobalBottomDrawerProvider, useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
+import { OnboardingProvider } from '@/context/OnboardingContext'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
@@ -45,6 +49,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
  */
 export type AppStackParamList = {
   Landing: undefined
+  Onboarding: undefined // <-- Added Onboarding flow
   Login: undefined
   SignUp: undefined // <-- Added SignUp screen
   Demo: NavigatorScreenParams<DemoTabParamList>
@@ -58,6 +63,7 @@ export type AppStackParamList = {
   ChallengeRecording: { challenge: any } // <-- Added ChallengeRecording screen with live camera recording
   AddChallengeDetails: { challengeData?: any; analysisResult?: any } // <-- Added AddChallengeDetails screen
   LearningPlayground: { breakdownData?: any } // <-- Added LearningPlayground screen with breakdown data
+  AppLearningPlayground: { breakdownData?: any; videoUrl?: string } // <-- Native mobile learning playground
   DanceLibrary: undefined // <-- Added DanceLibrary screen
   DanceStyleDetail: { danceStyle: any } // <-- Added DanceStyleDetail screen
   // 🔥 Your screens go here
@@ -85,6 +91,22 @@ const AppStack = () => {
     theme: { colors },
   } = useAppTheme()
 
+  // Platform-specific routing logic
+  const getInitialRoute = () => {
+    if (isAuthenticated) {
+      return "Demo"
+    }
+    
+    // For mobile app builds, show onboarding first, then login
+    // For web browser, show landing screen
+    if (Platform.OS !== 'web') {
+      return "Onboarding"
+    }
+    
+    // Web browser: show landing screen
+    return "Landing"
+  }
+
   return (
     <Stack.Navigator
       screenOptions={{
@@ -93,7 +115,7 @@ const AppStack = () => {
           backgroundColor: colors.background,
         },
       }}
-      initialRouteName={isAuthenticated ? "Demo" : "Landing"}
+      initialRouteName={getInitialRoute()}
     >
       {isAuthenticated ? (
         <>
@@ -142,10 +164,24 @@ const AppStack = () => {
             component={AddChallengeDetailsScreen}
           />
           
+          {/* Platform-specific Learning Playground screens */}
+          {/* TEMPORARY: Always use AppLearningPlaygroundScreen for testing */}
           <Stack.Screen 
-            name="LearningPlayground" 
-            component={LearningPlaygroundScreen}
+            name="AppLearningPlayground" 
+            component={AppLearningPlaygroundScreen}
           />
+          {/* Original platform-specific routing (commented out for testing) */}
+          {/* {Platform.OS === 'web' ? (
+            <Stack.Screen 
+              name="LearningPlayground" 
+              component={LearningPlaygroundScreen}
+            />
+          ) : (
+            <Stack.Screen 
+              name="AppLearningPlayground" 
+              component={AppLearningPlaygroundScreen}
+            />
+          )} */}
           
           <Stack.Screen 
             name="DanceStyleDetail" 
@@ -154,7 +190,14 @@ const AppStack = () => {
         </>
       ) : (
         <>
-          <Stack.Screen name="Landing" component={LandingScreen} />
+          {/* Landing screen only available on web */}
+          {Platform.OS === 'web' && (
+            <Stack.Screen name="Landing" component={LandingScreen} />
+          )}
+          
+          {/* Onboarding flow - shown before login for mobile */}
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="SignUp" component={SignUpScreen} />
         </>
@@ -196,9 +239,11 @@ export const AppNavigator = (props: NavigationProps) => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <BottomSheetModalProvider>
-        <GlobalBottomDrawerProvider>
-          <AppNavigatorContent {...props} />
-        </GlobalBottomDrawerProvider>
+        <OnboardingProvider>
+          <GlobalBottomDrawerProvider>
+            <AppNavigatorContent {...props} />
+          </GlobalBottomDrawerProvider>
+        </OnboardingProvider>
       </BottomSheetModalProvider>
     </GestureHandlerRootView>
   )

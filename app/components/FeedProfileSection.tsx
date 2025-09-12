@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native'
+import { View, Text, StyleSheet, Platform, TouchableOpacity, ViewStyle, TextStyle, ImageStyle } from 'react-native'
 import { useAppTheme } from '@/theme/context'
 import { AutoImage } from '@/components/AutoImage'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -78,11 +78,10 @@ export const FeedProfileSection: React.FC = () => {
 const $profileContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   alignItems: 'center',
- 
-  paddingVertical: spacing.sm,
+  paddingVertical: Platform.OS === 'web' ? spacing.sm : spacing.md, // More padding on mobile
 })
 
-const $avatar: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+const $avatar: ThemedStyle<ImageStyle> = ({ colors, spacing }) => ({
   width: 48,
   height: 48,
   borderRadius: 24,

@@ -208,61 +208,63 @@ export const DemoCommunityScreen: FC<DemoTabScreenProps<"DemoCommunity">> = func
 
   return (
     <Screen 
-      preset="scroll" 
+      preset="fixed" 
       safeAreaEdges={["top"]} 
       contentContainerStyle={{
         flex: 1,
         backgroundColor: theme.colors.background,
       }}
     >
-      {/* Header Section - Fixed at top */}
-      <View style={themed((theme) => $headerSection(theme, isMobile))}>
-        <Text 
-          style={themed((theme) => $mainTitle(theme, isMobile))}
-        >
-          Show Your Moves!
-        </Text>
-        <Text 
-          style={themed((theme) => $mainSubtitle(theme, isMobile))}
-        >
-          Complete challenges to earn badges and climb the leaderboard
-        </Text>
-        
-        {/* Category Tabs */}
-        {categories.length > 0 && (
-          <View style={themed($categoryTabsContainer)}>
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={themed((theme) => $categoryTabsContent(theme, isMobile))}
-            >
-              {renderCategoryTab("All")}
-              {categories.map(renderCategoryTab)}
-            </ScrollView>
-          </View>
-        )}
-      </View>
+      <View style={{ flex: 1 }}>
+        {/* Header Section - Fixed at top */}
+        <View style={themed((theme) => $headerSection(theme, isMobile))}>
+          <Text 
+            style={themed((theme) => $mainTitle(theme, isMobile))}
+          >
+            Show Your Moves!
+          </Text>
+          <Text 
+            style={themed((theme) => $mainSubtitle(theme, isMobile))}
+          >
+            Complete challenges to earn badges and climb the leaderboard
+          </Text>
+          
+          {/* Category Tabs */}
+          {categories.length > 0 && (
+            <View style={themed($categoryTabsContainer)}>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={themed((theme) => $categoryTabsContent(theme, isMobile))}
+              >
+                {renderCategoryTab("All")}
+                {categories.map(renderCategoryTab)}
+              </ScrollView>
+            </View>
+          )}
+        </View>
 
-      {/* Challenges List */}
-      <FlatList
-        data={challenges}
-        renderItem={renderChallengeItem}
-        keyExtractor={(item) => item._id}
-        numColumns={isDesktop ? 3 : 1}
-        contentContainerStyle={themed((theme) => $listContent(theme, isMobile, isDesktop))}
-        showsVerticalScrollIndicator={true}
-        bounces={true}
-        overScrollMode="always"
-        style={{ flex: 1 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={theme.colors.tint}
-          />
-        }
-        ListEmptyComponent={renderEmptyState}
-      />
+        {/* Challenges List */}
+        <FlatList
+          data={challenges}
+          renderItem={renderChallengeItem}
+          keyExtractor={(item) => item._id}
+          numColumns={isDesktop ? 3 : 1}
+          contentContainerStyle={themed((theme) => $listContent(theme, isMobile, isDesktop))}
+          showsVerticalScrollIndicator={true}
+          bounces={true}
+          overScrollMode="always"
+          style={{ flex: 1 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.colors.tint}
+            />
+          }
+          ListEmptyComponent={renderEmptyState}
+        />
+      </View>
     </Screen>
   )
 }

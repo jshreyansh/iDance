@@ -184,7 +184,7 @@ function DemoNavigatorContent() {
                 ]}>Library</Text>
               </TouchableOpacity>
               
-              <TouchableOpacity 
+              {/* <TouchableOpacity 
                 style={[
                   themed($sidebarItem),
                   activeTab === 'DemoCommunity' && themed($sidebarItemActive)
@@ -200,7 +200,7 @@ function DemoNavigatorContent() {
                   themed($sidebarItemText),
                   activeTab === 'DemoCommunity' && themed($sidebarItemTextActive)
                 ]}>Challenge</Text>
-              </TouchableOpacity>
+              </TouchableOpacity> */}
               
               {/* <TouchableOpacity 
                 style={[
@@ -381,7 +381,7 @@ function DemoNavigatorContent() {
           }}
         />
 
-        <Tab.Screen
+        {/* <Tab.Screen
           name="DemoCommunity"
           component={DemoCommunityScreen}
           options={{
@@ -390,7 +390,7 @@ function DemoNavigatorContent() {
               <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
-        />
+        /> */}
 
         {/* <Tab.Screen
           name="Record"

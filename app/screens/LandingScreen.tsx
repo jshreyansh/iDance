@@ -11,6 +11,7 @@ import { AdvancedMovementIntelligence } from "@/components/AdvancedMovementIntel
 import { PerfectForEveryMovementSection } from "@/components/PerfectForEveryMovementSection"
 import { JoinMovementRevolutionSection } from "@/components/JoinMovementRevolutionSection"
 import { Footer } from "@/components/Footer"
+import { YouTubeVideo } from "@/components/YouTubeVideo"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
@@ -30,6 +31,13 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
   const logoUrl = useLogo()
+
+  // Redirect mobile users away from landing screen
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      navigation.replace('Login')
+    }
+  }, [navigation])
 
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current
@@ -387,16 +395,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <View style={themed($youtubeVideoContainer)}>
-                <iframe
+                <YouTubeVideo
+                  videoId="oyxYeYb-sQM"
+                  title="Dansync Platform Tour"
                   width="100%"
-                  height="100%"
-                  src="https://www.youtube.com/embed/oyxYeYb-sQM"
-                  title="Dansync Master the Art of Dance with AI"
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                  style={{ border: 0, borderRadius: 12 }}
+                  height={560}
+                  showTitle={false}
                 />
               </View>
             </Animated.View>
@@ -413,16 +417,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             }
           ]}>
             <View style={themed($mobileYoutubeVideoContainer)}>
-              <iframe
+              <YouTubeVideo
+                videoId="oyxYeYb-sQM"
+                title="Dansync Platform Tour"
                 width="100%"
-                height="100%"
-                src="https://www.youtube.com/embed/oyxYeYb-sQM"
-                title="Dansync Master the Art of Dance with AI"
-                frameBorder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
-                style={{ border: 0, borderRadius: 12 }}
+                height={300}
+                showTitle={false}
               />
             </View>
           </Animated.View>
@@ -472,7 +472,7 @@ const $scrollView: ThemedStyle<ViewStyle> = () => ({
 
 const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingBottom: spacing.xl,
-  paddingTop: 120, // Fixed padding to account for header height
+  paddingTop: Platform.OS === 'web' ? 120 : 80, // Platform-specific padding for header height
   minHeight: Dimensions.get('window').height, // Ensure full viewport height
 })
 
@@ -527,7 +527,7 @@ const $overlayVideo: ThemedStyle<ViewStyle> = () => ({
   left: 0,
   right: 0,
   bottom: 0,
-  opacity: 0.2, // 30% opacity
+  opacity: 0.1, // 30% opacity
 })
 
 const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
@@ -546,9 +546,9 @@ const $header: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   left: 0,
   right: 0,
   zIndex: 100,
-  paddingTop: spacing.md,
-  paddingBottom: spacing.sm,
-  minHeight: 80,
+  paddingTop: Platform.OS === 'web' ? spacing.md : spacing.sm,
+  paddingBottom: Platform.OS === 'web' ? spacing.sm : spacing.xs,
+  minHeight: Platform.OS === 'web' ? 80 : 60,
 })
 
 const $headerBlur: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -560,9 +560,9 @@ const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   justifyContent: 'space-between',
   alignItems: 'center',
-  paddingHorizontal: spacing.md,
-  paddingTop: spacing.sm,
-  minHeight: 60,
+  paddingHorizontal: Platform.OS === 'web' ? spacing.md : spacing.sm,
+  paddingTop: Platform.OS === 'web' ? spacing.sm : spacing.xs,
+  minHeight: Platform.OS === 'web' ? 60 : 50,
 })
 
 const $logoSection: ThemedStyle<ViewStyle> = () => ({
@@ -571,16 +571,16 @@ const $logoSection: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $logoImage: ThemedStyle<ImageStyle> = () => ({
-  width: 36,
-  height: 36,
-  marginRight: 2,
+  width: Platform.OS === 'web' ? 36 : 32,
+  height: Platform.OS === 'web' ? 36 : 32,
+  marginRight: Platform.OS === 'web' ? 2 : 1,
 })
 
 const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  marginLeft: spacing.xxxs,
+  marginLeft: Platform.OS === 'web' ? spacing.xxxs : 0,
   color: colors.text,
   fontWeight: '600',
-  fontSize: 24,
+  fontSize: Platform.OS === 'web' ? 24 : 20,
 })
 
 const $headerButtons: ThemedStyle<ViewStyle> = () => ({
@@ -590,29 +590,29 @@ const $headerButtons: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $headerButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingHorizontal: spacing.sm,
-  paddingVertical: spacing.xs,
+  paddingHorizontal: Platform.OS === 'web' ? spacing.sm : spacing.xs,
+  paddingVertical: Platform.OS === 'web' ? spacing.xs : spacing.xxs,
 })
 
 const $headerButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.text,
-  fontSize: 16,
+  fontSize: Platform.OS === 'web' ? 16 : 14,
   fontWeight: '500',
 })
 
 const $headerSignUpButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   backgroundColor: colors.tint,
-  paddingHorizontal: spacing.md,
-  paddingVertical: spacing.xs,
+  paddingHorizontal: Platform.OS === 'web' ? spacing.md : spacing.sm,
+  paddingVertical: Platform.OS === 'web' ? spacing.xs : spacing.xxs,
   borderRadius: 6,
-  minHeight: 36,
+  minHeight: Platform.OS === 'web' ? 36 : 32,
   justifyContent: 'center',
   alignItems: 'center',
 })
 
 const $headerSignUpButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.palette.neutral100,
-  fontSize: 14,
+  fontSize: Platform.OS === 'web' ? 14 : 12,
   fontWeight: '600',
 })
 

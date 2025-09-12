@@ -240,7 +240,7 @@ export const ActivitiesScreen = () => {
           { 
             flexDirection: 'row', 
             alignItems: 'center', 
-            marginTop: Platform.OS === 'web' ? 0 : 8, 
+            marginTop: Platform.OS === 'web' ? 0 : 58, 
             marginBottom: Platform.OS === 'web' ? 0 : 6,
             paddingVertical: Platform.OS === 'web' ? 0 : 0
           }

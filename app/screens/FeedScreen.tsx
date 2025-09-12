@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { View, ActivityIndicator, Animated, useWindowDimensions } from 'react-native'
+import { View, ActivityIndicator, Animated, useWindowDimensions, Platform } from 'react-native'
 import { getFeed } from '@/infra/api/endpoints/feed.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
-import { ActionCards } from '@/components/ActionCards'
+import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
 
@@ -23,13 +23,12 @@ export const FeedScreen = () => {
       if (token) {
         try {
           const res = await getFeed(token)
-          console.log('FeedScreen: Received feed data:', res.data)
           
           // Log video URLs for debugging
           if (res.data && Array.isArray(res.data)) {
             res.data.forEach((post, index) => {
-              console.log(`FeedScreen: Post ${index} - videoURL:`, post.videoURL)
-              console.log(`FeedScreen: Post ${index} - videoThumbnailUrl:`, post.videoThumbnailUrl)
+              // console.log(`FeedScreen: Post ${index} - videoURL:`, post.videoURL)
+              // console.log(`FeedScreen: Post ${index} - videoThumbnailUrl:`, post.videoThumbnailUrl)
             })
           }
           
@@ -43,8 +42,9 @@ export const FeedScreen = () => {
     })()
   }, [])
 
-  const headerHeight = isDesktop ? 0 : 80
-  const headerMargin = isDesktop ? 0 : 16
+  // Platform-specific header heights: mobile needs more space, web is fine
+  const headerHeight = isDesktop ? 0 : (Platform.OS === 'web' ? 80 : 120)
+  const headerMargin = isDesktop ? 0 : (Platform.OS === 'web' ? 16 : 20)
   const headerOpacity = scrollY.interpolate({
     inputRange: [0, headerHeight],
     outputRange: [1, 0],
@@ -89,7 +89,7 @@ export const FeedScreen = () => {
           ItemSeparatorComponent={() => <View style={{ height: 40 }} />}
           keyExtractor={item => item._id}
           renderItem={({ item }) => <FeedCard post={item} edgeToEdge />}
-          ListHeaderComponent={<ActionCards />}
+          ListHeaderComponent={<LearnDanceFromVideos />}
           contentContainerStyle={{ 
             paddingTop: isDesktop ? 30 : headerHeight + headerMargin + 30, 
             paddingBottom: 32 

@@ -1274,7 +1274,7 @@ export const LearningPlaygroundScreen = () => {
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
         paddingHorizontal: 16,
-        paddingVertical: isSmallScreen ? 6 : 8,
+        paddingVertical: isSmallScreen ? 0 : 0,
         marginBottom: 0, // No bottom margin
         width: '100%', // Ensure full width
         overflow: 'hidden', // Prevent overflow
@@ -1546,13 +1546,15 @@ export const LearningPlaygroundScreen = () => {
           borderBottomColor: theme.colors.border,
           backgroundColor: theme.colors.background,
           zIndex: 100,
+          paddingTop:20,
+          paddingBottom:20,
         }}>
           <TouchableOpacity onPress={handleBackPress} style={{ marginRight: 16 }}>
             <MaterialIcons name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
-          <Text style={{ color: theme.colors.text, fontSize: screenWidth < 400 ? 16 : 18, fontWeight: 'bold', flex: 1 }}>
+          <Text style={{ color: theme.colors.text, fontSize: screenWidth < 400 ? 16 : 18, fontWeight: 'bold', flex: 1, paddingLeft:20 }}>
             {breakdownData.title}
-                </Text>
+          </Text>
         </View>
 
         {/* Main Content Area - Video + Controls */}
@@ -1592,7 +1594,7 @@ export const LearningPlaygroundScreen = () => {
               left: 0,
               right: 0,
               height: '100%',
-              backgroundColor: isSegmentMode ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)',
+              backgroundColor: isSegmentMode ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0.3)',
               borderBottomLeftRadius: 16,
               borderBottomRightRadius: 16,
             }} />
@@ -1636,7 +1638,8 @@ export const LearningPlaygroundScreen = () => {
               </View>
               
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity 
+                  {/* Commented out Practice/Normal button */}
+                  {/* <TouchableOpacity 
                   onPress={handleTogglePracticeMode}
                     style={{
                       flexDirection: 'row',
@@ -1661,6 +1664,39 @@ export const LearningPlaygroundScreen = () => {
                       textShadowRadius: 2,
                     }}>
                     {isSegmentMode ? 'Practice' : 'Normal'}
+                    </Text>
+                  </TouchableOpacity> */}
+                  
+                  {/* See all steps button moved here */}
+                  <TouchableOpacity 
+                    onPress={handleStepListToggle}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: 'rgba(255,255,255,0.2)',
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 20,
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.3)',
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <MaterialIcons 
+                      name={showStepList ? "expand-less" : "expand-more"} 
+                      size={16} 
+                      color="white" 
+                    />
+                    <Text style={{ 
+                      color: 'white', 
+                      fontSize: 12, 
+                      fontWeight: '600',
+                      marginLeft: 4,
+                      textShadowColor: 'rgba(0,0,0,0.8)',
+                      textShadowOffset: { width: 0, height: 1 },
+                      textShadowRadius: 2,
+                    }}>
+                      See all steps
                     </Text>
                   </TouchableOpacity>
                 
@@ -1722,6 +1758,8 @@ export const LearningPlaygroundScreen = () => {
               width: '100%',
               height: '100%',
               backgroundColor: '#000',
+              marginTop:20,
+              marginLeft:20,
               transform: [
                 { scaleX: isMirrored ? -1 : 1 },
               ],
@@ -2208,8 +2246,8 @@ export const LearningPlaygroundScreen = () => {
             {/* Step Navigation Dots */}
             <StepNavigationDots />
             
-            {/* See All Steps Button */}
-            <View style={{
+            {/* See All Steps Button - Commented out, moved to header */}
+            {/* <View style={{
               paddingHorizontal: 16,
               paddingVertical: 12,
               backgroundColor: theme.colors.background,
@@ -2241,10 +2279,10 @@ export const LearningPlaygroundScreen = () => {
                   marginLeft: 8,
                 }}>
                   See all steps
-                </Text>
+                </Text> */}
                 
                 {/* Selection indicator */}
-                {selectedSteps.length > 0 && (
+                {/* {selectedSteps.length > 0 && (
                   <View style={{
                     position: 'absolute',
                     top: -4,
@@ -2267,7 +2305,7 @@ export const LearningPlaygroundScreen = () => {
                   </View>
                 )}
               </TouchableOpacity>
-            </View>
+            </View> */}
           </View>
         )}
       </View>

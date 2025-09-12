@@ -371,7 +371,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("LearningPlayground", {
+          ;(navigation as any).navigate("AppLearningPlayground", {
             breakdownData: response.data
           })
         }, 800)
@@ -438,7 +438,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     setVideoUrl(breakdown.videoUrl)
     
     // Navigate directly to LearningPlayground with the breakdown data
-    ;(navigation as any).navigate("LearningPlayground", {
+    ;(navigation as any).navigate("AppLearningPlayground", {
       breakdownData: {
         success: breakdown.success,
         video_url: breakdown.videoUrl,
@@ -492,7 +492,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("LearningPlayground", {
+          ;(navigation as any).navigate("AppLearningPlayground", {
             breakdownData: response.data
           })
         }, 800)
@@ -528,7 +528,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   ]
 
   return (
-    <Screen preset="scroll" safeAreaEdges={["top"]} contentContainerStyle={$styles.flex1}>
+    <Screen preset="scroll" safeAreaEdges={["top"]}>
       {/* Screen Loading Modal */}
       <Modal
         visible={screenLoading}

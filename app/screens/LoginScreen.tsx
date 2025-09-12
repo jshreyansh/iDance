@@ -7,6 +7,7 @@ import { Text } from "@/components/Text"
 import { TextField, type TextFieldAccessoryProps } from "@/components/TextField"
 import { ErrorModal } from "@/components/ErrorModal"
 import { useAuth } from "@/context/AuthContext"
+import { useOnboarding } from "@/context/OnboardingContext"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
@@ -36,6 +37,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   const [errorMessage, setErrorMessage] = useState("")
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
+  const { resetOnboarding, isComplete: onboardingComplete, currentStep, totalSteps, onboardingData } = useOnboarding()
 
   const {
     themed,
@@ -148,6 +150,34 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
     }
   }
 
+  const handleResetOnboarding = () => {
+    const hasData = onboardingData.musicConnection || 
+                   onboardingData.danceStyles.length > 0 || 
+                   onboardingData.goals.length > 0
+    
+    const statusMessage = onboardingComplete 
+      ? `Onboarding completed with profile: ${onboardingData.profile?.groove || 'Unknown'}`
+      : hasData 
+        ? `Onboarding in progress (Step ${currentStep}/${totalSteps - 2})`
+        : "No onboarding data found"
+
+    Alert.alert(
+      "Reset Onboarding Journey",
+      `${statusMessage}\n\nThis will clear all onboarding data and restart the journey. Are you sure?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Reset & Restart",
+          style: "destructive",
+          onPress: () => {
+            resetOnboarding()
+            navigation.navigate('Onboarding')
+          }
+        }
+      ]
+    )
+  }
+
   return (
     <Screen
       preset="auto"
@@ -257,6 +287,30 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
               onPress={() => navigation.navigate('SignUp')}
             />
           </View>
+
+          {/* Development/Testing Section */}
+          {/* {__DEV__ && (
+            <View style={themed($devSection)}>
+              <Text text="🛠️ Development Tools" style={themed($devSectionTitle)} />
+              
+              <Button
+                testID="reset-onboarding-button"
+                text={`🔄 Reset Onboarding ${onboardingComplete ? '(✅ Completed)' : '(🔄 In Progress)'}`}
+                style={themed($resetButton)}
+                textStyle={themed($resetButtonText)}
+                preset="default"
+                onPress={handleResetOnboarding}
+              />
+              
+              <Text 
+                text={onboardingComplete 
+                  ? `Profile: ${onboardingData.profile?.groove || 'Unknown'} | Steps: ${onboardingData.danceStyles.length} styles, ${onboardingData.goals.length} goals`
+                  : `Progress: ${currentStep}/${totalSteps - 2} steps | ${onboardingData.danceStyles.length} styles, ${onboardingData.goals.length} goals`
+                }
+                style={themed($devHintText)} 
+              />
+            </View>
+          )} */}
         </View>
 
         {response && (
@@ -482,4 +536,43 @@ const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   color: colors.error,
   marginTop: spacing.md,
   fontSize: 12,
+})
+
+// Development Section Styles
+const $devSection: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  marginTop: spacing.lg,
+  paddingTop: spacing.md,
+  borderTopWidth: 1,
+  borderTopColor: colors.border,
+  alignItems: 'center',
+})
+
+const $devSectionTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  color: colors.textDim,
+  fontSize: 14,
+  fontWeight: '600',
+  marginBottom: spacing.sm,
+  textAlign: 'center',
+})
+
+const $resetButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.palette.angry500,
+  borderWidth: 0,
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.md,
+  borderRadius: 8,
+  marginBottom: spacing.xs,
+})
+
+const $resetButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontWeight: '600',
+  fontSize: 14,
+})
+
+const $devHintText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontSize: 12,
+  textAlign: 'center',
+  fontStyle: 'italic',
 })

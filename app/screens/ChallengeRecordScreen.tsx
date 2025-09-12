@@ -301,7 +301,7 @@ export const ChallengeRecordScreen = () => {
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("LearningPlayground", {
+          ;(navigation as any).navigate("AppLearningPlayground", {
             breakdownData: response.data
           })
         }, 800)

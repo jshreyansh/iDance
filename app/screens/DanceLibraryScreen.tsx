@@ -54,49 +54,51 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
 
   return (
     <Screen
-      preset="scroll"
+      preset="fixed"
       contentContainerStyle={{
         flex: 1,
         backgroundColor: colors.background,
       }}
       safeAreaEdges={['top']}
     >
-      {/* Header */}
-      <View style={{
-        paddingHorizontal: isMobile ? spacing.md : spacing.lg,
-        paddingTop: isMobile ? spacing.md : spacing.lg,
-        paddingBottom: spacing.md,
-        backgroundColor: colors.background,
-      }}>
-        <Text
-          style={{
-            fontSize: isMobile ? 24 : 32,
-            fontWeight: 'bold',
-            color: colors.text,
-            marginBottom: spacing.xs,
-          }}
-        >
-          Dance Library
-        </Text>
-        <Text
-          style={{
-            fontSize: isMobile ? 14 : 16,
-            color: colors.textDim,
-            marginBottom: spacing.md,
-          }}
-        >
-          Explore different dance styles and find your rhythm
-        </Text>
-      </View>
+      <View style={{ flex: 1 }}>
+        {/* Header */}
+        <View style={{
+          paddingHorizontal: isMobile ? spacing.md : spacing.lg,
+          paddingTop: isMobile ? spacing.md : spacing.lg,
+          paddingBottom: spacing.md,
+          backgroundColor: colors.background,
+        }}>
+          <Text
+            style={{
+              fontSize: isMobile ? 24 : 32,
+              fontWeight: 'bold',
+              color: colors.text,
+              marginBottom: spacing.xs,
+            }}
+          >
+            Dance Library
+          </Text>
+          <Text
+            style={{
+              fontSize: isMobile ? 14 : 16,
+              color: colors.textDim,
+              marginBottom: spacing.md,
+            }}
+          >
+            Explore different dance styles and find your rhythm
+          </Text>
+        </View>
 
-      {/* Dance Styles Grid */}
-      <DanceStyleGrid
-        danceStyles={danceStyles}
-        onDanceStylePress={handleDanceStylePress}
-        style={{
-          flex: 1,
-        }}
-      />
+        {/* Dance Styles Grid */}
+        <DanceStyleGrid
+          danceStyles={danceStyles}
+          onDanceStylePress={handleDanceStylePress}
+          style={{
+            flex: 1,
+          }}
+        />
+      </View>
     </Screen>
   )
 } 

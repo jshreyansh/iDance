@@ -1,6 +1,7 @@
 import React from 'react'
 import { View, ViewStyle, ScrollView } from 'react-native'
 import { Text } from '@/components/Text'
+import { YouTubeVideo } from '@/components/YouTubeVideo'
 import { useAppTheme } from '@/theme/context'
 import { DanceStyleTabContent as TabContent } from '@/types/danceLibrary.types'
 
@@ -44,41 +45,13 @@ export const DanceStyleTabContent: React.FC<DanceStyleTabContentProps> = ({
               
               {/* Video Section */}
               {content.data.videoEmbedUrl && (
-                <View style={{ marginBottom: spacing.xl }}>
-                  <Text
-                    style={{
-                      fontSize: 18,
-                      fontWeight: 'bold',
-                      color: colors.text,
-                      marginBottom: spacing.md,
-                    }}
-                  >
-                    📺 Watch: The Story of Hip Hop Dance
-                  </Text>
-                  <View
-                    style={{
-                      width: '100%',
-                      height: 300,
-                      backgroundColor: colors.separator,
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <iframe
-                      width="100%"
-                      height="100%"
-                      src={content.data.videoEmbedUrl}
-                      title="The Story of Hip Hop Dance"
-                      frameBorder="0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                      style={{ border: 0 }}
-                    />
-                  </View>
-                </View>
+                <YouTubeVideo
+                  videoId="YGINCt7BIkA"
+                  title="The Story of Hip Hop Dance"
+                  width="100%"
+                  height={300}
+                  showTitle={true}
+                />
               )}
               
               {content.data.sections?.map((section: any, index: number) => (

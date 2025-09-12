@@ -233,7 +233,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
           setBreakdownLoading(false)
           
           // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate('LearningPlayground', { breakdownData: response.data })
+          ;(navigation as any).navigate('AppLearningPlayground', { breakdownData: response.data })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')

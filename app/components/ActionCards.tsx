@@ -44,12 +44,12 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Move Card */}
-      <TouchableOpacity
+      {/* <TouchableOpacity
         style={[styles.card, { backgroundColor: theme.colors.background }]}
         onPress={handleTryChallenges}
         activeOpacity={0.9}
       >
-        {/* Glowing Background Effect */}
+        
         <LinearGradient
           colors={['rgba(244, 63, 94, 0.08)', 'rgba(244, 63, 94, 0.02)', 'transparent']}
           style={styles.gradientBackground}
@@ -57,7 +57,7 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           end={{ x: 1, y: 1 }}
         />
         
-        {/* Icon with Glow Effect */}
+        
         <View style={styles.iconWrapper}>
           <View style={[styles.iconGlow, { backgroundColor: 'rgba(244, 63, 94, 0.3)' }]} />
           <View style={[styles.iconContainer, { backgroundColor: 'rgba(244, 63, 94, 0.15)' }]}>
@@ -65,7 +65,7 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           </View>
         </View>
         
-        {/* Content */}
+        
         <View style={styles.contentContainer}>
           <Text style={[styles.title, { color: theme.colors.text }]}>
             Compete & Win
@@ -74,7 +74,7 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
             Join 2.4K+ dancers in daily challenges
           </Text>
           
-          {/* Stats Row */}
+          
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <Text style={[styles.statNumber, { color: '#F43F5E' }]}>55</Text>
@@ -88,12 +88,12 @@ export const ActionCards: React.FC<ActionCardsProps> = () => {
           </View>
         </View>
         
-        {/* Shimmer Effect */}
+        
         <View style={[styles.shimmer, { backgroundColor: 'rgba(244, 63, 94, 0.1)' }]} />
         
-        {/* Bottom Accent */}
+        
         <View style={[styles.bottomAccent, { backgroundColor: '#F43F5E' }]} />
-      </TouchableOpacity>
+      </TouchableOpacity> */}
 
       {/* Learn Card */}
       <TouchableOpacity
