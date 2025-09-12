@@ -30,6 +30,7 @@ export function AppLearningPlaygroundScreen() {
   const [breakdownData, setBreakdownData] = useState<DanceBreakdownResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [videoSourceIndex, setVideoSourceIndex] = useState(0)
   const [paused, setPaused] = useState(true)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -171,22 +172,54 @@ export function AppLearningPlaygroundScreen() {
     setError(null)
   }
 
+  // Get available video sources (try multiple URLs)
+  const getVideoSources = () => {
+    if (!breakdownData) return []
+    
+    const sources = []
+    
+    // Primary source
+    if (breakdownData.playable_video_url) {
+      sources.push(breakdownData.playable_video_url)
+    }
+    
+    // Fallback source
+    if (breakdownData.video_url && breakdownData.video_url !== breakdownData.playable_video_url) {
+      sources.push(breakdownData.video_url)
+    }
+    
+    return sources
+  }
+
   // Validate video URL
   const getVideoSource = () => {
-    if (!breakdownData?.playable_video_url) {
-      console.error('❌ No video URL provided')
+    const sources = getVideoSources()
+    
+    if (sources.length === 0) {
+      console.error('❌ No video URLs available')
       return { uri: '' }
     }
 
-    const videoUrl = breakdownData.playable_video_url
-    console.log('🎬 Video URL:', videoUrl)
+    const currentSource = sources[videoSourceIndex] || sources[0]
+    console.log('🎬 Using video source:', currentSource, `(${videoSourceIndex + 1}/${sources.length})`)
     
     // Check if URL is valid
     try {
-      new URL(videoUrl)
-      return { uri: videoUrl }
+      const url = new URL(currentSource)
+      console.log('🎬 URL parsed successfully:', {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        pathname: url.pathname
+      })
+      
+      // Additional checks for common issues
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        console.warn('⚠️ Non-HTTP(S) protocol detected:', url.protocol)
+      }
+      
+      return { uri: currentSource }
     } catch (error) {
-      console.error('❌ Invalid video URL:', videoUrl)
+      console.error('❌ Invalid video URL:', currentSource, error)
       return { uri: '' }
     }
   }
@@ -236,18 +269,47 @@ export function AppLearningPlaygroundScreen() {
     }, 500) // 500ms delay before restart
   }
 
-  // Enhanced error handler with better logging
+  // Enhanced error handler with better logging and fallback
   const onError = (error: any) => {
+    const sources = getVideoSources()
+    const currentSource = sources[videoSourceIndex] || sources[0]
+    
     console.error('🎬 Video Error Details:', {
       error: error.error,
       errorString: error.errorString,
       errorCode: error.errorCode,
-      videoUrl: breakdownData?.playable_video_url,
+      currentVideoUrl: currentSource,
+      videoSourceIndex: videoSourceIndex,
+      totalSources: sources.length,
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Native',
-      platform: Platform.OS
+      platform: Platform.OS,
+      fullError: error
     })
     
-    setError(`Video load error: ${error.errorString || error.error || 'Unknown error'}`)
+    // Try next video source if available
+    if (videoSourceIndex < sources.length - 1) {
+      console.log(`🔄 Trying next video source (${videoSourceIndex + 2}/${sources.length})`)
+      setVideoSourceIndex(videoSourceIndex + 1)
+      setError(null) // Clear error to try next source
+      return
+    }
+    
+    // All sources failed, show error
+    let errorMessage = 'Video load error: '
+    if (error.errorString) {
+      errorMessage += error.errorString
+    } else if (error.error) {
+      errorMessage += error.error
+    } else {
+      errorMessage += 'Unknown error'
+    }
+    
+    // Add specific guidance for common issues
+    if (errorMessage.includes('permission') || errorMessage.includes('access')) {
+      errorMessage += '\n\nPossible solutions:\n1. Check if video URL is accessible\n2. Verify CORS settings on S3\n3. Try refreshing the app'
+    }
+    
+    setError(errorMessage)
     setLoading(false)
   }
 

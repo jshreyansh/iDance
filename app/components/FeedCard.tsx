@@ -323,17 +323,16 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       styles.card,
       { backgroundColor: theme.colors.background },
     ]}> 
-      {/* Top Content with Padding */}
-      <View style={styles.topContent}>
-        {/* User Info Row */}
-        <View style={styles.row}>
+      {/* Header Section - Profile Info Only */}
+      <View style={styles.headerSection}>
+        <View style={styles.profileRow}>
           <AutoImage 
             source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
             fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
             style={[styles.avatar, { borderColor: theme.colors.tint }]} 
           />
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={styles.userInfo}>
+            <View style={styles.nameRow}>
               <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
               {post.userProfile.isPro && (
                 <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
@@ -341,18 +340,18 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             </View>
             <Text style={[styles.meta, { color: theme.colors.textDim }]}>{post.userProfile.location} • {timeAgo}</Text>
           </View>
-          {/* <TouchableOpacity>
-            <Icon icon="more" size={20} color={theme.colors.textDim} />
-          </TouchableOpacity> */}
         </View>
+      </View>
 
-        {/* Highlight Text */}
+      {/* Content Section - Text and Media with proper margins */}
+      <View style={styles.contentSection}>
+        {/* Highlight Text - starts with left margin */}
         <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
       </View>
 
       {/* Video Preview - Using New VideoPlayer Component */}
       {getVideoUrl() && (
-        <View style={styles.videoPreview}>
+        <View style={styles.videoPreviewContainer}>
           <TouchableOpacity onPress={() => {
             setShowVideo(true)
             setModalVideoError(false)
@@ -415,7 +414,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
       )}
 
-      {/* Bottom Content with Padding */}
+      {/* Bottom Content with proper margins */}
       <View style={styles.bottomContent}>
         {/* Tags */}
         <View style={styles.tagsRow}>
@@ -663,13 +662,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   // Video Preview Styles - Copied from SessionActivityCard
-  videoPreview: {
-    position: 'relative',
+  videoPreviewContainer: {
+    marginHorizontal: 16,
+    marginLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
     marginBottom: 16,
     borderRadius: 12,
     overflow: 'hidden',
     aspectRatio: 1, // Square container like SessionActivityCard
-    
+  },
+  videoPreview: {
+    position: 'relative',
+    width: '100%',
+    height: '100%',
   },
   videoContainer: {
     width: '100%',
@@ -686,7 +690,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -858,9 +862,27 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  topContent: {
+  headerSection: {
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  userInfo: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  contentSection: {
+    paddingHorizontal: 16,
+    paddingLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
+    paddingBottom: 8,
   },
   edgeToEdgeMedia: {
     width: '100%',
@@ -868,6 +890,7 @@ const styles = StyleSheet.create({
   },
   bottomContent: {
     paddingHorizontal: 16,
+    paddingLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
     paddingTop: 12,
   },
   videoLoadingOverlay: {
