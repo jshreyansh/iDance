@@ -195,3 +195,4 @@ const $skipButton: ViewStyle = {
   borderWidth: 0,
 }
 
+

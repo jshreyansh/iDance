@@ -3,7 +3,10 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm ci
+        - echo "Node version:" && node --version
+        - echo "NPM version:" && npm --version
+        - npm ci --prefer-offline --no-audit
+        - npm run align-deps
     build:
       commands:
         - npx expo export --platform web
@@ -14,4 +17,5 @@ frontend:
   cache:
     paths:
       - node_modules/**/*
-      - .expo/**/* 
+      - .expo/**/*
+      - package-lock.json 
