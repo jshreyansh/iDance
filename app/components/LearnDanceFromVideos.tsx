@@ -17,10 +17,12 @@ import { Button } from '@/components/Button'
 import { MaterialIcons } from '@expo/vector-icons'
 import { getDanceBreakdown, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
+import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 export const LearnDanceFromVideos: React.FC = () => {
   const { theme } = useAppTheme()
   const navigation = useNavigation()
+  const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   
   // State for dance learning features
   const [videoUrl, setVideoUrl] = useState("")
@@ -263,7 +265,7 @@ export const LearnDanceFromVideos: React.FC = () => {
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("AppLearningPlayground", {
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
             breakdownData: response.data
           })
         }, 800)

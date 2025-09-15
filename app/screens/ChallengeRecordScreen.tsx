@@ -15,6 +15,7 @@ import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from '@/components/VideoPlayer'
+import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -180,6 +181,7 @@ const showToast = (message: string) => {
 export const ChallengeRecordScreen = () => {
   const { theme, themed } = useAppTheme()
   const navigation = useNavigation()
+  const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   const route = useRoute<ChallengeRecordRouteProp>()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
@@ -301,7 +303,7 @@ export const ChallengeRecordScreen = () => {
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("AppLearningPlayground", {
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
             breakdownData: response.data
           })
         }, 800)

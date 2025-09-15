@@ -11,6 +11,7 @@ import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { useNavigation } from '@react-navigation/native'
 import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
+import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
@@ -104,6 +105,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const { themed, theme } = useAppTheme()
   const { drawerRef } = useGlobalBottomDrawer()
   const navigation = useNavigation()
+  const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   const [liked, setLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(post.likesCount)
   const [likeLoading, setLikeLoading] = useState(false)
@@ -297,7 +299,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           setBreakdownLoading(false)
           
           // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate('AppLearningPlayground', { breakdownData: response.data })
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')

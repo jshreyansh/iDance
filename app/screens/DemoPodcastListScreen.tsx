@@ -27,6 +27,7 @@ import { getDanceBreakdown, /* getDanceBreakdowns, */ getS3UploadUrl, uploadVide
 import { getToken } from "@/infra/storage/tokenStorage"
 import { MaterialIcons } from '@expo/vector-icons'
 import { FeedHeader } from '@/components/FeedHeader'
+import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 const rnrImage1 = require("@assets/images/demo/rnr-image-1.png")
 const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
@@ -72,6 +73,7 @@ interface TrendyVideo {
 export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = (_props) => {
   const { themed } = useAppTheme()
   const navigation = useNavigation()
+  const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   
   // State for dance learning features
   const [videoUrl, setVideoUrl] = useState("")
@@ -371,7 +373,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("AppLearningPlayground", {
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
             breakdownData: response.data
           })
         }, 800)
@@ -438,7 +440,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     setVideoUrl(breakdown.videoUrl)
     
     // Navigate directly to LearningPlayground with the breakdown data
-    ;(navigation as any).navigate("AppLearningPlayground", {
+    ;(navigation as any).navigate(getLearningPlaygroundScreen, {
       breakdownData: {
         success: breakdown.success,
         video_url: breakdown.videoUrl,
@@ -492,7 +494,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate("AppLearningPlayground", {
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
             breakdownData: response.data
           })
         }, 800)

@@ -11,6 +11,7 @@ import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation } from '@react-navigation/native'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
+import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -77,6 +78,7 @@ export interface ChallengeCardProps {
 export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress, onTryChallenge }) => {
   const { themed, theme } = useAppTheme()
   const navigation = useNavigation()
+  const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
   const isMobile = width < 768
@@ -233,7 +235,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
           setBreakdownLoading(false)
           
           // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate('AppLearningPlayground', { breakdownData: response.data })
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')

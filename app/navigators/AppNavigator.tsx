@@ -165,23 +165,14 @@ const AppStack = () => {
           />
           
           {/* Platform-specific Learning Playground screens */}
-          {/* TEMPORARY: Always use AppLearningPlaygroundScreen for testing */}
+          <Stack.Screen 
+            name="LearningPlayground" 
+            component={LearningPlaygroundScreen}
+          />
           <Stack.Screen 
             name="AppLearningPlayground" 
             component={AppLearningPlaygroundScreen}
           />
-          {/* Original platform-specific routing (commented out for testing) */}
-          {/* {Platform.OS === 'web' ? (
-            <Stack.Screen 
-              name="LearningPlayground" 
-              component={LearningPlaygroundScreen}
-            />
-          ) : (
-            <Stack.Screen 
-              name="AppLearningPlayground" 
-              component={AppLearningPlaygroundScreen}
-            />
-          )} */}
           
           <Stack.Screen 
             name="DanceStyleDetail" 
