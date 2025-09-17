@@ -206,7 +206,7 @@ const $titleText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
 })
 
 const $descriptionText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.text,
+  color: "#ffffff",
   fontSize: 18,
   lineHeight: 28,
   textAlign: 'center',
@@ -216,7 +216,8 @@ const $descriptionText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
 
 const $highlightText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.tint,
-  fontWeight: '600',
+  fontWeight: '900',
+  fontSize:20,
 })
 
 // Statistics Styles

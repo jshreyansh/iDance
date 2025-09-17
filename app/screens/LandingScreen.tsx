@@ -8,6 +8,7 @@ import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { HowItWorksSection } from "@/components/HowItWorksSection"
 import { AdvancedMovementIntelligence } from "@/components/AdvancedMovementIntelligence"
+import { LearnFromVideoSection } from "@/components/LearnFromVideoSection"
 import { PerfectForEveryMovementSection } from "@/components/PerfectForEveryMovementSection"
 import { JoinMovementRevolutionSection } from "@/components/JoinMovementRevolutionSection"
 import { Footer } from "@/components/Footer"
@@ -206,7 +207,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: logoUrl }}
+                source={{ uri: 'https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png' }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
@@ -254,7 +255,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               }
             ]}>
               <Image 
-                source={{ uri: logoUrl }}
+                source={{ uri: 'https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png' }}
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
@@ -294,6 +295,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         contentContainerStyle={themed($scrollContent)}
         showsVerticalScrollIndicator={false}
       >
+        <LearnFromVideoSection />
         {/* Hero Section */}
         <View style={[
           themed($heroSection), 
@@ -325,11 +327,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' ,marginBottom: 20}
               ]}
-              text="The World's First AI Dance Studio"
+              text="See How Dansync Works"
               preset="heading"
             />
             <Text 
-              text="for dancers to create, explore styles, and master moves"
+              text="Watch our platform tour and discover how AI transforms dance learning"
               preset="subheading" 
               style={[
                 themed($heroSubheading),
@@ -427,7 +429,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             </View>
           </Animated.View>
         )}
+       
+       
 
+        {/* Learn from Video Section */}
+        
         {/* Spacing between Hero and How It Works */}
         <View style={themed($sectionSpacing)} />
         <View style={themed($sectionSpacing)} />
@@ -442,7 +448,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         {/* Advanced Movement Intelligence Section */}
         <AdvancedMovementIntelligence />
 
-        {/* Spacing between Advanced Movement Intelligence and Perfect for Every Movement */}
+        {/* Spacing between Advanced Movement Intelligence and Learn from Video */}
+       
+
+        {/* Spacing between Learn from Video and Perfect for Every Movement */}
         <View style={themed($sectionSpacing)} />
         <View style={themed($sectionSpacing)} />
 
@@ -491,13 +500,13 @@ const $heroSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $heroHeading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.xs,
   textAlign: "left",
-  color: colors.text,
+  color: "#ffffff",
 })
 
 const $heroSubheading: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.sm,
   textAlign: "left",
-  color: colors.text,
+  color: "#D8D8D8",
 })
 
 
@@ -536,7 +545,7 @@ const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
   left: 0,
   right: 0,
   bottom: 0,
-  backgroundColor: colors.background,
+  backgroundColor: "#181818",
   opacity: 0.25,
 })
 const $header: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
@@ -578,7 +587,7 @@ const $logoImage: ThemedStyle<ImageStyle> = () => ({
 
 const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   marginLeft: Platform.OS === 'web' ? spacing.xxxs : 0,
-  color: colors.text,
+  color: "#ffffff",
   fontWeight: '600',
   fontSize: Platform.OS === 'web' ? 24 : 20,
 })

@@ -15,7 +15,7 @@ import { useNavigation } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
 import { Button } from '@/components/Button'
 import { MaterialIcons } from '@expo/vector-icons'
-import { getDanceBreakdown, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
+import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 

@@ -101,6 +101,56 @@ export const getS3UploadUrl = async (
   })
 }
 
+// Anonymous dance breakdown API for YouTube/Instagram links (no authentication required)
+export const getAnonymousDanceBreakdown = async (payload: {
+  video_url: string;
+  mode?: string;
+  target_difficulty?: string
+}) => {
+  console.log('🔄 getAnonymousDanceBreakdown called with:', payload)
+  console.log('🌐 API base URL:', api.defaults.baseURL)
+  
+  try {
+    const response = await api.post('/api/ai/anonymous-dance-breakdown', payload, {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
+    })
+    console.log('✅ Anonymous API response received:', response)
+    return response
+  } catch (error) {
+    console.error('❌ Anonymous API error:', error)
+    throw error
+  }
+}
+
+// Anonymous S3 upload URL for video breakdown (no authentication required)
+export const getAnonymousS3UploadUrl = async (payload: {
+  file_extension: string;
+  content_type: string;
+  file_size_mb: number;
+  original_filename: string;
+  device_id: string;
+}) => {
+  console.log('🔄 getAnonymousS3UploadUrl called with:', payload)
+  console.log('🌐 API base URL:', api.defaults.baseURL)
+  
+  try {
+    const response = await api.post('/api/s3/upload/anonymous-dance-breakdown-video', payload, {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      timeout: 120000, // 2 minutes timeout for upload URL generation
+    })
+    console.log('✅ Anonymous S3 upload URL response received:', response)
+    return response
+  } catch (error) {
+    console.error('❌ Anonymous S3 upload URL error:', error)
+    throw error
+  }
+}
+
 // Upload video file to S3
 export const uploadVideoToS3 = async (uploadUrl: string, videoBlob: Blob, contentType: string) => {
   return fetch(uploadUrl, {

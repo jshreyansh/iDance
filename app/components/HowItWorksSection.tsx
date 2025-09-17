@@ -195,7 +195,7 @@ const $pillText: ThemedStyle<TextStyle> = ({ colors }) => ({
 })
 
 const $titleText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.text,
+  color: "#ffffff",
   fontSize: 32,
   fontWeight: 'bold',
   textAlign: 'center',
@@ -203,7 +203,7 @@ const $titleText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
 })
 
 const $descriptionText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.textDim,
+  color: "#D8D8D8",
   fontSize: 18,
   lineHeight: 28,
   textAlign: 'center',
@@ -236,7 +236,7 @@ const $stepsMobile: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $stepCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: colors.background,
+  backgroundColor: "#181818",
   borderRadius: 16,
   padding: spacing.lg,
   shadowColor: colors.text,
@@ -306,7 +306,7 @@ const $stepIcon: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $stepTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.text,
+  color: "#ffffff",
   fontSize: 18,
   fontWeight: 'bold',
   marginBottom: spacing.xs,

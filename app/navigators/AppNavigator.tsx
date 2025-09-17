@@ -164,16 +164,6 @@ const AppStack = () => {
             component={AddChallengeDetailsScreen}
           />
           
-          {/* Platform-specific Learning Playground screens */}
-          <Stack.Screen 
-            name="LearningPlayground" 
-            component={LearningPlaygroundScreen}
-          />
-          <Stack.Screen 
-            name="AppLearningPlayground" 
-            component={AppLearningPlaygroundScreen}
-          />
-          
           <Stack.Screen 
             name="DanceStyleDetail" 
             component={DanceStyleDetailScreen}
@@ -193,6 +183,16 @@ const AppStack = () => {
           <Stack.Screen name="SignUp" component={SignUpScreen} />
         </>
       )}
+
+      {/* Platform-specific Learning Playground screens - Available for both authenticated and anonymous users */}
+      <Stack.Screen 
+        name="LearningPlayground" 
+        component={LearningPlaygroundScreen}
+      />
+      <Stack.Screen 
+        name="AppLearningPlayground" 
+        component={AppLearningPlaygroundScreen}
+      />
 
       {/** 🔥 Your screens go here */}
       {/* IGNITE_GENERATOR_ANCHOR_APP_STACK_SCREENS */}

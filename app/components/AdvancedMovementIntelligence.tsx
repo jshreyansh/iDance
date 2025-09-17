@@ -173,7 +173,7 @@ const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $titleText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.text,
+  color: "#ffffff",
   fontSize: 32,
   fontWeight: 'bold',
   textAlign: 'center',
