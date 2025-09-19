@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions, Alert } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -8,6 +8,7 @@ import { AutoImage } from './AutoImage'
 import { Video, ResizeMode } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
+import { DanceBreakdownButton } from './DanceBreakdownButton'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -95,6 +96,7 @@ interface BreakdownActivityCardProps {
 
 export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ activity, onPress }) => {
   const { theme } = useAppTheme()
+  
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const [showVideoModal, setShowVideoModal] = useState(false)
@@ -156,6 +158,7 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
         return theme.colors.tint
     }
   }
+
 
   return (
     <TouchableOpacity 
@@ -251,6 +254,9 @@ export const BreakdownActivityCard: React.FC<BreakdownActivityCardProps> = ({ ac
           {activity.difficultyLevel}
         </Text>
       </View>
+
+      {/* Dance Breakdown Button */}
+      <DanceBreakdownButton videoUrl={getVideoUrl()} />
 
       {/* Video Modal */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>

@@ -1,6 +1,6 @@
 {
   "name": "Dansync",
-  "slug": "dansync",
+  "slug": "iDance",
   "scheme": "dansync",
   "version": "1.0.0",
   "orientation": "portrait",
@@ -9,7 +9,6 @@
   "updates": {
     "fallbackToCacheTimeout": 0
   },
-  
   "newArchEnabled": true,
   "jsEngine": "hermes",
   "assetBundlePatterns": [
@@ -28,14 +27,27 @@
   "ios": {
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": true,
-    "bundleIdentifier": "com.shreyansh.imove"
+    "bundleIdentifier": "com.shreyansh.imove",
+    "buildNumber": "2",
+    "privacyManifests": {
+      "NSPrivacyAccessedAPITypes": [
+        {
+          "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+          "NSPrivacyAccessedAPITypeReasons": [
+            "CA92.1"
+          ]
+        }
+      ]
+    },
+    "infoPlist": {
+      "ITSAppUsesNonExemptEncryption": false
+    }
   },
   "web": {
     "favicon": "./assets/images/logo.png",
     "bundler": "metro",
     "name": "Dansync"
   },
-
   "plugins": [
     "expo-localization",
     "expo-font",

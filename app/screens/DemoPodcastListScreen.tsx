@@ -28,6 +28,7 @@ import { getToken } from "@/infra/storage/tokenStorage"
 import { MaterialIcons } from '@expo/vector-icons'
 import { FeedHeader } from '@/components/FeedHeader'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { DanceBreakdownErrorModal } from '@/components/DanceBreakdownErrorModal'
 const rnrImage1 = require("@assets/images/demo/rnr-image-1.png")
 const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
@@ -90,6 +91,8 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const [screenLoading, setScreenLoading] = useState(false) // Screen-level loading state
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [showErrorModal, setShowErrorModal] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
   // Analysis loading messages
   const analysisMessages = [
@@ -378,14 +381,21 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           })
         }, 800)
       } else {
-        Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
+        setErrorMessage(response.data.error_message || "We couldn't analyze this video")
+        setShowErrorModal(true)
       }
     } catch (error: any) {
       console.error("Dance breakdown error:", error)
-      Alert.alert(
-        "Analysis Failed", 
-        error.response?.data?.message || error.message || "Failed to analyze the video"
-      )
+      
+      let errorMsg = "We couldn't analyze this video"
+      if (error.response?.data?.message) {
+        errorMsg = error.response.data.message
+      } else if (error.message) {
+        errorMsg = error.message
+      }
+      
+      setErrorMessage(errorMsg)
+      setShowErrorModal(true)
     } finally {
       // Clean up intervals
       if (progressInterval) clearInterval(progressInterval)
@@ -740,6 +750,17 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           </View>
         </View>
       </View>
+
+      {/* Error Modal */}
+      <DanceBreakdownErrorModal
+        visible={showErrorModal}
+        onClose={() => setShowErrorModal(false)}
+        onTryUpload={() => {
+          setUploadMode('file')
+          setVideoUrl('')
+        }}
+        errorMessage={errorMessage}
+      />
     </Screen>
   )
 }

@@ -9,9 +9,11 @@ import { AutoImage } from './AutoImage'
 import { useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { useNavigation } from '@react-navigation/native'
+import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
 import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { MaterialIcons } from '@expo/vector-icons'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
@@ -126,6 +128,8 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [showErrorModal, setShowErrorModal] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const [analysisMessages] = useState([
     "Analyzing dance moves...",
     "Breaking down choreography...",
@@ -309,14 +313,15 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       setScreenLoading(false)
       setBreakdownLoading(false)
       
-      let errorMessage = 'Failed to analyze dance'
+      let errorMsg = 'We couldn\'t analyze this video'
       if (error.response?.data?.message) {
-        errorMessage = error.response.data.message
+        errorMsg = error.response.data.message
       } else if (error.message) {
-        errorMessage = error.message
+        errorMsg = error.message
       }
       
-      Alert.alert('Analysis Failed', errorMessage)
+      setErrorMessage(errorMsg)
+      setShowErrorModal(true)
     }
   }
 
@@ -391,8 +396,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               />
             )}
             <View style={styles.videoOverlay}>
-              <Icon icon="view" size={32} color="#fff" />
+              
+              <MaterialIcons 
+                name={"play-arrow"} 
+                size={32} 
+                color="white" 
+              />
             </View>
+            
             
             {/* Video Duration Badge */}
             {post.videoDuration > 0 && (
@@ -441,17 +452,17 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             <TouchableOpacity 
               onPress={handleBreakdown}
               disabled={breakdownLoading}
-              style={[styles.breakdownButton, { marginLeft: 16 }]}
+              style={[styles.breakdownButton, { marginLeft: 1 }]}
             >
               <Icon 
                 icon="view" 
                 size={18} 
-                color={breakdownLoading ? theme.colors.textDim : theme.colors.palette.accent500} 
+                color={breakdownLoading ? theme.colors.textDim : theme.colors.tint} 
               />
               <Text style={[
                 styles.breakdownButtonText, 
                 { 
-                  color: breakdownLoading ? theme.colors.textDim : theme.colors.palette.accent500,
+                  color: breakdownLoading ? theme.colors.textDim : theme.colors.tint,
                   marginLeft: 4
                 }
               ]}>
@@ -606,6 +617,13 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Error Modal */}
+      <DanceBreakdownErrorModal
+        visible={showErrorModal}
+        onClose={() => setShowErrorModal(false)}
+        errorMessage={errorMessage}
+      />
     </View>
   )
 }
@@ -690,7 +708,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    right: 0,
+    right: 120,
     bottom: 0,
     backgroundColor: 'transparent',
     justifyContent: 'center',
@@ -931,7 +949,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: 'transparent',
     zIndex: 2,
   },
   videoErrorContainer: {

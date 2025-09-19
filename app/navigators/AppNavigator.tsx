@@ -13,7 +13,7 @@ import Config from "@/config"
 import { useAuth } from "@/context/AuthContext"
 import { ErrorBoundary } from "@/screens/ErrorScreen/ErrorBoundary"
 import { LandingScreen } from "@/screens/LandingScreen"
-import { OnboardingScreen } from "@/screens/OnboardingScreen"
+import { EnhancedOnboardingScreen } from "@/screens/EnhancedOnboardingScreen"
 import { LoginScreen } from "@/screens/LoginScreen"
 import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
@@ -34,7 +34,7 @@ import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
 import { GlobalBottomDrawer, GlobalBottomDrawerRef } from '@/components/GlobalBottomDrawer'
 import { GlobalBottomDrawerProvider, useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
-import { OnboardingProvider } from '@/context/OnboardingContext'
+import { EnhancedOnboardingProvider } from '@/context/EnhancedOnboardingContext'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
@@ -176,8 +176,8 @@ const AppStack = () => {
             <Stack.Screen name="Landing" component={LandingScreen} />
           )}
           
-          {/* Onboarding flow - shown before login for mobile */}
-          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          {/* Enhanced Onboarding flow - shown before login for mobile */}
+          <Stack.Screen name="Onboarding" component={EnhancedOnboardingScreen} />
           
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="SignUp" component={SignUpScreen} />
@@ -230,11 +230,11 @@ export const AppNavigator = (props: NavigationProps) => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <BottomSheetModalProvider>
-        <OnboardingProvider>
+        <EnhancedOnboardingProvider>
           <GlobalBottomDrawerProvider>
             <AppNavigatorContent {...props} />
           </GlobalBottomDrawerProvider>
-        </OnboardingProvider>
+        </EnhancedOnboardingProvider>
       </BottomSheetModalProvider>
     </GestureHandlerRootView>
   )

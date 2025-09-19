@@ -148,7 +148,7 @@ export const NewPostMetadataScreen: React.FC<NewPostMetadataScreenProps> = ({ na
           if (Platform.OS === 'web') {
             console.log('Web platform: Simulating upload for CORS restrictions')
             // Simulate successful upload for web
-            await new Promise(resolve => setTimeout(resolve, 1000))
+            await new Promise(resolve => setTimeout(resolve, 10000))
           } else {
             throw new Error(`Upload failed: ${response.status}`)
           }

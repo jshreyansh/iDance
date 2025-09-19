@@ -18,6 +18,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
 
 export const LearnDanceFromVideos: React.FC = () => {
   const { theme } = useAppTheme()
@@ -36,6 +37,8 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [showErrorModal, setShowErrorModal] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
   // Analysis loading messages
   const analysisMessages = [
@@ -270,14 +273,21 @@ export const LearnDanceFromVideos: React.FC = () => {
           })
         }, 800)
       } else {
-        Alert.alert("Analysis Failed", response.data.error_message || "Failed to analyze the video")
+        setErrorMessage(response.data.error_message || "We couldn't analyze this video")
+        setShowErrorModal(true)
       }
     } catch (error: any) {
       console.error("Dance breakdown error:", error)
-      Alert.alert(
-        "Analysis Failed", 
-        error.response?.data?.message || error.message || "Failed to analyze the video"
-      )
+      
+      let errorMsg = "We couldn't analyze this video"
+      if (error.response?.data?.message) {
+        errorMsg = error.response.data.message
+      } else if (error.message) {
+        errorMsg = error.message
+      }
+      
+      setErrorMessage(errorMsg)
+      setShowErrorModal(true)
     } finally {
       // Clean up intervals
       if (progressInterval) clearInterval(progressInterval)
@@ -494,6 +504,17 @@ export const LearnDanceFromVideos: React.FC = () => {
             </View>
           </View>
       </View>
+
+      {/* Error Modal */}
+      <DanceBreakdownErrorModal
+        visible={showErrorModal}
+        onClose={() => setShowErrorModal(false)}
+        onTryUpload={() => {
+          setUploadMode('file')
+          setVideoUrl('')
+        }}
+        errorMessage={errorMessage}
+      />
     </>
   )
 }

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions } from 'react-native'
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions, Alert } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
@@ -7,6 +7,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
+import { DanceBreakdownButton } from './DanceBreakdownButton'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -93,6 +94,7 @@ interface SessionActivityCardProps {
 
 export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activity, onPress }) => {
   const { theme } = useAppTheme()
+  
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const [showVideoModal, setShowVideoModal] = useState(false)
@@ -121,6 +123,7 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
     setModalVideoError(false)
     setModalVideoLoading(true)
   }
+
 
   // Format timestamp
   const formatTime = (timestamp: string) => {
@@ -225,6 +228,9 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
         </View>
       </View>
 
+      {/* Dance Breakdown Button */}
+      <DanceBreakdownButton videoUrl={getVideoUrl()} />
+
       {/* Style Badge */}
       {activity.metadata.style !== 'Unknown' && (
         <View style={styles.styleContainer}>
@@ -272,6 +278,7 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
           </View>
         </View>
       </Modal>
+
     </TouchableOpacity>
   )
 }

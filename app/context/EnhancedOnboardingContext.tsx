@@ -1,0 +1,237 @@
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react'
+import { useMMKVObject, useMMKVBoolean } from 'react-native-mmkv'
+import { 
+  EnhancedOnboardingData, 
+  EnhancedOnboardingContextType, 
+  GoalType,
+  ObstacleType,
+  MusicGenreType,
+  ComfortLevelType,
+  TimeCommitmentType,
+  DynamicValueProps,
+  PersonalizedPlan
+} from '@/types/onboarding.types'
+
+// Default enhanced onboarding data structure
+const defaultEnhancedOnboardingData: EnhancedOnboardingData = {
+  name: '',
+  goals: [],
+  obstacles: [],
+  comfortLevel: null,
+  musicPreferences: [],
+  timeCommitment: null,
+  wantsReminders: false,
+  hasCommitted: false,
+}
+
+// Create context
+const EnhancedOnboardingContext = createContext<EnhancedOnboardingContextType | null>(null)
+
+interface EnhancedOnboardingProviderProps {
+  children: ReactNode
+}
+
+export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProps> = ({ children }) => {
+  const [onboardingData, setOnboardingData] = useMMKVObject<EnhancedOnboardingData>('enhanced_onboarding.data')
+  const [isOnboardingComplete, setIsOnboardingComplete] = useMMKVBoolean('enhanced_onboarding.complete')
+  const [currentStep, setCurrentStep] = useState(0)
+
+  const totalSteps = 11 // New enhanced flow with 11 screens
+
+  // Initialize data if not exists
+  const data = onboardingData || defaultEnhancedOnboardingData
+  const isComplete = isOnboardingComplete || false
+
+  const nextStep = useCallback(() => {
+    if (currentStep < totalSteps - 1) {
+      setCurrentStep(prev => prev + 1)
+    }
+  }, [currentStep, totalSteps])
+
+  const previousStep = useCallback(() => {
+    if (currentStep > 0) {
+      setCurrentStep(prev => prev - 1)
+    }
+  }, [currentStep])
+
+  const updateData = useCallback((key: keyof EnhancedOnboardingData, value: any) => {
+    const updatedData = { ...data, [key]: value }
+    setOnboardingData(updatedData)
+  }, [data, setOnboardingData])
+
+  const updateName = useCallback((name: string) => {
+    updateData('name', name)
+  }, [updateData])
+
+  const toggleGoal = useCallback((goal: GoalType) => {
+    const currentGoals = data.goals || []
+    const newGoals = currentGoals.includes(goal)
+      ? currentGoals.filter(g => g !== goal)
+      : [...currentGoals, goal]
+    updateData('goals', newGoals)
+  }, [data.goals, updateData])
+
+  const toggleObstacle = useCallback((obstacle: ObstacleType) => {
+    const currentObstacles = data.obstacles || []
+    const newObstacles = currentObstacles.includes(obstacle)
+      ? currentObstacles.filter(o => o !== obstacle)
+      : [...currentObstacles, obstacle]
+    updateData('obstacles', newObstacles)
+  }, [data.obstacles, updateData])
+
+  const toggleMusicGenre = useCallback((genre: MusicGenreType) => {
+    const currentGenres = data.musicPreferences || []
+    const newGenres = currentGenres.includes(genre)
+      ? currentGenres.filter(g => g !== genre)
+      : [...currentGenres, genre]
+    updateData('musicPreferences', newGenres)
+  }, [data.musicPreferences, updateData])
+
+  const generateValueProps = useCallback((): DynamicValueProps => {
+    return {
+      isBeginner: data.comfortLevel === 'total_beginner',
+      isShy: data.obstacles.includes('feel_shy'),
+      hasFitnessGoal: data.goals.includes('burn_calories'),
+      hasStyleGoal: data.goals.includes('improve_style'),
+      hasConfidenceGoal: data.goals.includes('build_confidence'),
+      timeCommitment: data.timeCommitment || '5min'
+    }
+  }, [data])
+
+  const generatePersonalizedPlan = useCallback((): PersonalizedPlan => {
+    const { isBeginner, hasFitnessGoal, hasStyleGoal, timeCommitment } = generateValueProps()
+    
+    // Generate steps based on comfort level and goals
+    let stepsToLearn: string[] = []
+    if (isBeginner) {
+      stepsToLearn = ['Basic Step Touch', 'Simple Bounce', 'Side Step']
+    } else if (hasStyleGoal) {
+      stepsToLearn = ['Hip Hop Bounce', 'House Step', 'Afro Groove']
+    } else {
+      stepsToLearn = ['Freestyle Flow', 'Body Wave', 'Rhythm Tap']
+    }
+
+    // Generate mini choreo based on music preferences
+    let miniChoreo = 'Beginner Flow Sequence'
+    if (data.musicPreferences.includes('bollywood')) {
+      miniChoreo = 'Bollywood Beats Mini'
+    } else if (data.musicPreferences.includes('hip_hop')) {
+      miniChoreo = 'Hip Hop Starter Pack'
+    } else if (data.musicPreferences.includes('house')) {
+      miniChoreo = 'House Groove Basics'
+    }
+
+    // Generate fitness track if fitness goal selected
+    let fitnessTrack: string | undefined
+    if (hasFitnessGoal) {
+      fitnessTrack = timeCommitment === '5min' ? '5-min Cardio Dance' : '10-min Full Body Groove'
+    }
+
+    // Set targets based on time commitment
+    const streakTarget = timeCommitment === '5min' ? 7 : timeCommitment === '10min' ? 14 : 30
+    const xpTarget = timeCommitment === '5min' ? 100 : timeCommitment === '10min' ? 200 : 500
+
+    return {
+      stepsToLearn,
+      miniChoreo,
+      fitnessTrack,
+      streakTarget,
+      xpTarget,
+      unlockedContent: ['Day 1 Basics', 'Welcome Video', 'First Achievement Badge']
+    }
+  }, [data, generateValueProps])
+
+  const completeOnboarding = useCallback(() => {
+    // Generate dynamic value props and personalized plan
+    const valueProps = generateValueProps()
+    const personalizedPlan = generatePersonalizedPlan()
+    
+    const finalData = { 
+      ...data, 
+      dynamicValueProps: valueProps,
+      personalizedPlan,
+      hasCommitted: true
+    }
+    
+    setOnboardingData(finalData)
+    setIsOnboardingComplete(true)
+    setCurrentStep(totalSteps - 1) // Go to final screen
+  }, [data, generateValueProps, generatePersonalizedPlan, setOnboardingData, setIsOnboardingComplete, totalSteps])
+
+  const resetOnboarding = useCallback(() => {
+    setOnboardingData(defaultEnhancedOnboardingData)
+    setIsOnboardingComplete(false)
+    setCurrentStep(0)
+  }, [setOnboardingData, setIsOnboardingComplete])
+
+  const getProgress = useCallback(() => {
+    return Math.round((currentStep / (totalSteps - 1)) * 100)
+  }, [currentStep, totalSteps])
+
+  const canProceed = useCallback(() => {
+    switch (currentStep) {
+      case 0: // Welcome
+        return true
+      case 1: // Goals
+        return data.goals.length > 0
+      case 2: // Obstacles
+        return data.obstacles.length > 0
+      case 3: // Personalization (name + comfort + music + time)
+        return data.name.trim().length > 0 && 
+               data.comfortLevel !== null && 
+               data.musicPreferences.length > 0 && 
+               data.timeCommitment !== null
+      case 4: // Dynamic Value Proposition
+        return true
+      case 5: // Motivation Layer
+        return true
+      case 6: // Account Creation (standalone for now)
+        return true
+      case 7: // Habit Lock-In
+        return true
+      case 8: // Commitment Screen
+        return data.hasCommitted
+      case 9: // Loading
+        return true
+      case 10: // Day-1 Plan
+        return true
+      default:
+        return false
+    }
+  }, [currentStep, data])
+
+  const value: EnhancedOnboardingContextType = {
+    currentStep,
+    totalSteps,
+    onboardingData: data,
+    isComplete,
+    nextStep,
+    previousStep,
+    updateData,
+    updateName,
+    toggleGoal,
+    toggleObstacle,
+    toggleMusicGenre,
+    completeOnboarding,
+    resetOnboarding,
+    getProgress,
+    canProceed,
+    generateValueProps,
+    generatePersonalizedPlan,
+  }
+
+  return (
+    <EnhancedOnboardingContext.Provider value={value}>
+      {children}
+    </EnhancedOnboardingContext.Provider>
+  )
+}
+
+export const useEnhancedOnboarding = (): EnhancedOnboardingContextType => {
+  const context = useContext(EnhancedOnboardingContext)
+  if (!context) {
+    throw new Error('useEnhancedOnboarding must be used within an EnhancedOnboardingProvider')
+  }
+  return context
+}
+

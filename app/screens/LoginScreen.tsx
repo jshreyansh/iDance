@@ -7,7 +7,7 @@ import { Text } from "@/components/Text"
 import { TextField, type TextFieldAccessoryProps } from "@/components/TextField"
 import { ErrorModal } from "@/components/ErrorModal"
 import { useAuth } from "@/context/AuthContext"
-import { useOnboarding } from "@/context/OnboardingContext"
+import { useEnhancedOnboarding } from "@/context/EnhancedOnboardingContext"
 import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
@@ -37,7 +37,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   const [errorMessage, setErrorMessage] = useState("")
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
-  const { resetOnboarding, isComplete: onboardingComplete, currentStep, totalSteps, onboardingData } = useOnboarding()
+  const { resetOnboarding, isComplete: onboardingComplete, currentStep, totalSteps, onboardingData } = useEnhancedOnboarding()
 
   const {
     themed,
@@ -151,12 +151,12 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   }
 
   const handleResetOnboarding = () => {
-    const hasData = onboardingData.musicConnection || 
-                   onboardingData.danceStyles.length > 0 || 
-                   onboardingData.goals.length > 0
+    const hasData = onboardingData.name || 
+                   onboardingData.goals.length > 0 || 
+                   onboardingData.musicPreferences.length > 0
     
     const statusMessage = onboardingComplete 
-      ? `Onboarding completed with profile: ${onboardingData.profile?.groove || 'Unknown'}`
+      ? `Onboarding completed with plan: ${onboardingData.personalizedPlan?.miniChoreo || 'Unknown'}`
       : hasData 
         ? `Onboarding in progress (Step ${currentStep}/${totalSteps - 2})`
         : "No onboarding data found"

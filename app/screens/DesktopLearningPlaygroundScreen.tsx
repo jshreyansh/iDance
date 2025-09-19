@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Slider from '@react-native-community/slider'
 import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
 import { VideoPlayer } from '@/components/VideoPlayer'
+import { CustomLoopModal } from '@/components/CustomLoopModal'
 
 interface DanceStep {
   step_number: number
@@ -157,7 +158,12 @@ export const DesktopLearningPlaygroundScreen = () => {
   const [videoLoading, setVideoLoading] = useState(true)
   const [isLooping, setIsLooping] = useState(false)
   const [loopStepIndex, setLoopStepIndex] = useState<number | null>(null)
+  const [isCustomLooping, setIsCustomLooping] = useState(false)
+  const [customLoopStart, setCustomLoopStart] = useState<number>(0)
+  const [customLoopEnd, setCustomLoopEnd] = useState<number>(0)
+  const [showCustomLoopModal, setShowCustomLoopModal] = useState(false)
   const [showSpeedSlider, setShowSpeedSlider] = useState(false)
+  const [showNativeControls, setShowNativeControls] = useState(true)
   const [videoNaturalSize, setVideoNaturalSize] = useState<{ width: number; height: number } | null>(null)
   
   // Camera states
@@ -507,6 +513,29 @@ export const DesktopLearningPlaygroundScreen = () => {
   }
 
     const handleStartRecording = async () => {
+    // For custom loops, skip validation and use custom times
+    if (isCustomLooping) {
+      if (customLoopStart >= customLoopEnd) {
+        alert('Invalid custom loop times')
+        return
+      }
+      
+      // Use custom loop times for recording
+      setSegmentStartTime(customLoopStart)
+      setSegmentEndTime(customLoopEnd)
+      
+      // Jump to the start of the custom loop
+      if (videoRef.current) {
+        await videoRef.current.setPositionAsync(customLoopStart * 1000)
+      }
+      
+      // Start recording immediately for custom loop
+      setIsSegmentMode(true)
+      startRecording()
+      return
+    }
+    
+    // Original step-based recording logic
     // Check validation first
     if (!checkValidationAndShowPopup()) {
       return
@@ -610,6 +639,44 @@ export const DesktopLearningPlaygroundScreen = () => {
       videoRef.current.setRateAsync(playbackRate, true)
       }
     }
+  }
+
+  // Custom Loop Functions
+  const handleCustomLoopPress = () => {
+    setShowCustomLoopModal(true)
+  }
+
+  const handleCustomLoopSubmit = (startTime: number, endTime: number) => {
+    if (startTime >= endTime) {
+      alert('End time must be greater than start time')
+      return
+    }
+    
+    if (endTime > videoDuration) {
+      alert('End time cannot exceed video duration')
+      return
+    }
+
+    setCustomLoopStart(startTime)
+    setCustomLoopEnd(endTime)
+    setIsCustomLooping(true)
+    setIsLooping(false) // Disable step looping
+    setLoopStepIndex(null)
+    setShowCustomLoopModal(false)
+    
+    // Jump to start of custom loop
+    videoRef.current?.setStatusAsync({
+      positionMillis: startTime * 1000,
+      shouldPlay: true,
+      rate: playbackRate,
+      shouldCorrectPitch: true,
+    })
+  }
+
+  const handleStopCustomLoop = () => {
+    setIsCustomLooping(false)
+    setCustomLoopStart(0)
+    setCustomLoopEnd(0)
   }
 
   // Recording functions (Phase 3)
@@ -885,16 +952,29 @@ export const DesktopLearningPlaygroundScreen = () => {
 
   // Auto-stop recording when segment ends
   useEffect(() => {
-    if (isRecording && isSegmentMode) {
-      const segmentDuration = segmentEndTime - segmentStartTime
-      // Adjust recording duration based on segment playback rate
-      // If segment is slowed down (e.g., 0.5x), recording should take twice as long
-      const adjustedDuration = segmentDuration / segmentPlaybackRate
-      if (recordingTime >= adjustedDuration) {
-        stopRecording()
+    if (isRecording) {
+      let duration = 0
+      
+      if (isCustomLooping) {
+        // Use custom loop duration
+        duration = customLoopEnd - customLoopStart
+        // Adjust for playback rate
+        const adjustedDuration = duration / playbackRate
+        if (recordingTime >= adjustedDuration) {
+          stopRecording()
+        }
+      } else if (isSegmentMode) {
+        // Use segment duration
+        const segmentDuration = segmentEndTime - segmentStartTime
+        // Adjust recording duration based on segment playback rate
+        // If segment is slowed down (e.g., 0.5x), recording should take twice as long
+        const adjustedDuration = segmentDuration / segmentPlaybackRate
+        if (recordingTime >= adjustedDuration) {
+          stopRecording()
+        }
       }
     }
-  }, [recordingTime, isRecording, isSegmentMode, segmentStartTime, segmentEndTime, segmentPlaybackRate])
+  }, [recordingTime, isRecording, isSegmentMode, isCustomLooping, segmentStartTime, segmentEndTime, segmentPlaybackRate, customLoopStart, customLoopEnd, playbackRate])
 
   // Video control functions
   const handlePlayPause = async () => {
@@ -1058,8 +1138,32 @@ export const DesktopLearningPlaygroundScreen = () => {
           }
         }
 
+        // Handle custom timestamp looping
+        if (isCustomLooping && customLoopStart < customLoopEnd) {
+          if (typeof status.positionMillis === 'number') {
+            const posMs = status.positionMillis
+            const startMs = customLoopStart * 1000
+            const endMs = customLoopEnd * 1000
+            const epsilon = 100 // ms window near the end
+
+            // When at or past the end of the custom loop, jump back to start
+            if (posMs >= endMs - epsilon) {
+              const currentRate = isSegmentMode ? segmentPlaybackRate : playbackRate
+              videoRef.current?.setStatusAsync({
+                positionMillis: startMs,
+                shouldPlay: true,
+                rate: currentRate,
+                shouldCorrectPitch: true,
+              }).catch((error) => {
+                console.error('Custom loop setStatusAsync failed:', error)
+                // If setStatusAsync fails, disable loop to avoid stuck state
+                setIsCustomLooping(false)
+              })
+            }
+          }
+        }
         // Handle step looping (works in both Normal and Practice modes)
-        if (isLooping && loopStepIndex !== null) {
+        else if (isLooping && loopStepIndex !== null) {
           if (selectedSteps.length > 0 && selectedSteps.includes(loopStepIndex)) {
             // Loop the selected segment
             const firstStep = stepInfo[selectedSteps[0]]
@@ -1338,6 +1442,19 @@ export const DesktopLearningPlaygroundScreen = () => {
                     <MaterialIcons name="repeat" size={16} color={isLooping ? theme.colors.tint : theme.colors.text} />
                     <Text style={[styles.secondaryControlButtonText, { color: isLooping ? theme.colors.tint : theme.colors.text }]}>Loop</Text>
                 </TouchableOpacity>
+                  
+                  {/* <TouchableOpacity 
+                    style={[styles.secondaryControlButton, { 
+                      backgroundColor: showNativeControls ? theme.colors.tint + '15' : theme.colors.background, 
+                      borderColor: showNativeControls ? theme.colors.tint : theme.colors.border 
+                    }]} 
+                    onPress={() => setShowNativeControls(!showNativeControls)}
+                  >
+                    <MaterialIcons name="video-settings" size={16} color={showNativeControls ? theme.colors.tint : theme.colors.text} />
+                    <Text style={[styles.secondaryControlButtonText, { color: showNativeControls ? theme.colors.tint : theme.colors.text }]}>
+                      Timeline
+                    </Text>
+                </TouchableOpacity> */}
                 </View>
                 
                                 {/* Recording Section */}
@@ -1369,12 +1486,21 @@ export const DesktopLearningPlaygroundScreen = () => {
                       </TouchableOpacity>
                       
                       <TouchableOpacity 
-                        style={[styles.exitButton, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]} 
-                        onPress={handleTogglePracticeMode}
+                        style={[styles.customLoopButton, { 
+                          backgroundColor: isCustomLooping ? theme.colors.tint : theme.colors.background, 
+                          borderColor: isCustomLooping ? theme.colors.tint : theme.colors.border 
+                        }]} 
+                        onPress={isCustomLooping ? handleStopCustomLoop : handleCustomLoopPress}
                       >
-                        <MaterialIcons name={isSegmentMode ? "visibility" : "play-circle-filled"} size={14} color={theme.colors.text} />
-                        <Text style={[styles.exitButtonText, { color: theme.colors.text }]}>
-                          {isSegmentMode ? 'Normal' : 'Practice'}
+                        <MaterialIcons 
+                          name={isCustomLooping ? "stop" : "loop"} 
+                          size={14} 
+                          color={isCustomLooping ? theme.colors.palette.neutral100 : theme.colors.text} 
+                        />
+                        <Text style={[styles.customLoopButtonText, { 
+                          color: isCustomLooping ? theme.colors.palette.neutral100 : theme.colors.text 
+                        }]}>
+                          {isCustomLooping ? 'Stop Loop' : 'Custom Loop'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -1736,7 +1862,7 @@ export const DesktopLearningPlaygroundScreen = () => {
               isLooping={isLooping}
               isMuted={isMuted}
               rate={playbackRate}
-              useNativeControls={false}
+              useNativeControls={showNativeControls}
               progressUpdateIntervalMillis={100}
               // iOS Safari compatibility
               shouldCorrectPitch={true}
@@ -2146,6 +2272,15 @@ export const DesktopLearningPlaygroundScreen = () => {
             </View>
           </View>
         )}
+
+        {/* Custom Loop Modal */}
+        <CustomLoopModal
+          visible={showCustomLoopModal}
+          onClose={() => setShowCustomLoopModal(false)}
+          onSubmit={handleCustomLoopSubmit}
+          videoDuration={videoDuration}
+          currentTime={currentTime}
+        />
       </GestureHandlerRootView>
     </Screen>
   )
@@ -2344,6 +2479,22 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   exitButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  customLoopButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    minHeight: 36,
+  },
+  customLoopButtonText: {
     fontSize: 12,
     fontWeight: '600',
   },

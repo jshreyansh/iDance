@@ -7,6 +7,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
+import { DanceBreakdownButton } from './DanceBreakdownButton'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -327,6 +328,9 @@ export const ChallengeActivityCard: React.FC<ChallengeActivityCardProps> = ({ ac
           <Text style={[styles.scoreText, { color: theme.colors.tint }]}>{activity.metadata.score} pts</Text>
         </View>
       )}
+
+      {/* Dance Breakdown Button */}
+      <DanceBreakdownButton videoUrl={getVideoUrl()} />
 
       {/* Video Modal */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
