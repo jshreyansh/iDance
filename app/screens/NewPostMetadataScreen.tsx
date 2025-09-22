@@ -10,7 +10,9 @@ import { Text } from '@/components/Text'
 import { Switch } from '@/components/Toggle/Switch'
 import { Button } from '@/components/Button'
 import { startSession, getVideoUploadUrl, updateSession, completeSession } from '@/infra/api/endpoints/session.api'
+import { uploadVideoToS3 as uploadToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
+import { extractUploadData, handleUploadError } from '@/utils/apiResponseHelpers'
 
 type NewPostMetadataScreenProps = NativeStackScreenProps<AppStackParamList, 'NewPostMetadata'>
 
@@ -28,13 +30,37 @@ export const NewPostMetadataScreen: React.FC<NewPostMetadataScreenProps> = ({ na
   const [tagInput, setTagInput] = useState('')
   const [tags, setTags] = useState<string[]>([])
 
-  // Upload State
-  const [sessionId, setSessionId] = useState<string | null>(null)
-  const [videoUrl, setVideoUrl] = useState<string | null>(null)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'creating_session' | 'uploading' | 'completed' | 'error'>('idle')
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const [isSharing, setIsSharing] = useState(false)
+  // Session State Management
+  const [sessionState, setSessionState] = useState({
+    sessionId: null as string | null,
+    videoUrl: null as string | null,
+    fileKey: null as string | null,
+    uploadProgress: 0,
+    uploadStatus: 'idle' as 'idle' | 'creating_session' | 'uploading' | 'completed' | 'error',
+    uploadError: null as string | null,
+    isSharing: false,
+    isCompleted: false
+  })
+
+  // Convenience getters for backward compatibility
+  const sessionId = sessionState.sessionId
+  const videoUrl = sessionState.videoUrl
+  const uploadProgress = sessionState.uploadProgress
+  const uploadStatus = sessionState.uploadStatus
+  const uploadError = sessionState.uploadError
+  const isSharing = sessionState.isSharing
+
+  // State update helpers
+  const updateSessionState = (updates: Partial<typeof sessionState>) => {
+    setSessionState(prev => ({ ...prev, ...updates }))
+  }
+
+  const setUploadProgress = (progress: number) => updateSessionState({ uploadProgress: progress })
+  const setUploadStatus = (status: typeof sessionState.uploadStatus) => updateSessionState({ uploadStatus: status })
+  const setUploadError = (error: string | null) => updateSessionState({ uploadError: error })
+  const setSessionId = (id: string | null) => updateSessionState({ sessionId: id })
+  const setVideoUrl = (url: string | null) => updateSessionState({ videoUrl: url })
+  const setIsSharing = (sharing: boolean) => updateSessionState({ isSharing: sharing })
 
   // Start upload process immediately when screen loads
   useEffect(() => {
@@ -89,25 +115,47 @@ export const NewPostMetadataScreen: React.FC<NewPostMetadataScreenProps> = ({ na
         file_size_mb: fileSizeMB,
       })
 
-      console.log('Upload URL Response:', {
+      // Extract upload data directly (response is already unwrapped)
+      const uploadData = {
         upload_url: uploadUrlResponse.upload_url,
         file_url: uploadUrlResponse.file_url,
-        content_type: uploadUrlResponse.content_type
+        content_type: uploadUrlResponse.content_type,
+        file_key: uploadUrlResponse.file_key
+      }
+      
+      console.log('Upload URL Response:', {
+        upload_url: uploadData.upload_url,
+        file_url: uploadData.file_url,
+        content_type: uploadData.content_type
       })
 
       setUploadProgress(40)
 
       // Step 3: Upload video to S3
       console.log('Uploading video to S3...')
-      await uploadVideoToS3(uploadUrlResponse.upload_url, uploadUrlResponse.content_type)
+      setUploadProgress(60)
+      
+      // Get video file as blob
+      const fileResponse = await fetch(videoUri)
+      const fileBlob = await fileResponse.blob()
+      
+      setUploadProgress(70)
+      
+      // Use the same working upload function as dance breakdown
+      const uploadResponse = await uploadToS3(uploadData.upload_url, fileBlob, uploadData.content_type)
+      
+      if (!uploadResponse.ok) {
+        throw new Error(`Upload failed: ${uploadResponse.status} ${uploadResponse.statusText}`)
+      }
 
       setUploadProgress(80)
 
       // Step 4: Store data for later completion (don't complete yet)
       console.log('Video upload completed, session ready for metadata update...')
       
-      // Store the video URL and completion data for later use
-      setVideoUrl(uploadUrlResponse.file_url)
+      // Store the video URL and file key for later use
+      setVideoUrl(uploadData.file_url)
+      updateSessionState({ fileKey: uploadData.file_key })
 
       setUploadProgress(100)
       setUploadStatus('completed')
@@ -116,67 +164,11 @@ export const NewPostMetadataScreen: React.FC<NewPostMetadataScreenProps> = ({ na
     } catch (error: any) {
       console.error('Upload process error:', error)
       setUploadStatus('error')
-      setUploadError(error?.response?.data?.message || error?.message || 'Upload failed')
+      const errorMessage = handleUploadError(error)
+      setUploadError(errorMessage)
     }
   }
 
-  const uploadVideoToS3 = async (uploadUrl: string, contentType: string) => {
-    try {
-      // Get video file as blob
-      const fileResponse = await fetch(videoUri)
-      const fileBlob = await fileResponse.blob()
-      
-      setUploadProgress(60)
-      
-      // Upload to S3 (try real upload first, fallback if CORS issues)
-      setUploadProgress(70)
-      
-      try {
-        console.log('Attempting S3 upload to:', uploadUrl)
-        const response = await fetch(uploadUrl, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': contentType,
-          },
-          body: fileBlob,
-        })
-        
-        setUploadProgress(90)
-        
-        if (!response.ok) {
-          console.warn(`S3 upload failed: ${response.status} ${response.statusText}`)
-          if (Platform.OS === 'web') {
-            console.log('Web platform: Simulating upload for CORS restrictions')
-            // Simulate successful upload for web
-            await new Promise(resolve => setTimeout(resolve, 10000))
-          } else {
-            throw new Error(`Upload failed: ${response.status}`)
-          }
-        } else {
-          console.log('S3 upload successful!')
-        }
-        
-        setUploadProgress(95)
-        
-      } catch (error) {
-        console.error('S3 upload error:', error)
-        if (Platform.OS === 'web') {
-          console.log('Web platform: Falling back to simulated upload due to CORS')
-          // Fallback simulation for web CORS issues
-          setUploadProgress(90)
-          await new Promise(resolve => setTimeout(resolve, 1000))
-          setUploadProgress(95)
-        } else {
-          throw error
-        }
-      }
-      
-      return true
-    } catch (error) {
-      console.error('S3 upload error:', error)
-      throw error
-    }
-  }
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim()

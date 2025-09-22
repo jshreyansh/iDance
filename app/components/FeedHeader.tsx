@@ -56,7 +56,7 @@ export const FeedHeader: React.FC = () => {
               style={styles.iconButton}
               onPress={() => navigation.navigate('NewPost')}
             >
-              <MaterialIcons name="add" size={32} color={theme.colors.text} />
+              {/* <MaterialIcons name="add" size={32} color={theme.colors.text} /> */}
             </TouchableOpacity>
           </View>
         </View>

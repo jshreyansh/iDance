@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { View, ViewStyle, TextStyle } from 'react-native'
+import { View, ViewStyle, TextStyle, TouchableOpacity } from 'react-native'
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -14,7 +14,8 @@ import { Button } from '@/components/Button'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
 
 export function EnhancedWelcomeScreen({
-  onNext
+  onNext,
+  onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   
@@ -114,7 +115,7 @@ export function EnhancedWelcomeScreen({
               weight="medium"
               style={[$subtitle, { color: colors.tint }]}
             >
-              your AI Dance Studio
+              Your AI Dance Studio
             </Text>
           </Animated.View>
 
@@ -126,12 +127,12 @@ export function EnhancedWelcomeScreen({
             >
               Dance isn't about talent, it's about rhythm, confidence, and practice.
             </Text>
-            <Text 
+            {/* <Text 
               size="md" 
               style={[$tagline, { color: colors.textDim, marginTop: spacing.xs }]}
             >
               Let's tune your journey so you can groove, sweat, or shine on stage — your way.
-            </Text>
+            </Text> */}
           </Animated.View>
 
           {/* Feature Highlights */}
@@ -168,7 +169,7 @@ export function EnhancedWelcomeScreen({
           </View>
         </View>
 
-        {/* CTA Button */}
+        {/* CTA Buttons */}
         <Animated.View style={[buttonStyle, $buttonContainer]}>
           <Button
             text="Start My Journey"
@@ -193,6 +194,20 @@ export function EnhancedWelcomeScreen({
               }
             ]}
           />
+          
+          {/* Secondary CTA */}
+          <TouchableOpacity
+            onPress={onSkip}
+            style={[$secondaryButton, { borderColor: colors.border }]}
+          >
+            <Text 
+              size="md" 
+              weight="medium"
+              style={[{ color: colors.textDim }]}
+            >
+              Sign in, I already have an account
+            </Text>
+          </TouchableOpacity>
         </Animated.View>
       </View>
     </View>
@@ -293,4 +308,14 @@ const $buttonContainer: ViewStyle = {
 const $primaryButton: ViewStyle = {
   minHeight: 64,
   borderRadius: 16,
+  marginBottom: 16,
+}
+
+const $secondaryButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+  borderWidth: 1,
+  justifyContent: 'center',
+  alignItems: 'center',
+  paddingHorizontal: 24,
 }

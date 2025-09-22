@@ -2214,12 +2214,15 @@ export const DesktopLearningPlaygroundScreen = () => {
                 {/* Reference Video */}
                 <View style={styles.comparisonVideoSection}>
                   <Text style={[styles.comparisonVideoLabel, { color: theme.colors.text }]}>Reference</Text>
-                  <View style={styles.comparisonVideoFrame}>
+                  <View style={[
+                    styles.comparisonVideoFrame,
+                    breakdownData.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions)
+                  ]}>
                     <Video
                       ref={(ref) => setReferenceVideoRef(ref)}
                       source={{ uri: breakdownData.playable_video_url }}
                       style={styles.comparisonModalVideo}
-                      resizeMode={ResizeMode.COVER}
+                      resizeMode={ResizeMode.CONTAIN}
                       shouldPlay={false}
                       isMuted={false}
                       useNativeControls={false}
@@ -2249,7 +2252,7 @@ export const DesktopLearningPlaygroundScreen = () => {
                       </Text>
                     </TouchableOpacity>
                   </View>
-                  <View style={styles.comparisonVideoFrame}>
+                  <View style={[styles.comparisonVideoFrame, styles.userVideoFrame]}>
                     {userRecordingUrl && (
                       <Video
                         ref={(ref) => setUserVideoRef(ref)}
@@ -2863,15 +2866,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   comparisonVideoFrame: {
-    flex: 1,
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#000',
-    minHeight: 700,
-    height: 800,
-    minWidth: 500,
-    width: 600,
-    
+    // Dynamic dimensions applied via getVideoPanelDynamicStyle for reference video
+    // User video keeps fixed dimensions for consistency
+  },
+  userVideoFrame: {
+    // Fixed dimensions for user video to maintain consistency
+    minHeight: 450,
+    height: 480,
+    minWidth: 200,
+    width: 280,
   },
   comparisonModalVideo: {
     width: '100%',

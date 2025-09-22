@@ -1,5 +1,5 @@
 import { TextStyle, ViewStyle, ImageStyle, Platform, useWindowDimensions, TouchableOpacity, Image } from "react-native"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CompositeScreenProps } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -98,6 +98,22 @@ function DemoNavigatorContent() {
     themed,
     theme: { colors, isDark },
   } = useAppTheme()
+
+  // Force tab bar visibility when returning from full-page screens
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      // Force re-render of tab navigator to ensure tab bar is visible
+      if (tabNavigatorRef.current) {
+        // Small delay to ensure navigation state is settled
+        setTimeout(() => {
+          // Force a state update to trigger re-render by setting the current active tab
+          setActiveTab(activeTab)
+        }, 100)
+      }
+    })
+
+    return unsubscribe
+  }, [navigation, setActiveTab, activeTab])
 
   // Platform-specific tab bar background component
   const TabBarBackground = () => {
@@ -350,6 +366,12 @@ function DemoNavigatorContent() {
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               overflow: 'hidden',
+              // Ensure tab bar is always visible
+              display: 'flex',
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
             },
           ],
           tabBarActiveTintColor: colors.tint,
