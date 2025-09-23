@@ -52,12 +52,12 @@ export const FeedHeader: React.FC = () => {
             <FeedProfileSection />
           </View>
           <View style={styles.buttonSection}>
-            <TouchableOpacity 
+            {/* <TouchableOpacity 
               style={styles.iconButton}
               onPress={() => navigation.navigate('NewPost')}
             >
-              {/* <MaterialIcons name="add" size={32} color={theme.colors.text} /> */}
-            </TouchableOpacity>
+              <MaterialIcons name="add" size={32} color={theme.colors.text} />
+            </TouchableOpacity> */}
           </View>
         </View>
       </View>

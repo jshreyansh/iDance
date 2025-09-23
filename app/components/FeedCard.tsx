@@ -360,6 +360,10 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       {getVideoUrl() && (
         <View style={styles.videoPreviewContainer}>
           <TouchableOpacity onPress={() => {
+            if (Platform.OS !== 'web') {
+              ;(navigation as any).push('VideoReel', { initialPostId: post._id })
+              return
+            }
             setShowVideo(true)
             setModalVideoError(false)
             setModalVideoLoading(true)

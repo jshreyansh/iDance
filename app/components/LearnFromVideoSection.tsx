@@ -465,7 +465,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               themed($heroMainTitle),
               isDesktop ? { fontSize: 48, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
             ]}>
-              The World's First AI Dance Studio
+              A Space for Every Dancer
             </Text>
             
             {/* Hero Subtitle */}
@@ -473,7 +473,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               themed($heroSubtitle),
               isDesktop ? { fontSize: 24, lineHeight: 32 } : { fontSize: 20, lineHeight: 28 }
             ]}>
-              for dancers to create, explore styles, and master moves
+              for dancers to Practice , Learn , Earn and Connect with other dancers
             </Text>
             
 
@@ -515,7 +515,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               {/* Concise Feature Summary */}
               <View style={themed($featureSummary)}>
                 <Text style={[themed($featureSummaryText), { color:  "#DCDCDC" }]}>
-                  Master any dance move with AI-powered step-by-step breakdowns at your own pace
+                  Master any dance choreography or move with AI-powered step-by-step breakdowns and guidance
                 </Text>
               </View>
             </View>
