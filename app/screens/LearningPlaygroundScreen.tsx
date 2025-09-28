@@ -1048,10 +1048,9 @@ export const LearningPlaygroundScreen = () => {
       setCurrentStep(stepIndex)
       const step = stepInfo[stepIndex]
       
-      // If looping is active, update the loop step index to the new step
-      if (isLooping) {
-        setLoopStepIndex(stepIndex)
-      }
+      // Enable looping for the selected step
+      setIsLooping(true)
+      setLoopStepIndex(stepIndex)
       
       if (videoRef.current && step) {
         // Set auto-advancing flag to prevent conflicts
@@ -1064,6 +1063,8 @@ export const LearningPlaygroundScreen = () => {
           await videoRef.current.setRateAsync(playbackRate, true)
           setIsPlaying(true)
           await videoRef.current.playAsync()
+          
+          console.log(`🎬 Step ${step.stepNumber} selected - playing and looping automatically`)
         } finally {
           // Always reset the flag
           setIsAutoAdvancing(false)

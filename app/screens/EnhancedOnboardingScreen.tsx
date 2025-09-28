@@ -12,11 +12,12 @@ import { useAppTheme } from '@/theme/context'
 import { EnhancedWelcomeScreen } from './enhanced-onboarding/EnhancedWelcomeScreen'
 import { GoalSelectionScreen } from './enhanced-onboarding/GoalSelectionScreen'
 import { ObstacleIdentificationScreen } from './enhanced-onboarding/ObstacleIdentificationScreen'
-import { PersonalizationSetupScreen } from './enhanced-onboarding/PersonalizationSetupScreen'
+import { NameInputScreen } from './enhanced-onboarding/NameInputScreen'
+import { ComfortLevelScreen } from './enhanced-onboarding/ComfortLevelScreen'
+import { MusicGenreScreen } from './enhanced-onboarding/MusicGenreScreen'
+import { TimeCommitmentScreen } from './enhanced-onboarding/TimeCommitmentScreen'
 import { DynamicValuePropositionScreen } from './enhanced-onboarding/DynamicValuePropositionScreen'
 import { MotivationLayerScreen } from './enhanced-onboarding/MotivationLayerScreen'
-import { AccountCreationScreen } from './enhanced-onboarding/AccountCreationScreen'
-import { HabitLockInScreen } from './enhanced-onboarding/HabitLockInScreen'
 import { CommitmentScreen } from './enhanced-onboarding/CommitmentScreen'
 import { LoadingScreen } from './enhanced-onboarding/LoadingScreen'
 import { Day1PlanScreen } from './enhanced-onboarding/Day1PlanScreen'
@@ -43,10 +44,10 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
   // Removed automatic timer - user must click CTA to proceed
 
   const handleNext = () => {
-    if (currentStep === totalSteps - 1) {
+    if (currentStep === totalSteps - 1) { // Final screen (Day-1 Plan at step 8)
       // Final screen (Day-1 Plan) - navigate to Login when user clicks CTA
       navigation.navigate('Login')
-    } else if (currentStep === totalSteps - 2) {
+    } else if (currentStep === totalSteps - 2) { // Second to last step (LoadingScreen at step 7)
       // Second to last step - complete onboarding and go to final screen
       completeOnboarding()
     } else {
@@ -80,28 +81,30 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
       case 2:
         return <ObstacleIdentificationScreen {...commonProps} />
       case 3:
-        return <PersonalizationSetupScreen {...commonProps} />
+        return <NameInputScreen {...commonProps} />
       case 4:
-        return <DynamicValuePropositionScreen {...commonProps} />
+        return <ComfortLevelScreen {...commonProps} />
       case 5:
-        return <MotivationLayerScreen {...commonProps} />
+        return <MusicGenreScreen {...commonProps} />
       case 6:
-        return <AccountCreationScreen {...commonProps} />
+        return <TimeCommitmentScreen {...commonProps} />
       case 7:
-        return <HabitLockInScreen {...commonProps} />
+        return <DynamicValuePropositionScreen {...commonProps} />
       case 8:
-        return <CommitmentScreen {...commonProps} />
+        return <MotivationLayerScreen {...commonProps} />
       case 9:
-        return <LoadingScreen {...commonProps} />
+        return <CommitmentScreen {...commonProps} />
       case 10:
+        return <LoadingScreen {...commonProps} />
+      case 11:
         return <Day1PlanScreen {...commonProps} />
       default:
         return <EnhancedWelcomeScreen {...commonProps} />
     }
   }
 
-  // Don't show progress bar on certain screens
-  const hideProgressBar = [0, 4, 5, 6, 8, 9, 10].includes(currentStep)
+  // Show progress bar on all screens except welcome screen
+  const hideProgressBar = [0].includes(currentStep)
 
   return (
     <Screen 
@@ -114,8 +117,8 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
         <View style={$progressContainer}>
           <OnboardingProgressBar
             progress={getProgress()}
-            currentStep={currentStep}
-            totalSteps={totalSteps - 4} // Exclude welcome, value prop, motivation, loading from count
+            currentStep={currentStep + 1} // Convert 0-based to 1-based for display
+            totalSteps={totalSteps - 1} // Total steps excluding welcome (11 steps: 1-11)
           />
           <View style={$skipButtonContainer}>
             <Pressable

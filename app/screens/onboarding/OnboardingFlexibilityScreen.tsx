@@ -1,5 +1,6 @@
 import React from 'react'
 import { View, ViewStyle } from 'react-native'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -62,8 +63,8 @@ export function OnboardingFlexibilityScreen({
           maximumValue={100}
           leftLabel="Stiff as a robot"
           rightLabel="Flexible like a yogi"
-          leftEmoji="🤖"
-          rightEmoji="🧘"
+          leftIcon="smart-toy"
+          rightIcon="self-improvement"
         />
       </View>
 

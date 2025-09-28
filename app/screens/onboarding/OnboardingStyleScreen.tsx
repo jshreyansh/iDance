@@ -1,5 +1,6 @@
 import React from 'react'
 import { View, ViewStyle, ScrollView } from 'react-native'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -19,37 +20,37 @@ const danceStyleOptions = [
   {
     id: 'hip_hop',
     label: 'Hip Hop',
-    emoji: '🎤',
+    icon: 'mic',
     description: 'Urban beats & street style'
   },
   {
     id: 'house',
     label: 'House',
-    emoji: '🏠',
+    icon: 'home',
     description: 'Four-on-the-floor grooves'
   },
   {
     id: 'afro',
     label: 'Afro',
-    emoji: '🌍',
+    icon: 'public',
     description: 'African rhythms & culture'
   },
   {
     id: 'ballet',
     label: 'Ballet',
-    emoji: '🩰',
+    icon: 'star',
     description: 'Classical grace & technique'
   },
   {
     id: 'bollywood',
     label: 'Bollywood',
-    emoji: '🪷',
+    icon: 'movie',
     description: 'Expressive Indian cinema'
   },
   {
     id: 'freestyle',
     label: 'Freestyle',
-    emoji: '🌟',
+    icon: 'auto-awesome',
     description: 'Pure creative expression'
   }
 ]

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/context'
@@ -8,10 +8,16 @@ import { useNavigation } from '@react-navigation/native'
 import { AppStackParamList } from '@/navigators/AppNavigator'
 import { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { FeedProfileSection } from './FeedProfileSection'
+import { Switch } from '@/components/Toggle/Switch'
+import { Text } from '@/components/Text'
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 
-export const FeedHeader: React.FC = () => {
+interface FeedHeaderProps {
+  feed?: any[]
+}
+
+export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed = [] }) => {
   const { theme } = useAppTheme()
   const navigation = useNavigation<NavigationProp>()
   const primary = theme.colors.tint
@@ -21,6 +27,35 @@ export const FeedHeader: React.FC = () => {
   // Platform-specific height: mobile needs more space, web is fine
   const headerContentHeight = Platform.OS === 'web' ? 80 : 90
   const totalHeight = topPadding + headerContentHeight
+
+  // View toggle state
+  const [isReelView, setIsReelView] = useState(false)
+
+  // Get first video from feed for reel view
+  const firstVideo = feed.find(item => item.videoURL || item.processedVideoURL)
+
+  const handleViewToggle = (value: boolean) => {
+    setIsReelView(value)
+    if (value) {
+      if (!firstVideo) {
+        // No videos available in feed
+        console.log('No videos available in feed for reel view')
+        setIsReelView(false) // Reset toggle
+        return
+      }
+      
+      // Only navigate to reel view on native platforms
+      if (Platform.OS !== 'web') {
+        navigation.navigate('VideoReel', { 
+          initialPostId: firstVideo._id 
+        })
+      } else {
+        // On web, show a message that reels are not available
+        console.log('Reels view is not available on web platform')
+        setIsReelView(false) // Reset toggle
+      }
+    }
+  }
 
 
 
@@ -51,7 +86,26 @@ export const FeedHeader: React.FC = () => {
           <View style={styles.profileSection}>
             <FeedProfileSection />
           </View>
+          
+          {/* View Toggle */}
+          {Platform.OS !== 'web' && (
+            <View style={styles.toggleSection}>
+              <Text style={[styles.toggleLabel, { color: theme.colors.text }]}>Reel View</Text>
+              <Switch 
+                value={isReelView} 
+                onValueChange={handleViewToggle}
+                accessibilityMode="text"
+              />
+            </View>
+          )}
+          
           <View style={styles.buttonSection}>
+            <TouchableOpacity 
+              style={styles.iconButton}
+              onPress={() => navigation.navigate('AdminPost')}
+            >
+              <MaterialIcons name="add" size={32} color={theme.colors.text} />
+            </TouchableOpacity>
             {/* <TouchableOpacity 
               style={styles.iconButton}
               onPress={() => navigation.navigate('NewPost')}
@@ -84,9 +138,20 @@ const styles = StyleSheet.create({
   profileSection: {
     flex: 1, // Take up available space
   },
+  toggleSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Platform.OS === 'web' ? 8 : 6,
+    marginHorizontal: Platform.OS === 'web' ? 16 : 12,
+  },
+  toggleLabel: {
+    fontSize: Platform.OS === 'web' ? 14 : 12,
+    fontWeight: '500',
+  },
   buttonSection: {
     flexShrink: 0, // Don't shrink the button section
-    marginLeft: Platform.OS === 'web' ? 16 : 12, // Ensure spacing between profile and button
+    flexDirection: 'row',
+    gap: Platform.OS === 'web' ? 8 : 4,
   },
   titleRow: {
     flexDirection: 'row',

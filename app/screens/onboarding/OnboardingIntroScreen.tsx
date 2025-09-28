@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
-import { View, ViewStyle } from 'react-native'
+import { View, ViewStyle, TextStyle } from 'react-native'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withSequence, withDelay } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -61,9 +62,10 @@ export function OnboardingIntroScreen({
       {/* Dancing AI Avatar */}
       {/* <View style={$logoContainer}>
         <Animated.View style={logoStyle}>
-          <Text size="xxl" style={$logo}>
-            💃🤖
-          </Text>
+          <View style={$logoIconContainer}>
+            <MaterialIcons name="directions-run" size={48} color={colors.tint} />
+            <MaterialIcons name="smart-toy" size={48} color={colors.tint} />
+          </View>
         </Animated.View>
       </View> */}
 
@@ -99,7 +101,11 @@ export function OnboardingIntroScreen({
             ]}
           >
             <View style={$featureItem}>
-              <Text size="md">{feature.emoji}</Text>
+              <MaterialIcons 
+                name={feature.icon as any} 
+                size={20} 
+                color={colors.tint} 
+              />
               <Text 
                 size="sm" 
                 style={{ color: colors.textDim, marginLeft: spacing.sm }}
@@ -133,10 +139,10 @@ export function OnboardingIntroScreen({
 }
 
 const features = [
-  { id: '1', emoji: '🎵', text: 'Music preferences & rhythm matching' },
-  { id: '2', emoji: '💃', text: 'Dance style recommendations' },
-  { id: '3', emoji: '🎯', text: 'Personalized difficulty levels' },
-  { id: '4', emoji: '🏆', text: 'Goals & progress tracking' },
+  { id: '1', icon: 'music-note', text: 'Music preferences & rhythm matching' },
+  { id: '2', icon: 'directions-run', text: 'Dance style recommendations' },
+  { id: '3', icon: 'track-changes', text: 'Personalized difficulty levels' },
+  { id: '4', icon: 'emoji-events', text: 'Goals & progress tracking' },
 ]
 
 const $container: ViewStyle = {
@@ -150,18 +156,25 @@ const $logoContainer: ViewStyle = {
   marginBottom: 32,
 }
 
-const $logo: ViewStyle = {
+const $logoIconContainer: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+}
+
+const $logo: TextStyle = {
   fontSize: 80,
   textAlign: 'center',
 }
 
-const $title: ViewStyle = {
+const $title: TextStyle = {
   textAlign: 'center',
   marginBottom: 16,
   paddingHorizontal: 16,
 }
 
-const $subtitle: ViewStyle = {
+const $subtitle: TextStyle = {
   textAlign: 'center',
   marginBottom: 32,
   paddingHorizontal: 24,

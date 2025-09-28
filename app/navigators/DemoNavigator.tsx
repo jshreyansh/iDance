@@ -121,11 +121,11 @@ function DemoNavigatorContent() {
       return (
         <BlurView
           tint={isDark ? "dark" : "light"}
-          intensity={isDark ? 20 : 30}
+          intensity={isDark ? 50 : 60}
           style={{
             flex: 1,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
             overflow: 'hidden',
           }}
         />
@@ -137,8 +137,8 @@ function DemoNavigatorContent() {
           style={{
             flex: 1,
             backgroundColor: colors.background,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
             overflow: 'hidden',
             opacity: 0.95,
           }}
@@ -356,15 +356,15 @@ function DemoNavigatorContent() {
             themed([$tabBar, { height: bottom + 65 }]),
             {
               backgroundColor: 'transparent',
-              borderTopWidth: 0.5,
+              borderTopWidth: 0.1,
               borderTopColor: colors.separator,
               shadowColor: colors.text,
               shadowOpacity: isDark ? 0.3 : 0.08,
               shadowRadius: 10,
               shadowOffset: { width: 0, height: -2 },
               elevation: 8, // Android shadow
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: 0,
+              borderTopRightRadius: 0,
               overflow: 'hidden',
               // Ensure tab bar is always visible
               display: 'flex',
@@ -548,7 +548,7 @@ const $userProfileSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   marginTop: 'auto',
   paddingTop: spacing.lg,
   borderTopWidth: 1,
-  borderTopColor: 'rgba(255,255,255,0.1)',
+  borderTopColor: 'rgba(0, 0, 0, 0.1)',
 })
 
 const $userProfileGradient: ThemedStyle<ViewStyle> = ({ spacing }) => ({

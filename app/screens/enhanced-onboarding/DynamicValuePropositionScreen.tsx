@@ -97,7 +97,7 @@ export function DynamicValuePropositionScreen({
         {/* Header */}
         <Animated.View style={[headerStyle, $headerContainer]}>
           <Text 
-            size="lg" 
+            size="sm" 
             weight="medium" 
             style={[$greeting, { color: colors.textDim }]}
           >
@@ -108,7 +108,7 @@ export function DynamicValuePropositionScreen({
         {/* Main Value Proposition */}
         <Animated.View style={[contentStyle, $mainContent]}>
           <Text 
-            size="xxl" 
+            size="lg" 
             weight="bold" 
             style={[$mainTitle, { color: colors.text }]}
           >
@@ -116,7 +116,7 @@ export function DynamicValuePropositionScreen({
           </Text>
           
           <Text 
-            size="lg" 
+            size="sm" 
             weight="medium" 
             style={[$highlight, { color: colors.tint }]}
           >
@@ -141,7 +141,7 @@ export function DynamicValuePropositionScreen({
                 <Text size="md" style={{ color: colors.tint }}>✨</Text>
               </View>
               <Text 
-                size="sm" 
+                size="xs" 
                 weight="medium"
                 style={[
                   $benefitText, 
@@ -236,7 +236,7 @@ const $contentContainer: ViewStyle = {
 
 const $headerContainer: ViewStyle = {
   alignItems: 'center',
-  marginBottom: 16,
+  marginBottom: 8,
 }
 
 const $greeting: TextStyle = {
@@ -246,12 +246,12 @@ const $greeting: TextStyle = {
 
 const $mainContent: ViewStyle = {
   alignItems: 'center',
-  marginBottom: 32,
+  marginBottom: 16,
 }
 
 const $mainTitle: TextStyle = {
   textAlign: 'center',
-  marginBottom: 16,
+  marginBottom: 8,
   lineHeight: 40,
   letterSpacing: -0.5,
 }
@@ -263,7 +263,7 @@ const $highlight: TextStyle = {
 }
 
 const $benefitsContainer: ViewStyle = {
-  marginBottom: 32,
+  marginBottom: 16,
 }
 
 const $benefitItem: ViewStyle = {

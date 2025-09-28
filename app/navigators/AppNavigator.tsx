@@ -30,6 +30,9 @@ import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
 import { AppLearningPlaygroundScreen } from "@/screens/AppLearningPlaygroundScreen"
 import { DanceStyleDetailScreen } from "@/screens/DanceStyleDetailScreen"
 import { VideoReelScreen } from "@/screens/VideoReelScreen"
+import { DanceRecordScreen } from "@/screens/DanceRecordScreen"
+import { AdminPostScreen } from "@/screens/AdminPostScreen"
+import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -67,7 +70,16 @@ export type AppStackParamList = {
   AppLearningPlayground: { breakdownData?: any; videoUrl?: string } // <-- Native mobile learning playground
   DanceLibrary: undefined // <-- Added DanceLibrary screen
   DanceStyleDetail: { danceStyle: any } // <-- Added DanceStyleDetail screen
-  VideoReel: { initialPostId?: string } // <-- Reels viewer (native only)
+  VideoReel: { 
+    initialPostId?: string
+    userContent?: any[]
+    currentIndex?: number
+    userId?: string
+    userName?: string
+  } // <-- Reels viewer (native only)
+  DanceRecord: { videoItem: { id: string; videoUrl: string; user?: { name?: string; avatar?: string }; caption?: string }; initialTimestamp?: number } // <-- Dance recording screen
+  AdminPost: undefined // <-- Added AdminPost screen for admin post creation
+  PublicUserProfile: { userId: string } // <-- Public user profile screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -170,6 +182,47 @@ const AppStack = () => {
             name="DanceStyleDetail" 
             component={DanceStyleDetailScreen}
           />
+          
+          {/* Native-only reels screen */}
+          {Platform.OS !== 'web' && (
+            <Stack.Screen 
+              name="VideoReel" 
+              component={VideoReelScreen}
+            />
+          )}
+          
+          {/* Native-only dance recording screen */}
+          {Platform.OS !== 'web' && (
+            <Stack.Screen 
+              name="DanceRecord" 
+              component={DanceRecordScreen}
+              options={{ 
+                presentation: 'fullScreenModal',
+                headerShown: false,
+                gestureEnabled: false
+              }}
+            />
+          )}
+          
+          {/* Admin Post Screen */}
+          <Stack.Screen 
+            name="AdminPost" 
+            component={AdminPostScreen}
+            options={{ 
+              presentation: 'modal',
+              headerShown: false
+            }}
+          />
+          
+          {/* Public User Profile Screen */}
+          <Stack.Screen 
+            name="PublicUserProfile" 
+            component={PublicUserProfileScreen}
+            options={{ 
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
         </>
       ) : (
         <>
@@ -198,13 +251,6 @@ const AppStack = () => {
 
       {/** 🔥 Your screens go here */}
       {/* IGNITE_GENERATOR_ANCHOR_APP_STACK_SCREENS */}
-      {/* Native-only reels screen */}
-      {Platform.OS !== 'web' && (
-        <Stack.Screen 
-          name="VideoReel" 
-          component={VideoReelScreen}
-        />
-      )}
     </Stack.Navigator>
   )
 }

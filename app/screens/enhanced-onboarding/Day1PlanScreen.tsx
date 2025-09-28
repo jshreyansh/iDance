@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -132,7 +133,7 @@ export function Day1PlanScreen({
             weight="bold" 
             style={[$sectionTitle, { color: colors.text }]}
           >
-            🎯 Steps to Learn Today
+            Steps to Learn Today
           </Text>
           <View style={$stepsGrid}>
           {personalizedPlan.stepsToLearn.map((step, index) => (
@@ -179,7 +180,7 @@ export function Day1PlanScreen({
                     weight="medium"
                     style={{ color: colors.tint }}
                   >
-                    Ready to Learn
+                    Sign in to Unlock
                   </Text>
                 </View>
               </View>
@@ -194,7 +195,7 @@ export function Day1PlanScreen({
             weight="bold" 
             style={[$sectionTitle, { color: colors.text }]}
           >
-            🎬 Mini-Choreo
+            Mini-Choreo
           </Text>
           <View style={[
             $choreoCard,
@@ -388,7 +389,7 @@ export function Day1PlanScreen({
         }
       ]}>
         <Button
-          text="Start Learning Now"
+          text="Sign in To Unlock"
           preset="filled"
           onPress={onNext}
           style={[

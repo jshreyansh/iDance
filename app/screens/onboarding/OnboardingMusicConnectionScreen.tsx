@@ -1,5 +1,6 @@
 import React from 'react'
 import { View, ViewStyle } from 'react-native'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -19,25 +20,25 @@ const musicConnectionOptions = [
   {
     id: 'head_nod',
     label: 'Head Nod',
-    emoji: '👤',
+    icon: 'person',
     description: 'Feel the rhythm in your head'
   },
   {
     id: 'foot_tap',
     label: 'Foot Tap',
-    emoji: '👣',
+    icon: 'directions-walk',
     description: 'Can\'t help but tap along'
   },
   {
     id: 'full_body',
     label: 'Full Body Move',
-    emoji: '💃',
+    icon: 'directions-run',
     description: 'My whole body starts moving'
   },
   {
     id: 'just_listen',
     label: 'Just Listen',
-    emoji: '🎧',
+    icon: 'headphones',
     description: 'I prefer to listen and feel'
   }
 ]

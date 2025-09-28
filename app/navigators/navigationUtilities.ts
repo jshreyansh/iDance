@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react"
-import { BackHandler, Linking, Platform } from "react-native"
+import { BackHandler, Linking, Platform, AppState } from "react-native"
 import {
   NavigationState,
   PartialState,
@@ -104,6 +104,7 @@ function navigationRestoredDefaultState(persistNavigation: PersistNavigationConf
   if (persistNavigation === "always") return false
   if (persistNavigation === "dev" && __DEV__) return false
   if (persistNavigation === "prod" && !__DEV__) return false
+  if (persistNavigation === "never") return true
 
   // all other cases, disable restoration by returning true
   return true
@@ -124,6 +125,7 @@ export function useNavigationPersistence(storage: Storage, persistenceKey: strin
   const [isRestored, setIsRestored] = useState(initNavState)
 
   const routeNameRef = useRef<keyof AppStackParamList | undefined>(undefined)
+  const appStateRef = useRef(AppState.currentState)
 
   const onNavigationStateChange = (state: NavigationState | undefined) => {
     const previousRouteName = routeNameRef.current
@@ -140,8 +142,10 @@ export function useNavigationPersistence(storage: Storage, persistenceKey: strin
       // Save the current route name for later comparison
       routeNameRef.current = currentRouteName as keyof AppStackParamList
 
-      // Persist state to storage
-      storage.save(persistenceKey, state)
+      // Only persist state when app is active (not when going to background)
+      if (appStateRef.current === 'active') {
+        storage.save(persistenceKey, state)
+      }
     }
   }
 
@@ -150,7 +154,8 @@ export function useNavigationPersistence(storage: Storage, persistenceKey: strin
       const initialUrl = await Linking.getInitialURL()
 
       // Only restore the state if app has not started from a deep link
-      if (!initialUrl) {
+      // and if navigation persistence is enabled
+      if (!initialUrl && !initNavState) {
         const state = (await storage.load(persistenceKey)) as NavigationProps["initialState"] | null
         if (state) setInitialNavigationState(state)
       }
@@ -163,6 +168,25 @@ export function useNavigationPersistence(storage: Storage, persistenceKey: strin
     if (!isRestored) restoreState()
     // runs once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Track app state changes to handle background/foreground transitions
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: any) => {
+      appStateRef.current = nextAppState
+      
+      // When app comes back to foreground, we don't restore navigation state
+      // This ensures the app stays where the user left it when returning from background
+      if (nextAppState === 'active' && __DEV__) {
+        console.log('App returned to foreground - maintaining current navigation state')
+      }
+    }
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange)
+    
+    return () => {
+      subscription?.remove()
+    }
   }, [])
 
   return { onNavigationStateChange, restoreState, isRestored, initialNavigationState }

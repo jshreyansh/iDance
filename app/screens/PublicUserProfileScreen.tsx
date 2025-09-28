@@ -1,0 +1,705 @@
+import React, { useEffect, useState } from 'react'
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, FlatList, Dimensions, Platform, Modal } from 'react-native'
+import { useRoute, useNavigation } from '@react-navigation/native'
+import { Screen } from '@/components/Screen'
+import { Header } from '@/components/Header'
+import { useAppTheme } from '@/theme/context'
+import { getPublicProfile } from '@/infra/api/endpoints/user.api'
+import { getToken } from '@/infra/storage/tokenStorage'
+import { AutoImage } from '@/components/AutoImage'
+import { Icon } from '@/components/Icon'
+import { MaterialIcons } from '@expo/vector-icons'
+import { VideoPlayer } from '@/components/VideoPlayer'
+import { ResizeMode } from 'expo-av'
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
+const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2 // 2 columns with padding
+
+interface PublicUserProfileScreenProps {
+  route: {
+    params: {
+      userId: string
+    }
+  }
+}
+
+interface PublicProfileData {
+  profile: {
+    id: string
+    displayName: string | null
+    avatarUrl: string | null
+    username: string
+    location: string | null
+    bio: string | null
+    isPublic: boolean
+    createdAt: string
+  }
+  stats: {
+    totalSessions: number
+    totalChallenges: number
+    totalBreakdowns: number
+    totalKcal: number
+    totalTimeMinutes: number
+    level: number
+    starsEarned: number
+    currentStreakDays: number
+    mostPlayedStyle: string
+  }
+  content: Array<{
+    type: string
+    id: string
+    title: string
+    subtitle: string
+    timestamp: string
+    previewImage: string
+    videoUrl: string
+    metadata: any
+  }>
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    hasMore: boolean
+    contentSummary: {
+      sessions: number
+      breakdowns: number
+      total: number
+    }
+  }
+}
+
+export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = () => {
+  const route = useRoute()
+  const navigation = useNavigation()
+  const { theme } = useAppTheme()
+  const [profileData, setProfileData] = useState<PublicProfileData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState(0) // 0: Sessions, 1: Breakdowns, 2: Submissions
+  const [followed, setFollowed] = useState(false)
+  
+  // Web video modal states
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [modalVideoUrl, setModalVideoUrl] = useState<string | null>(null)
+  const [modalVideoTitle, setModalVideoTitle] = useState<string>('')
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+
+  const { userId } = route.params as { userId: string }
+
+  useEffect(() => {
+    fetchPublicProfile()
+  }, [userId])
+
+  const fetchPublicProfile = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const token = await getToken()
+      if (!token) {
+        setError('Authentication required')
+        return
+      }
+
+      const response = await getPublicProfile(userId, token)
+      setProfileData(response.data)
+    } catch (err: any) {
+      console.error('Error fetching public profile:', err)
+      setError(err.response?.data?.message || err.message || 'Failed to load profile')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleBackPress = () => {
+    navigation.goBack()
+  }
+
+  const handleFollowPress = () => {
+    setFollowed(!followed)
+  }
+
+  const handleMenuPress = () => {
+    // TODO: Implement menu functionality
+  }
+
+  // Filter content by type
+  const sessions = profileData?.content.filter(item => item.type === 'session') || []
+  const breakdowns = profileData?.content.filter(item => item.type === 'breakdown') || []
+
+  // Calculate grade based on performance (placeholder logic)
+  const calculateGrade = (metadata: any) => {
+    // Placeholder logic - could be based on score, difficulty, etc.
+    const score = metadata?.score || Math.random() * 100
+    if (score >= 90) return 'S'
+    if (score >= 80) return 'A'
+    if (score >= 70) return 'B'
+    return 'C'
+  }
+
+  const getGradeColor = (grade: string) => {
+    switch (grade) {
+      case 'S': return '#FFD700' // Gold
+      case 'A': return '#00FF00' // Green
+      case 'B': return '#FFA500' // Orange
+      default: return '#FF6B6B' // Red
+    }
+  }
+
+  if (loading) {
+    return (
+      <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+        <Header
+          title="Profile"
+          leftIcon="back"
+          onLeftPress={handleBackPress}
+        />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={theme.colors.tint} />
+          <Text style={{ color: theme.colors.text, marginTop: 16 }}>Loading profile...</Text>
+        </View>
+      </Screen>
+    )
+  }
+
+  if (error) {
+    return (
+      <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+        <Header
+          title="Profile"
+          leftIcon="back"
+          onLeftPress={handleBackPress}
+        />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <Text style={{ color: theme.colors.error, fontSize: 16, textAlign: 'center', marginBottom: 16 }}>
+            {error}
+          </Text>
+          <Text 
+            style={{ color: theme.colors.tint, fontSize: 16, textAlign: 'center' }}
+            onPress={fetchPublicProfile}
+          >
+            Tap to retry
+          </Text>
+        </View>
+      </Screen>
+    )
+  }
+
+  if (!profileData) {
+    return (
+      <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+        <Header
+          title="Profile"
+          leftIcon="back"
+          onLeftPress={handleBackPress}
+        />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: theme.colors.text }}>No profile data available</Text>
+        </View>
+      </Screen>
+    )
+  }
+
+  // Render content card component
+  const renderContentCard = ({ item }: { item: any }) => {
+    const grade = calculateGrade(item.metadata)
+    const gradeColor = getGradeColor(grade)
+    
+    return (
+      <TouchableOpacity 
+        style={{ 
+          width: CARD_WIDTH, 
+          marginBottom: 16,
+          borderRadius: 12,
+          overflow: 'hidden',
+          backgroundColor: theme.colors.palette.neutral100
+        }}
+        onPress={() => handleVideoPress(item)}
+      >
+        <View style={{ position: 'relative' }}>
+          <AutoImage
+            source={{ uri: item.previewImage }}
+            fallbackSource={{ uri: 'https://placehold.co/200x200?text=Video' }}
+            style={{ 
+              width: CARD_WIDTH, 
+              height: CARD_WIDTH * 1.2, // 5:6 aspect ratio
+              borderRadius: 12
+            }}
+          />
+          
+          {/* Grade Badge */}
+          <View style={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            backgroundColor: gradeColor,
+            justifyContent: 'center',
+            alignItems: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.3,
+            shadowRadius: 4,
+            elevation: 4
+          }}>
+            <Text style={{ 
+              color: '#fff', 
+              fontSize: 12, 
+              fontWeight: 'bold' 
+            }}>
+              {grade}
+            </Text>
+          </View>
+          
+          {/* Content Info Overlay */}
+          <View style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: 'rgba(0,0,0,0.7)',
+            padding: 12,
+            borderBottomLeftRadius: 12,
+            borderBottomRightRadius: 12
+          }}>
+            <Text style={{ 
+              color: '#fff', 
+              fontSize: 14, 
+              fontWeight: 'bold',
+              marginBottom: 2
+            }}>
+              {item.title}
+            </Text>
+            <Text style={{ 
+              color: '#fff', 
+              fontSize: 12, 
+              opacity: 0.8
+            }}>
+              {item.subtitle}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    )
+  }
+
+  // Render tab content
+  const renderTabContent = () => {
+    const currentData = activeTab === 0 ? sessions : activeTab === 1 ? breakdowns : []
+    
+    if (activeTab === 2) {
+      // Submissions placeholder
+      return (
+        <View style={{ 
+          flex: 1, 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          padding: 40 
+        }}>
+          <Icon icon="view" size={48} color={theme.colors.textDim} />
+          <Text style={{ 
+            color: theme.colors.textDim, 
+            fontSize: 16, 
+            marginTop: 16,
+            textAlign: 'center'
+          }}>
+            Submissions coming soon
+          </Text>
+        </View>
+      )
+    }
+
+    if (currentData.length === 0) {
+      return (
+        <View style={{ 
+          flex: 1, 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          padding: 40 
+        }}>
+          <Icon icon="view" size={48} color={theme.colors.textDim} />
+          <Text style={{ 
+            color: theme.colors.textDim, 
+            fontSize: 16, 
+            marginTop: 16,
+            textAlign: 'center'
+          }}>
+            No {activeTab === 0 ? 'sessions' : 'breakdowns'} yet
+          </Text>
+        </View>
+      )
+    }
+
+    return (
+      <FlatList
+        data={currentData}
+        renderItem={renderContentCard}
+        numColumns={2}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ 
+          padding: 16,
+          paddingBottom: 32
+        }}
+        columnWrapperStyle={{ 
+          justifyContent: 'space-between' 
+        }}
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1 }}
+      />
+    )
+  }
+
+  // Handle video card press
+  const handleVideoPress = (item: any) => {
+    if (item.videoUrl) {
+      if (Platform.OS === 'web') {
+        // Show video modal on web
+        setModalVideoUrl(item.videoUrl)
+        setModalVideoTitle(item.title)
+        setShowVideoModal(true)
+        setModalVideoError(false)
+        setModalVideoLoading(true)
+      } else {
+        // Navigate to VideoReel with user's content on mobile
+        const userContent = activeTab === 0 ? sessions : breakdowns
+        const currentIndex = userContent.findIndex(content => content.id === item.id)
+        
+        ;(navigation as any).navigate('VideoReel', {
+          initialPostId: item.id,
+          userContent: userContent,
+          currentIndex: currentIndex,
+          userId: userId,
+          userName: profileData.profile.displayName || profileData.profile.username,
+          fromScreen: 'PublicUserProfile'
+        })
+      }
+    }
+  }
+
+  // Close video modal
+  const closeVideoModal = () => {
+    setShowVideoModal(false)
+    setModalVideoUrl(null)
+    setModalVideoTitle('')
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+  }
+
+  return (
+    <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
+      {/* Custom Header */}
+      <View style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingTop: 66,
+        paddingBottom: 8,
+        backgroundColor: theme.colors.background
+      }}>
+        <TouchableOpacity onPress={handleBackPress}>
+          <Icon icon="back" size={24} color={theme.colors.text} />
+        </TouchableOpacity>
+        
+        <Text style={{
+          color: theme.colors.text,
+          fontSize: 18,
+          fontWeight: 'bold',
+          flex: 1,
+          textAlign: 'center',
+          marginHorizontal: 16
+        }}>
+          {profileData.profile.displayName?.substring(0, 8) || profileData.profile.username?.substring(0, 8) || 'Profile'}
+        </Text>
+        
+        <TouchableOpacity onPress={handleMenuPress}>
+          <MaterialIcons name="more-vert" size={24} color={theme.colors.text} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Profile Header - Fixed */}
+      <View style={{
+        paddingHorizontal: 16,
+        paddingBottom: 24,
+        backgroundColor: theme.colors.background
+      }}>
+        {/* Avatar and User Info */}
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginBottom: 16
+        }}>
+          <AutoImage
+            source={{ 
+              uri: profileData.profile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' 
+            }}
+            fallbackSource={{ 
+              uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' 
+            }}
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: 40,
+              borderWidth: 3,
+              borderColor: theme.colors.tint,
+              marginRight: 16
+            }}
+          />
+          
+          <View style={{ flex: 1 }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 20,
+              fontWeight: 'bold',
+              marginBottom: 4
+            }}>
+              {profileData.profile.displayName || 'User'}
+            </Text>
+            <Text style={{
+              color: theme.colors.textDim,
+              fontSize: 16
+            }}>
+              @{profileData.profile.username}
+            </Text>
+          </View>
+        </View>
+
+        {/* Stats Row */}
+        <View style={{
+          flexDirection: 'row',
+          justifyContent: 'space-around',
+          marginBottom: 20
+        }}>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 18,
+              fontWeight: 'bold'
+            }}>
+              {profileData.stats.totalSessions}
+            </Text>
+            <Text style={{
+              color: theme.colors.textDim,
+              fontSize: 14
+            }}>
+              Sessions
+            </Text>
+          </View>
+          
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 18,
+              fontWeight: 'bold'
+            }}>
+              {profileData.stats.totalBreakdowns}
+            </Text>
+            <Text style={{
+              color: theme.colors.textDim,
+              fontSize: 14
+            }}>
+              Breakdowns
+            </Text>
+          </View>
+          
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 18,
+              fontWeight: 'bold'
+            }}>
+              0
+            </Text>
+            <Text style={{
+              color: theme.colors.textDim,
+              fontSize: 14
+            }}>
+              Followers
+            </Text>
+          </View>
+        </View>
+
+        {/* Follow Button */}
+        <TouchableOpacity
+          onPress={handleFollowPress}
+          style={{
+            backgroundColor: followed ? theme.colors.palette.neutral200 : theme.colors.tint,
+            paddingVertical: 12,
+            paddingHorizontal: 24,
+            borderRadius: 8,
+            alignItems: 'center'
+          }}
+        >
+          <Text style={{
+            color: followed ? theme.colors.text : '#fff',
+            fontSize: 16,
+            fontWeight: 'bold'
+          }}>
+            {followed ? 'Following' : 'Follow'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Tab Navigation */}
+      <View style={{
+        flexDirection: 'row',
+        backgroundColor: theme.colors.background,
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.border
+      }}>
+        {['Sessions', 'Breakdowns', 'Submissions'].map((tab, index) => (
+          <TouchableOpacity
+            key={tab}
+            onPress={() => setActiveTab(index)}
+            style={{
+              flex: 1,
+              paddingVertical: 16,
+              alignItems: 'center',
+              borderBottomWidth: activeTab === index ? 2 : 0,
+              borderBottomColor: activeTab === index ? theme.colors.tint : 'transparent'
+            }}
+          >
+            <Text style={{
+              color: activeTab === index ? theme.colors.tint : theme.colors.textDim,
+              fontSize: 16,
+              fontWeight: activeTab === index ? 'bold' : 'normal'
+            }}>
+              {tab}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Tab Content - Using FlatList instead of ScrollView */}
+      {renderTabContent()}
+
+      {/* Web Video Modal */}
+      {Platform.OS === 'web' && (
+        <Modal 
+          visible={showVideoModal} 
+          animationType="slide" 
+          transparent={true} 
+          onRequestClose={closeVideoModal}
+        >
+          <View style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.9)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 20
+          }}>
+            <View style={{
+              width: '90%',
+              maxWidth: 800,
+              maxHeight: '90%',
+              backgroundColor: '#000',
+              borderRadius: 16,
+              overflow: 'hidden',
+              position: 'relative'
+            }}>
+              <TouchableOpacity 
+                style={{
+                  position: 'absolute',
+                  top: 16,
+                  right: 16,
+                  zIndex: 2,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  justifyContent: 'center',
+                  alignItems: 'center'
+                }}
+                onPress={closeVideoModal}
+              >
+                <MaterialIcons name="close" size={28} color="#fff" />
+              </TouchableOpacity>
+              
+              {modalVideoError ? (
+                <View style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  padding: 24
+                }}>
+                  <MaterialIcons name="error" size={48} color="#fff" />
+                  <Text style={{
+                    color: '#fff',
+                    fontSize: 18,
+                    fontWeight: 'bold',
+                    marginTop: 16,
+                    textAlign: 'center'
+                  }}>
+                    Video not available
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <VideoPlayer
+                    videoUrl={modalVideoUrl || ''}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      minHeight: 400
+                    }}
+                    autoPlay={false}
+                    muted={false}
+                    controls={true}
+                    resizeMode={ResizeMode.CONTAIN}
+                    onError={() => setModalVideoError(true)}
+                    onLoad={() => setModalVideoLoading(false)}
+                  />
+                  {modalVideoLoading && (
+                    <View style={{
+                      position: 'absolute',
+                      top: '50%',
+                      left: '50%',
+                      marginLeft: -50,
+                      marginTop: -50,
+                      justifyContent: 'center',
+                      alignItems: 'center'
+                    }}>
+                      <ActivityIndicator size="large" color="#fff" />
+                      <Text style={{
+                        color: '#fff',
+                        marginTop: 8,
+                        fontSize: 14
+                      }}>
+                        Loading video...
+                      </Text>
+                    </View>
+                  )}
+                  
+                  {/* Video Title */}
+                  {/* {modalVideoTitle && (
+                    <View style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      backgroundColor: 'rgba(0,0,0,0.9)',
+                      padding: 16
+                    }}>
+                      <Text style={{
+                        color: '#fff',
+                        fontSize: 16,
+                        fontWeight: 'bold',
+                        textAlign: 'center'
+                      }}>
+                        {modalVideoTitle}
+                      </Text>
+                    </View>
+                  )} */}
+                </>
+              )}
+            </View>
+          </View>
+        </Modal>
+      )}
+    </Screen>
+  )
+}

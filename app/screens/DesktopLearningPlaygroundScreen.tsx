@@ -1000,10 +1000,9 @@ export const DesktopLearningPlaygroundScreen = () => {
       setCurrentStep(stepIndex)
       const step = stepInfo[stepIndex]
       
-      // If looping is active, update the loop step index to the new step
-      if (isLooping) {
-        setLoopStepIndex(stepIndex)
-      }
+      // Enable looping for the selected step
+      setIsLooping(true)
+      setLoopStepIndex(stepIndex)
       
       if (videoRef.current && step) {
         await videoRef.current.pauseAsync()
@@ -1011,6 +1010,8 @@ export const DesktopLearningPlaygroundScreen = () => {
         await videoRef.current.setRateAsync(playbackRate, true)
         setIsPlaying(true)
         await videoRef.current.playAsync()
+        
+        console.log(`🎬 Step ${step.stepNumber} selected - playing and looping automatically`)
       }
     } catch (error) {
       console.error('Step selection error:', error)

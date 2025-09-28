@@ -103,7 +103,7 @@ export function MotivationLayerScreen({
         {/* Header */}
         <Animated.View style={[headerStyle, $headerContainer]}>
           <Text 
-            size="xl" 
+            size="lg" 
             weight="bold" 
             style={[$title, { color: colors.text }]}
           >
@@ -252,7 +252,7 @@ export function MotivationLayerScreen({
             }
           ]}>
             <Text 
-              size="md" 
+              size="xs" 
               style={[
                 $quoteText, 
                 { color: colors.text }
@@ -416,7 +416,7 @@ const $resultText: ViewStyle = {
 const $vsContainer: ViewStyle = {
   position: 'absolute',
   top: '50%',
-  left: '50%',
+  left: '45%',
   transform: [{ translateX: -24 }, { translateY: -24 }],
   zIndex: 10,
 }

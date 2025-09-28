@@ -50,6 +50,7 @@ export const ActivitiesScreen = () => {
   const scrollY = useRef(new Animated.Value(0)).current
   const colorScheme = useColorScheme()
 
+
   // Function to load user profile data from API (fresh data)
   const loadUserProfile = useCallback(async (showLoading = false) => {
     if (showLoading) setProfileRefreshing(true)
@@ -198,6 +199,36 @@ export const ActivitiesScreen = () => {
     if (!historyData?.activities) return []
     return historyData.activities
   }, [historyData?.activities])
+
+  // Handle video press for activities
+  const handleActivityVideoPress = useCallback((activity: any) => {
+    if (activity.videoUrl) {
+      if (Platform.OS === 'web') {
+        // For web, we could show a modal or handle differently
+        console.log('Web video press:', activity)
+        // TODO: Implement web video modal if needed
+      } else {
+        // Navigate to VideoReel with user's activities
+        const currentIndex = filteredActivities.findIndex((item: any) => item._id === activity._id)
+        
+        ;(navigation as any).navigate('VideoReel', {
+          initialPostId: activity._id,
+          userContent: filteredActivities.map((item: any) => ({
+            id: item._id,
+            videoUrl: item.videoUrl,
+            previewImage: item.previewImage,
+            title: item.activityTitle,
+            subtitle: item.activitySubtitle,
+            metadata: item.metadata
+          })),
+          currentIndex: currentIndex,
+          userId: userData?.id || 'current-user',
+          userName: userData?.displayName || userData?.username || 'You',
+          fromScreen: 'Activities'
+        })
+      }
+    }
+  }, [filteredActivities, userData, navigation])
 
   // Refresh activities for current section
   const onRefresh = useCallback(async () => {
@@ -624,7 +655,7 @@ export const ActivitiesScreen = () => {
                         <SessionActivityCard
                           key={activity._id}
                           activity={activity}
-                          onPress={() => console.log('Session pressed:', activity)}
+                          onPress={() => handleActivityVideoPress(activity)}
                         />
                       )
                     case 'breakdown':
@@ -632,17 +663,17 @@ export const ActivitiesScreen = () => {
                         <BreakdownActivityCard
                           key={activity._id}
                           activity={activity}
-                          onPress={() => console.log('Breakdown pressed:', activity)}
+                          onPress={() => handleActivityVideoPress(activity)}
                         />
                       )
-                    case 'challenge':
-                      return (
-                        <ChallengeActivityCard
-                          key={activity._id}
-                          activity={activity}
-                          onPress={() => console.log('Challenge pressed:', activity)}
-                        />
-                      )
+                    // case 'challenge':
+                    //   return (
+                    //     <ChallengeActivityCard
+                    //       key={activity._id}
+                    //       activity={activity}
+                    //       onPress={() => handleActivityVideoPress(activity)}
+                    //     />
+                    //   )
                     default:
                       return null
                   }

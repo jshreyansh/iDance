@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { View, ViewStyle } from 'react-native'
+import { View, ViewStyle, TextStyle } from 'react-native'
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -8,6 +8,7 @@ import Animated, {
   withDelay,
   runOnJS
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -75,9 +76,11 @@ export function OnboardingCompleteScreen({
       {/* Success Animation */}
       <View style={$successContainer}>
         {/* <Animated.View style={avatarStyle}>
-          <Text size="xxl" style={$successEmoji}>
-            🎉💃🤖
-          </Text>
+          <View style={$successIconContainer}>
+            <MaterialIcons name="celebration" size={32} color={colors.tint} />
+            <MaterialIcons name="directions-run" size={32} color={colors.tint} />
+            <MaterialIcons name="smart-toy" size={32} color={colors.tint} />
+          </View>
         </Animated.View> */}
         
         <Text 
@@ -170,7 +173,7 @@ export function OnboardingCompleteScreen({
           weight="medium"
           style={[$recommendationsTitle, { color: colors.text }]}
         >
-          🎯 Personalized for you:
+          Personalized for you:
         </Text>
         
         <View style={$recommendationsList}>
@@ -216,18 +219,25 @@ const $successContainer: ViewStyle = {
   marginBottom: 32,
 }
 
-const $successEmoji: ViewStyle = {
+const $successIconContainer: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+}
+
+const $successEmoji: TextStyle = {
   fontSize: 80,
   textAlign: 'center',
   marginBottom: 16,
 }
 
-const $successTitle: ViewStyle = {
+const $successTitle: TextStyle = {
   textAlign: 'center',
   marginBottom: 8,
 }
 
-const $successSubtitle: ViewStyle = {
+const $successSubtitle: TextStyle = {
   textAlign: 'center',
   lineHeight: 20,
 }

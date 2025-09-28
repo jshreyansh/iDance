@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -169,9 +170,19 @@ export function PersonalizationSetupScreen({
                       }
                     ]}
                   >
-                    <Text size="lg" style={$optionEmoji}>{option.emoji}</Text>
+                    {option.emoji && (
+                      <Text size="md" style={$optionEmoji}>{option.emoji}</Text>
+                    )}
+                    {option.icon && (
+                      <MaterialIcons 
+                        name={option.icon as any} 
+                        size={24} 
+                        color={isSelected ? option.color : colors.textDim}
+                        style={$optionIcon}
+                      />
+                    )}
                     <Text 
-                      size="sm" 
+                      size="xs" 
                       weight="medium"
                       style={[
                         $optionLabel, 
@@ -222,7 +233,17 @@ export function PersonalizationSetupScreen({
                       }
                     ]}
                   >
-                    <Text size="md" style={$optionEmoji}>{genre.emoji}</Text>
+                    {genre.emoji && (
+                      <Text size="md" style={$optionEmoji}>{genre.emoji}</Text>
+                    )}
+                    {genre.icon && (
+                      <MaterialIcons 
+                        name={genre.icon as any} 
+                        size={20} 
+                        color={isSelected ? genre.color : colors.textDim}
+                        style={$optionIcon}
+                      />
+                    )}
                     <Text 
                       size="xs" 
                       weight="medium"
@@ -269,7 +290,17 @@ export function PersonalizationSetupScreen({
                       }
                     ]}
                   >
-                    <Text size="lg" style={$optionEmoji}>{time.emoji}</Text>
+                    {time.emoji && (
+                      <Text size="lg" style={$optionEmoji}>{time.emoji}</Text>
+                    )}
+                    {time.icon && (
+                      <MaterialIcons 
+                        name={time.icon as any} 
+                        size={24} 
+                        color={isSelected ? time.color : colors.textDim}
+                        style={$optionIcon}
+                      />
+                    )}
                     <Text 
                       size="sm" 
                       weight="bold"
@@ -398,6 +429,10 @@ const $optionCard: ViewStyle = {
 }
 
 const $optionEmoji: ViewStyle = {
+  marginBottom: 8,
+}
+
+const $optionIcon: ViewStyle = {
   marginBottom: 8,
 }
 

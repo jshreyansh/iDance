@@ -1,6 +1,7 @@
 import React from 'react'
 import { View, ViewStyle } from 'react-native'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from './Text'
 
@@ -63,12 +64,15 @@ export function OnboardingProgressBar({
 
       {/* AI tuning hint */}
       <View style={$nudgeContainer}>
-        <Text 
-          size="xs" 
-          style={{ color: colors.textDim, textAlign: 'center' }}
-        >
-          🤖 AI is tuning your studio with this info
-        </Text>
+        <View style={$aiHintContainer}>
+          <MaterialIcons name="smart-toy" size={16} color={colors.textDim} />
+          <Text 
+            size="xs" 
+            style={{ color: colors.textDim, textAlign: 'center', marginLeft: 4 }}
+          >
+            AI is tuning your studio with this info
+          </Text>
+        </View>
       </View>
     </View>
   )
@@ -100,4 +104,10 @@ const $progressFill: ViewStyle = {
 const $nudgeContainer: ViewStyle = {
   marginTop: 6,
   paddingHorizontal: 12,
+}
+
+const $aiHintContainer: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
 }

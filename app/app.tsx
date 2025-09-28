@@ -66,21 +66,42 @@ const TokenValidator = ({ children }: { children: React.ReactNode }) => {
   const [isValidated, setIsValidated] = useState(false)
 
   useEffect(() => {
+    let isMounted = true
+    
     const validateToken = async () => {
       if (isAuthenticated && authToken) {
         try {
-          // Try to fetch user data to validate token
-          await getCurrentUser(authToken)
-          console.log('✅ Token validation: Valid')
+          // Try to fetch user data to validate token with timeout
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Token validation timeout')), 5000)
+          )
+          
+          await Promise.race([
+            getCurrentUser(authToken),
+            timeoutPromise
+          ])
+          
+          if (isMounted) {
+            console.log('✅ Token validation: Valid')
+          }
         } catch (error: any) {
-          console.log('❌ Token validation: Invalid or expired')
-          // The 401 interceptor will handle the logout automatically
+          if (isMounted) {
+            console.log('❌ Token validation: Invalid or expired', error.message)
+            // The 401 interceptor will handle the logout automatically
+          }
         }
       }
-      setIsValidated(true)
+      
+      if (isMounted) {
+        setIsValidated(true)
+      }
     }
 
     validateToken()
+    
+    return () => {
+      isMounted = false
+    }
   }, [authToken, isAuthenticated])
 
   // Show loading until validation is complete
@@ -107,21 +128,36 @@ export function App() {
   const [isI18nInitialized, setIsI18nInitialized] = useState(false)
 
   useEffect(() => {
-    initI18n()
-      .then(() => setIsI18nInitialized(true))
-      .then(() => loadDateFnsLocale())
-      .then(() => {
+    let isMounted = true
+    
+    const initializeApp = async () => {
+      try {
+        await initI18n()
+        if (isMounted) setIsI18nInitialized(true)
+        
+        await loadDateFnsLocale()
+        
         // Use different audio configuration for simulator vs device
         if (__DEV__) {
-          return disableAudioSession()
+          await disableAudioSession()
         } else {
-          return configureGlobalAudioSession()
+          await configureGlobalAudioSession()
         }
-      })
-      .then(() => {
+        
         // Initialize Google Analytics
-        initializeAnalytics()
-      })
+        await initializeAnalytics()
+      } catch (error) {
+        console.error('App initialization error:', error)
+        // Still set i18n as initialized to prevent infinite loading
+        if (isMounted) setIsI18nInitialized(true)
+      }
+    }
+    
+    initializeApp()
+    
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   // Before we show the app, we have to wait for our state to be ready.

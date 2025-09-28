@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -110,7 +111,7 @@ export function HabitLockInScreen({
               borderColor: `${colors.tint}20`,
             }
           ]}>
-            <Text size="md" style={[$habitEmoji]}>🏆</Text>
+            <MaterialIcons name="emoji-events" size={24} color={colors.tint} />
             <Text 
               size="xs" 
               weight="medium"
@@ -150,7 +151,11 @@ export function HabitLockInScreen({
           >
             <View style={$optionContent}>
               <View style={[$optionIcon, { backgroundColor: selectedOption === true ? `${colors.tint}20` : colors.palette.neutral200 }]}>
-                <Text size="lg" style={$optionEmoji}>🎶</Text>
+                <MaterialIcons 
+                  name="music-note" 
+                  size={24} 
+                  color={selectedOption === true ? colors.tint : colors.palette.neutral600} 
+                />
               </View>
               <View style={$optionTextContainer}>
                 <Text 
@@ -207,7 +212,11 @@ export function HabitLockInScreen({
           >
             <View style={$optionContent}>
               <View style={[$optionIcon, { backgroundColor: selectedOption === false ? `${colors.palette.neutral600}20` : colors.palette.neutral200 }]}>
-                <Text size="lg" style={$optionEmoji}>🎯</Text>
+                <MaterialIcons 
+                  name="track-changes" 
+                  size={24} 
+                  color={selectedOption === false ? colors.palette.neutral600 : colors.palette.neutral400} 
+                />
               </View>
               <View style={$optionTextContainer}>
                 <Text 

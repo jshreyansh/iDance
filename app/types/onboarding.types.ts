@@ -16,6 +16,7 @@ export type ObstacleType =
   | 'no_time'
   | 'get_bored'
   | 'no_choreographies'
+  | 'rhythm_difficulty'
   | 'none'
 
 export type ComfortLevelType = 
@@ -121,7 +122,8 @@ export interface EnhancedOnboardingScreenProps {
 export interface OnboardingOption {
   id: string
   label: string
-  emoji: string
+  emoji?: string
+  icon?: string
   description: string
   color?: string
 }

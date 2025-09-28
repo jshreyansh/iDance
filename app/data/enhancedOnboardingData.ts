@@ -12,49 +12,57 @@ export const goalOptions: OnboardingOption[] = [
   {
     id: 'learn_from_scratch',
     label: 'Learn to Dance from Scratch',
-    emoji: '🌱',
+    icon: 'eco',
     description: 'Start your dance journey with solid foundations',
     color: '#10B981' // Emerald
   },
   {
-    id: 'burn_calories',
-    label: 'Burn Calories & Get Fitter',
-    emoji: '🔥',
-    description: 'Dance your way to fitness and health',
-    color: '#F59E0B' // Amber
-  },
-  {
     id: 'improve_style',
     label: 'Improve My Style / Level Up',
-    emoji: '⚡',
+    icon: 'bolt',
     description: 'Take your moves to the next level',
     color: '#8B5CF6' // Purple
   },
   {
+    id: 'understand_rhytm',
+    label: 'Improve music understanding',
+    icon: 'music-note',
+    description: 'Master musicality and rhtyhm understanding',
+    color: '#FF385C' // Purple
+  },
+  {
+    id: 'burn_calories',
+    label: 'Burn Calories & Get Fitter',
+    icon: 'local-fire-department',
+    description: 'Dance your way to fitness and health',
+    color: '#F59E0B' // Amber
+  },
+  
+  {
     id: 'learn_choreographies',
     label: 'Learn Choreographies I Love',
-    emoji: '🎬',
+    icon: 'movie',
     description: 'Master iconic dance routines',
     color: '#EF4444' // Red
   },
   {
     id: 'build_confidence',
     label: 'Build Confidence on Dance Floor',
-    emoji: '💫',
+    icon: 'auto-awesome',
     description: 'Feel confident expressing yourself',
     color: '#06B6D4' // Cyan
   },
   {
     id: 'have_fun',
     label: 'Just Want to Have Fun',
-    emoji: '🎉',
+    icon: 'celebration',
     description: 'Pure joy and entertainment',
     color: '#EC4899' // Pink
   },
   {
     id: 'other',
     label: 'Other',
-    emoji: '✨',
+    icon: 'auto-awesome',
     description: 'I have different goals in mind',
     color: '#6B7280' // Gray
   }
@@ -62,52 +70,62 @@ export const goalOptions: OnboardingOption[] = [
 
 // Obstacle options
 export const obstacleOptions: OnboardingOption[] = [
+  
+  {
+    id: 'no_time',
+    label: "I don't have time",
+    icon: 'schedule',
+    description: 'Busy schedule prevents practice',
+    color: '#FF385C'
+  },
+  {
+    id: 'rhythm_difficulty',
+    label: 'I find rhythm and music hard to grasp',
+    icon: 'music-note',
+    description: 'Struggle with beats and patterns',
+    color: '#8B5CF6'
+  },
+  {
+    id: 'no_choreographies',
+    label: "I don't have choreographies to practice",
+    icon: 'theater-comedy',
+    description: 'Need structured content to follow',
+    color: '#10B981'
+  },
   {
     id: 'dont_know_start',
     label: "I don't know where to start",
-    emoji: '🤔',
+    icon: 'psychology',
     description: 'Feeling overwhelmed by choices',
     color: '#F59E0B'
   },
   {
     id: 'feel_shy',
     label: 'I feel shy / awkward',
-    emoji: '😳',
+    icon: 'sentiment-dissatisfied',
     description: 'Self-consciousness holds me back',
     color: '#EC4899'
   },
   {
     id: 'cant_stay_consistent',
     label: "I can't stay consistent",
-    emoji: '📈',
+    icon: 'trending-up',
     description: 'Struggling with regular practice',
     color: '#EF4444'
   },
-  {
-    id: 'no_time',
-    label: "I don't have time",
-    emoji: '⏰',
-    description: 'Busy schedule prevents practice',
-    color: '#8B5CF6'
-  },
+  
   {
     id: 'get_bored',
     label: 'I get bored easily',
-    emoji: '😴',
+    icon: 'bedtime',
     description: 'Need variety and engagement',
     color: '#06B6D4'
   },
-  {
-    id: 'no_choreographies',
-    label: "I don't have choreographies to practice",
-    emoji: '🎭',
-    description: 'Need structured content to follow',
-    color: '#10B981'
-  },
+  
   {
     id: 'none',
     label: 'None of these',
-    emoji: '💪',
+    icon: 'fitness-center',
     description: "I'm ready to dance!",
     color: '#059669'
   }
@@ -118,28 +136,28 @@ export const comfortLevelOptions: OnboardingOption[] = [
   {
     id: 'total_beginner',
     label: 'Total Beginner',
-    emoji: '🐣',
+    icon: 'child-care',
     description: 'Never danced before, ready to start',
     color: '#10B981'
   },
   {
     id: 'know_few_steps',
     label: 'Know a Few Steps',
-    emoji: '🌿',
+    icon: 'park',
     description: 'Have some basic moves down',
     color: '#F59E0B'
   },
   {
     id: 'follow_choreos',
     label: 'Can Follow Choreographies',
-    emoji: '🎯',
+    icon: 'track-changes',
     description: 'Comfortable learning routines',
     color: '#8B5CF6'
   },
   {
     id: 'intermediate',
     label: 'Intermediate Dancer',
-    emoji: '⚡',
+    icon: 'bolt',
     description: 'Experienced and looking to grow',
     color: '#EF4444'
   }
@@ -150,49 +168,49 @@ export const musicGenreOptions: OnboardingOption[] = [
   {
     id: 'bollywood',
     label: 'Bollywood',
-    emoji: '🪷',
+    icon: 'spa',
     description: 'Vibrant Indian cinema beats',
     color: '#F59E0B'
   },
   {
     id: 'hip_hop',
     label: 'Hip-Hop',
-    emoji: '🎤',
+    icon: 'mic',
     description: 'Urban street style rhythms',
     color: '#EF4444'
   },
   {
     id: 'house',
     label: 'House',
-    emoji: '🏠',
+    icon: 'home',
     description: 'Electronic four-on-the-floor',
     color: '#8B5CF6'
   },
   {
     id: 'afro',
     label: 'Afro',
-    emoji: '🌍',
+    icon: 'public',
     description: 'African cultural rhythms',
     color: '#10B981'
   },
   {
     id: 'latin',
     label: 'Latin',
-    emoji: '💃',
+    icon: 'directions-run',
     description: 'Salsa, bachata, reggaeton',
     color: '#EC4899'
   },
   {
     id: 'kpop',
     label: 'K-Pop',
-    emoji: '🌟',
+    icon: 'star',
     description: 'Korean pop choreography',
     color: '#06B6D4'
   },
   {
     id: 'mix_everything',
     label: 'Mix of Everything',
-    emoji: '🎵',
+    icon: 'music-note',
     description: 'I love variety in music',
     color: '#6366F1'
   }
@@ -203,28 +221,28 @@ export const timeCommitmentOptions: OnboardingOption[] = [
   {
     id: '5min',
     label: '5 minutes',
-    emoji: '☕',
+    icon: 'coffee',
     description: 'Casual - Quick daily groove',
     color: '#10B981'
   },
   {
     id: '10min',
     label: '10 minutes',
-    emoji: '⚡',
+    icon: 'bolt',
     description: 'Steady - Focused learning',
     color: '#F59E0B'
   },
   {
     id: '15min',
     label: '15 minutes',
-    emoji: '🎯',
+    icon: 'track-changes',
     description: 'Quick learner - Solid progress',
     color: '#8B5CF6'
   },
   {
     id: '20min_plus',
     label: '20+ minutes',
-    emoji: '🔥',
+    icon: 'local-fire-department',
     description: 'All in - Maximum growth',
     color: '#EF4444'
   }
@@ -293,7 +311,7 @@ export const motivationData = {
   scrolling: {
     time: "10 minutes/day scrolling",
     result: "Zero growth",
-    emoji: "📱",
+    icon: "phone-android",
     color: "#6B7280"
   },
   dancing: {

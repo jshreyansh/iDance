@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -107,9 +108,11 @@ export function AccountCreationScreen({
               ]}
             >
               <View style={[$benefitIcon, { backgroundColor: `${benefit.color}15` }]}>
-                <Text size="md" style={{ color: benefit.color }}>
-                  {benefit.emoji}
-                </Text>
+                <MaterialIcons 
+                  name={benefit.icon as any} 
+                  size={24} 
+                  color={benefit.color}
+                />
               </View>
               <Text 
                 size="sm" 
@@ -233,25 +236,25 @@ export function AccountCreationScreen({
 const benefits = [
   {
     id: '1',
-    emoji: '💾',
+    icon: 'save',
     text: 'Save your progress and achievements',
     color: '#10B981'
   },
   {
     id: '2',
-    emoji: '🔥',
+    icon: 'local-fire-department',
     text: 'Track your dance streaks and goals',
     color: '#F59E0B'
   },
   {
     id: '3',
-    emoji: '📱',
+    icon: 'sync',
     text: 'Sync across all your devices',
     color: '#8B5CF6'
   },
   {
     id: '4',
-    emoji: '🎯',
+    icon: 'track-changes',
     text: 'Get personalized recommendations',
     color: '#EF4444'
   }

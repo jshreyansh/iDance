@@ -1,68 +1,12 @@
-import React, { useState, useRef } from 'react'
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Dimensions, Alert } from 'react-native'
+import React, { useState } from 'react'
+import { View, TouchableOpacity, StyleSheet, Dimensions } from 'react-native'
 import { Text } from './Text'
 import { Icon } from './Icon'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { Video, ResizeMode } from 'expo-av'
-import { VideoDimensions } from '@/utils/videoHelpers'
-import { VideoPlayer } from './VideoPlayer'
-import { DanceBreakdownButton } from './DanceBreakdownButton'
+import { AutoImage } from './AutoImage'
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
-
-// Helper function to get optimal modal size for session activity videos
-const getSessionActivityVideoModalStyle = (videoDimensions?: VideoDimensions) => {
-  if (!videoDimensions) {
-    // Fallback to default modal sizing
-    return {
-      width: SCREEN_WIDTH * 0.9,
-      height: SCREEN_HEIGHT * 0.7,
-    }
-  }
-
-  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
-  const aspectRatio = videoWidth / videoHeight
-  
-  // Calculate modal size based on screen dimensions
-  const maxModalWidth = SCREEN_WIDTH * 0.9
-  const maxModalHeight = SCREEN_HEIGHT * 0.8
-  
-  let modalWidth: number
-  let modalHeight: number
-  
-  if (orientation === 'portrait') {
-    // For portrait session videos, prioritize fitting within screen height
-    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
-    modalWidth = modalHeight * aspectRatio
-    
-    // Ensure width doesn't exceed screen bounds
-    if (modalWidth > maxModalWidth) {
-      modalWidth = maxModalWidth
-      modalHeight = modalWidth / aspectRatio
-    }
-  } else if (orientation === 'landscape') {
-    // For landscape session videos, prioritize fitting within screen width
-    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
-    modalHeight = modalWidth / aspectRatio
-    
-    // Ensure height doesn't exceed screen bounds
-    if (modalHeight > maxModalHeight) {
-      modalHeight = maxModalHeight
-      modalWidth = modalHeight * aspectRatio
-    }
-  } else {
-    // Square session videos - use balanced sizing
-    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
-    modalWidth = size
-    modalHeight = size
-  }
-  
-  return {
-    width: Math.round(modalWidth),
-    height: Math.round(modalHeight),
-  }
-}
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
 
 interface SessionActivityCardProps {
   activity: {
@@ -78,15 +22,12 @@ interface SessionActivityCardProps {
     timestamp: string
     previewImage: string
     videoUrl?: string
-    thumbnailUrl?: string
-    videoDimensions?: VideoDimensions
     metadata: {
       duration: number
       calories: number
       style: string
       score: number | null
       level: number
-      videoDimensions?: VideoDimensions
     }
   }
   onPress?: () => void
@@ -94,34 +35,23 @@ interface SessionActivityCardProps {
 
 export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activity, onPress }) => {
   const { theme } = useAppTheme()
-  
-  const [videoError, setVideoError] = useState(false)
-  const [videoLoading, setVideoLoading] = useState(true)
-  const [showVideoModal, setShowVideoModal] = useState(false)
-  const [modalVideoError, setModalVideoError] = useState(false)
-  const [modalVideoLoading, setModalVideoLoading] = useState(true)
-  const videoRef = useRef<Video>(null)
 
-  // Get the video URL to use
-  const getVideoUrl = () => {
-    return activity.videoUrl || activity.previewImage
+  // Calculate grade based on score (similar to PublicUserProfileScreen)
+  const calculateGrade = (score: number | null) => {
+    if (!score) return 'C'
+    if (score >= 90) return 'S'
+    if (score >= 80) return 'A'
+    if (score >= 70) return 'B'
+    return 'C'
   }
 
-  // Handle video preview tap
-  const handleVideoPreview = () => {
-    const videoUrl = getVideoUrl()
-    if (videoUrl) {
-      setShowVideoModal(true)
-      setModalVideoError(false)
-      setModalVideoLoading(true)
+  const getGradeColor = (grade: string) => {
+    switch (grade) {
+      case 'S': return '#FFD700' // Gold
+      case 'A': return '#00FF00' // Green
+      case 'B': return '#FFA500' // Orange
+      default: return '#FF6B6B' // Red
     }
-  }
-
-  // Close video modal
-  const closeVideoModal = () => {
-    setShowVideoModal(false)
-    setModalVideoError(false)
-    setModalVideoLoading(true)
   }
 
 
@@ -137,13 +67,8 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
     return date.toLocaleDateString()
   }
 
-  // Format duration
-  const formatDuration = (minutes: number) => {
-    if (minutes < 60) return `${minutes}m`
-    const hours = Math.floor(minutes / 60)
-    const remainingMinutes = minutes % 60
-    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
-  }
+  const grade = calculateGrade(activity.score)
+  const gradeColor = getGradeColor(grade)
 
   return (
     <TouchableOpacity 
@@ -164,42 +89,47 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
         <Text style={[styles.timeAgo, { color: theme.colors.textDim }]}>{formatTime(activity.timestamp)}</Text>
       </View>
 
-      {/* Video Preview - Now with Dynamic Sizing like FeedCard */}
-      {getVideoUrl() && (
+      {/* Video Preview - Simple Image Preview like PublicUserProfileScreen */}
+      {activity.previewImage && (
         <View style={styles.videoPreview}>
-          <TouchableOpacity onPress={handleVideoPreview} style={styles.videoContainer}>
-            {getVideoUrl().includes('.mp4') || getVideoUrl().includes('.mov') ? (
-              <>
-                <VideoPlayer
-                  videoUrl={getVideoUrl()}
-                  videoDimensions={activity.videoDimensions || activity.metadata?.videoDimensions}
-                  style={styles.previewVideo}
-                  autoPlay={false}
-                  muted={true}
-                  loop={false}
-                  controls={false}
-                  resizeMode={ResizeMode.COVER}
-                  onError={() => setVideoError(true)}
-                  onLoad={() => setVideoLoading(false)}
-                  showLoadingIndicator={false}
-                  maxWidth={SCREEN_WIDTH - 40}
-                />
-                {videoLoading && (
-                  <View style={styles.videoLoadingContainer}>
-                    <ActivityIndicator size="small" color={theme.colors.tint} />
-                  </View>
-                )}
-              </>
-            ) : (
-              <View style={[styles.videoPlaceholder, { backgroundColor: theme.colors.palette.neutral200 }]}>
-                <MaterialIcons name="videocam" size={32} color={theme.colors.textDim} />
-                <Text style={[styles.placeholderText, { color: theme.colors.textDim }]}>Session Video</Text>
-              </View>
-            )}
-            <View style={styles.videoOverlay}>
-              <MaterialIcons name="play-circle-outline" size={32} color="#fff" />
+          <View style={styles.videoContainer}>
+            <AutoImage
+              source={{ uri: activity.previewImage }}
+              fallbackSource={{ uri: 'https://placehold.co/400x300?text=Session+Video' }}
+              style={styles.previewImage}
+            />
+            
+            {/* Grade Badge */}
+            <View style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              backgroundColor: gradeColor,
+              justifyContent: 'center',
+              alignItems: 'center',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.3,
+              shadowRadius: 4,
+              elevation: 4
+            }}>
+              <Text style={{ 
+                color: '#fff', 
+                fontSize: 12, 
+                fontWeight: 'bold' 
+              }}>
+                {grade}
+              </Text>
             </View>
-          </TouchableOpacity>
+            
+            {/* Play Button Overlay */}
+            <View style={styles.videoOverlay}>
+              <MaterialIcons name="play-circle-outline" size={40} color="#fff" />
+            </View>
+          </View>
         </View>
       )}
 
@@ -207,7 +137,7 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
           <MaterialIcons name="access-time" size={16} color={theme.colors.textDim} />
-          <Text style={[styles.statValue, { color: theme.colors.text }]}>{formatDuration(activity.durationMinutes)}</Text>
+          <Text style={[styles.statValue, { color: theme.colors.text }]}>{activity.durationMinutes}m</Text>
         </View>
         
         <View style={styles.statItem}>
@@ -228,57 +158,12 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
         </View>
       </View>
 
-      {/* Dance Breakdown Button */}
-      <DanceBreakdownButton videoUrl={getVideoUrl()} />
-
       {/* Style Badge */}
       {activity.metadata.style !== 'Unknown' && (
         <View style={styles.styleContainer}>
           <Text style={[styles.styleText, { color: theme.colors.tint }]}>{activity.metadata.style}</Text>
         </View>
       )}
-
-      {/* Video Modal - Now with Dynamic Sizing for Session Activities */}
-      <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>
-        <View style={styles.videoModalOverlay}>
-          <View style={[styles.videoModalContent, getSessionActivityVideoModalStyle(activity.videoDimensions || activity.metadata?.videoDimensions)]}>
-            <TouchableOpacity style={styles.videoModalClose} onPress={closeVideoModal}>
-              <MaterialIcons name="close" size={28} color="#fff" />
-            </TouchableOpacity>
-            
-            {modalVideoError ? (
-              <View style={styles.videoErrorContainer}>
-                <MaterialIcons name="error" size={48} color="#fff" />
-                <Text style={styles.videoErrorText}>Video not available</Text>
-              </View>
-            ) : (
-              <>
-                <VideoPlayer
-                  videoUrl={getVideoUrl()}
-                  videoDimensions={activity.videoDimensions || activity.metadata?.videoDimensions}
-                  style={styles.modalVideo}
-                  autoPlay={false}
-                  muted={false}
-                  controls={true}
-                  resizeMode={ResizeMode.CONTAIN}
-                  onError={() => setModalVideoError(true)}
-                  onLoad={() => setModalVideoLoading(false)}
-                  onDimensionsDetected={(detected) => {
-                    console.log('Session activity video dimensions detected:', detected)
-                  }}
-                />
-                {modalVideoLoading && (
-                  <View style={styles.modalVideoLoading}>
-                    <ActivityIndicator size="large" color="#fff" />
-                    <Text style={styles.modalLoadingText}>Loading video...</Text>
-                  </View>
-                )}
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
-
     </TouchableOpacity>
   )
 }
@@ -363,19 +248,9 @@ const styles = StyleSheet.create({
     height: '100%',
     position: 'relative',
   },
-  previewVideo: {
+  previewImage: {
     width: '100%',
     height: '100%',
-  },
-  videoLoadingContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
   },
   videoOverlay: {
     position: 'absolute',
@@ -387,74 +262,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  videoPlaceholder: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholderText: {
-    fontSize: 12,
-    marginTop: 8,
-  },
-  // Video Modal Styles
-  videoModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  videoModalContent: {
-    // Dynamic width and height will be applied via getSessionActivityVideoModalStyle
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    backgroundColor: '#000',
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  videoModalClose: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    zIndex: 2,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalVideo: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#000',
-    borderRadius: 16,
-  },
-  modalVideoLoading: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    marginLeft: -50,
-    marginTop: -50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalLoadingText: {
-    color: '#fff',
-    marginTop: 8,
-    fontSize: 14,
-  },
-  videoErrorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  videoErrorText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginTop: 16,
-  },
-  // modalVideoControls removed - VideoPlayer component handles controls internally
 }) 

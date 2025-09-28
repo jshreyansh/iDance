@@ -12,6 +12,7 @@ import Animated, {
   Easing
 } from 'react-native-reanimated'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
@@ -137,7 +138,7 @@ export function CommitmentScreen({
               shadowColor: colors.tint,
             }
           ]}>
-            <Text size="xxl" style={$successEmoji}>🎉</Text>
+            <MaterialIcons name="celebration" size={64} color={colors.tint} style={$successIcon} />
             <Text 
               size="xl" 
               weight="bold" 
@@ -320,8 +321,7 @@ const $successModal: ViewStyle = {
   elevation: 16,
 }
 
-const $successEmoji: ViewStyle = {
-  fontSize: 64,
+const $successIcon: ViewStyle = {
   marginBottom: 16,
 }
 

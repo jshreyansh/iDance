@@ -1,13 +1,16 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react'
-import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image } from 'react-native'
+import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal } from 'react-native'
 import Video from 'react-native-video'
+import Slider from '@react-native-community/slider'
+import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { getFeed, likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
-import { useNavigation, useRoute } from '@react-navigation/native'
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { Icon } from '@/components/Icon'
+import { Switch } from '@/components/Toggle/Switch'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
@@ -35,6 +38,8 @@ export const VideoReelScreen = () => {
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [pausedByUser, setPausedByUser] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const [showMuteIcon, setShowMuteIcon] = useState(false)
   const [likedMap, setLikedMap] = useState<Record<string, boolean>>({})
   const [likeBusy, setLikeBusy] = useState<Record<string, boolean>>({})
   const [likeCountMap, setLikeCountMap] = useState<Record<string, number>>({})
@@ -51,33 +56,122 @@ export const VideoReelScreen = () => {
   ]
 
   const initialPostId: string | undefined = route.params?.initialPostId
+  const userContent: any[] | undefined = route.params?.userContent
+  const initialIndex: number | undefined = route.params?.currentIndex
+  const userId: string | undefined = route.params?.userId
+  const userName: string | undefined = route.params?.userName
+  const fromScreen: string | undefined = route.params?.fromScreen
+
+  // Handle back navigation based on originating screen
+  const handleBackNavigation = useCallback(() => {
+    if (fromScreen === 'PublicUserProfile') {
+      // Go back to the previous screen (which should be PublicUserProfile)
+      navigation.goBack()
+    } else if (fromScreen === 'Activities') {
+      // Navigate back to Activities screen (which is DemoDebug tab)
+      (navigation as any).navigate('Demo', { screen: 'DemoDebug' })
+    } else {
+      // Default behavior - navigate to Home screen
+      (navigation as any).navigate('Demo', { screen: 'Home' })
+    }
+  }, [fromScreen, navigation])
+
+  // Practice toggle and video controls
+  const [practiceOn, setPracticeOn] = useState(false)
+  const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
+  const [showSpeedModal, setShowSpeedModal] = useState(false)
+  const [isMirrored, setIsMirrored] = useState(false)
+  
+  // Video progress and seeking
+  const [videoDuration, setVideoDuration] = useState(0)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [isSeeking, setIsSeeking] = useState(false)
+  
+  // Track all video refs for cleanup
+  const videoRefs = useRef<{ [key: string]: any }>({})
+  const seekTimeout = useRef<NodeJS.Timeout | null>(null)
+
+  // Trim/Range functionality (from AppLearningPlayground core)
+  const [showTrimMode, setShowTrimMode] = useState(false)
+  const [isLooping, setIsLooping] = useState(false)
+  const [loopStartTime, setLoopStartTime] = useState(0)
+  const [loopEndTime, setLoopEndTime] = useState(0)
 
   useEffect(() => {
-    ;(async () => {
+    let isMounted = true
+    
+    const loadReels = async () => {
       try {
-        const token = await getToken()
-        const res = token ? await getFeed(token) : { data: [] }
-        const mapped: ReelItem[] = (res.data || []).map((p: any) => ({
-          id: p._id,
-          videoUrl: p.processedVideoURL || p.videoURL,
-          thumbnail: p.videoThumbnailUrl,
-          caption: p.highlightText,
-          user: { name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
-          likes: p.likesCount,
-        })).filter((i: ReelItem) => !!i.videoUrl)
-        setItems(mapped)
-        const counts: Record<string, number> = {}
-        mapped.forEach(m => { counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0 })
-        setLikeCountMap(counts)
-        if (initialPostId) {
-          const idx = mapped.findIndex(i => i.id === initialPostId)
-          if (idx >= 0) setCurrentIndex(idx)
+        // If userContent is provided, use it instead of fetching feed
+        if (userContent && userContent.length > 0) {
+          const mapped: ReelItem[] = userContent
+            .map((p: any) => ({
+              id: p.id,
+              videoUrl: p.videoUrl,
+              thumbnail: p.previewImage,
+              caption: p.title,
+              user: { name: userName, avatar: undefined },
+              likes: 0, // User content doesn't have likes in this context
+            }))
+            .filter((i: ReelItem) => !!i.videoUrl)
+          
+          if (isMounted) {
+            setItems(mapped)
+            const counts: Record<string, number> = {}
+            mapped.forEach(m => { counts[m.id] = 0 })
+            setLikeCountMap(counts)
+            
+            if (initialIndex !== undefined && initialIndex >= 0) {
+              setCurrentIndex(initialIndex)
+            } else if (initialPostId) {
+              const idx = mapped.findIndex(i => i.id === initialPostId)
+              if (idx >= 0) setCurrentIndex(idx)
+            }
+          }
+        } else {
+          // Original feed loading logic
+          const token = await getToken()
+          const res = token ? await getFeed(token) : { data: [] }
+          
+          if (isMounted && res.data) {
+            const mapped: ReelItem[] = res.data
+              .map((p: any) => ({
+                id: p._id,
+                videoUrl: p.processedVideoURL || p.videoURL,
+                thumbnail: p.videoThumbnailUrl,
+                caption: p.highlightText,
+                user: { name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
+                likes: p.likesCount,
+              }))
+              .filter((i: ReelItem) => !!i.videoUrl)
+            
+            if (isMounted) {
+              setItems(mapped)
+              const counts: Record<string, number> = {}
+              mapped.forEach(m => { counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0 })
+              setLikeCountMap(counts)
+              
+              if (initialPostId) {
+                const idx = mapped.findIndex(i => i.id === initialPostId)
+                if (idx >= 0) setCurrentIndex(idx)
+              }
+            }
+          }
         }
       } catch (e) {
-        setItems([])
+        console.error('VideoReelScreen: Error loading reels:', e)
+        if (isMounted) {
+          setItems([])
+        }
       }
-    })()
-  }, [initialPostId])
+    }
+    
+    loadReels()
+    
+    return () => {
+      isMounted = false
+    }
+  }, [initialPostId, userContent, initialIndex, userId, userName])
 
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), [])
 
@@ -86,9 +180,194 @@ export const VideoReelScreen = () => {
       const top = viewableItems[0]
       if (typeof top.index === 'number') {
         setCurrentIndex(top.index)
+        // Turn off practice mode when scrolling to new video
+        if (practiceOn) {
+          setPracticeOn(false)
+        }
+        // Reset video progress for new video
+        setCurrentTime(0)
+        setVideoDuration(0)
+        // Reset all practice mode settings to default when switching videos
+        setPlaybackSpeed(1.0)
+        setShowTrimMode(false)
+        setIsLooping(false)
+        setLoopStartTime(0)
+        setLoopEndTime(0)
+        setIsMirrored(false)
+        setShowSpeedModal(false)
       }
     }
   })
+
+  // Utility function for time formatting (from AppLearningPlayground)
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = Math.floor(seconds % 60)
+    const milliseconds = Math.floor((seconds % 1) * 1000)
+    
+    if (mins === 0) {
+      return `${secs}.${milliseconds.toString().padStart(3, '0')}s`
+    }
+    
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // High-precision seeking (from AppLearningPlayground)
+  const seekToTimestamp = (timestamp: number, tolerance: number = 0, videoRef?: any) => {
+    if (seekTimeout.current) {
+      clearTimeout(seekTimeout.current)
+    }
+
+    seekTimeout.current = setTimeout(() => {
+      try {
+        console.log(`🎯 Seeking to: ${timestamp}s (tolerance: ${tolerance}ms)`)
+        
+        // Actually seek the video if videoRef is provided
+        if (videoRef && videoRef.current) {
+          if (Platform.OS === 'ios') {
+            videoRef.current.seek(timestamp, tolerance)
+          } else {
+            videoRef.current.seek(timestamp)
+          }
+        }
+        
+        setCurrentTime(timestamp)
+        console.log(`✅ Seek completed to: ${timestamp}s`)
+      } catch (error) {
+        console.error('❌ Seek failed:', error)
+      }
+    }, 10)
+  }
+
+  // Enhanced seek handlers for slider (from AppLearningPlayground)
+  const onSeek = (value: number) => {
+    if (!isSeeking) {
+      setIsSeeking(true)
+    }
+    setCurrentTime(value)
+  }
+
+  const onSeekStart = () => {
+    setIsSeeking(true)
+  }
+
+  const onSeekComplete = (value: number, videoRef?: any) => {
+    setIsSeeking(false)
+    seekToTimestamp(value, 0, videoRef)
+  }
+
+  // Trim/Loop functionality (from AppLearningPlayground core)
+  const toggleTrimMode = () => {
+    const newTrimMode = !showTrimMode
+    setShowTrimMode(newTrimMode)
+    
+    if (newTrimMode) {
+      // Initialize trim range when entering trim mode
+      setLoopStartTime(0)
+      setLoopEndTime(videoDuration)
+      setIsLooping(false)
+    } else {
+      // Clear trim settings when exiting
+      setIsLooping(false)
+      setLoopStartTime(0)
+      setLoopEndTime(0)
+    }
+  }
+
+  const toggleLoop = () => {
+    if (isLooping) {
+      setIsLooping(false)
+    } else {
+      setIsLooping(true)
+      // Initialize loop range if not set
+      if (loopEndTime === 0 && videoDuration > 0) {
+        setLoopStartTime(0)
+        setLoopEndTime(videoDuration)
+      }
+    }
+  }
+
+  const updateTrimRange = (startTime: number, endTime: number) => {
+    setLoopStartTime(startTime)
+    setLoopEndTime(endTime)
+  }
+
+  const toggleMirror = () => {
+    setIsMirrored(prev => !prev)
+  }
+
+  // Cleanup effect to pause all videos when screen loses focus or unmounts
+  useFocusEffect(
+    useCallback(() => {
+      // Screen is focused - videos can play normally
+      return () => {
+        // Screen is losing focus - pause all videos
+        setPausedByUser(true)
+        
+        // Also directly pause all video refs
+        Object.values(videoRefs.current).forEach((videoRef) => {
+          if (videoRef && videoRef.seek) {
+            try {
+              videoRef.seek(0) // Reset to beginning
+            } catch (error) {
+              console.log('Error pausing video on focus loss:', error)
+            }
+          }
+        })
+        
+        console.log('🎥 VideoReelScreen losing focus - pausing all videos')
+      }
+    }, [])
+  )
+
+  // Additional cleanup on unmount
+  useEffect(() => {
+    return () => {
+      // Component is unmounting - ensure all videos are paused
+      setPausedByUser(true)
+      
+      // Clear any pending seeks
+      if (seekTimeout.current) {
+        clearTimeout(seekTimeout.current)
+      }
+      
+      // Directly pause all video refs
+      Object.values(videoRefs.current).forEach((videoRef) => {
+        if (videoRef && videoRef.seek) {
+          try {
+            videoRef.seek(0) // Reset to beginning
+          } catch (error) {
+            console.log('Error pausing video on unmount:', error)
+          }
+        }
+      })
+      
+      console.log('🎥 VideoReelScreen unmounting - pausing all videos')
+    }
+  }, [])
+
+  // Handle navigation events to pause videos when leaving screen
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
+      // Pause all videos before navigation
+      setPausedByUser(true)
+      
+      // Directly pause all video refs
+      Object.values(videoRefs.current).forEach((videoRef) => {
+        if (videoRef && videoRef.seek) {
+          try {
+            videoRef.seek(0) // Reset to beginning
+          } catch (error) {
+            console.log('Error pausing video on navigation:', error)
+          }
+        }
+      })
+      
+      console.log('🎥 VideoReelScreen beforeRemove - pausing all videos')
+    })
+
+    return unsubscribe
+  }, [navigation])
 
   const getItemLayout = useCallback((_: any, index: number) => ({
     length: SCREEN_HEIGHT,
@@ -102,6 +381,61 @@ export const VideoReelScreen = () => {
       item={item}
       isActive={index === currentIndex && !pausedByUser}
       onTogglePause={() => setPausedByUser(v => !v)}
+      onToggleMute={() => setMuted(v => !v)}
+      muted={muted}
+      showMuteIcon={showMuteIcon}
+      onShowMuteIcon={setShowMuteIcon}
+      practiceOn={practiceOn}
+      onPracticeToggle={() => {
+        const newPracticeMode = !practiceOn
+        setPracticeOn(newPracticeMode)
+        
+        // Reset all practice mode settings to default when turning off practice mode
+        if (!newPracticeMode) {
+          setPlaybackSpeed(1.0)
+          setIsMirrored(false)
+          setShowTrimMode(false)
+          setIsLooping(false)
+          setLoopStartTime(0)
+          setLoopEndTime(0)
+          setShowSpeedModal(false)
+        }
+      }}
+      playbackSpeed={playbackSpeed}
+      showSpeedModal={showSpeedModal}
+      videoDuration={videoDuration}
+      currentTime={currentTime}
+      isSeeking={isSeeking}
+      onSpeedChange={(speed) => setPlaybackSpeed(speed)}
+      onToggleSpeedModal={() => setShowSpeedModal(v => !v)}
+      onVideoProgress={(data) => {
+        if (!isSeeking) {
+          setCurrentTime(data.currentTime)
+        }
+      }}
+      onVideoLoad={(data) => {
+        setVideoDuration(data.duration)
+        // Initialize trim range when video loads
+        setLoopStartTime(0)
+        setLoopEndTime(data.duration)
+      }}
+      onSeek={onSeek}
+      onSeekStart={onSeekStart}
+      onSeekComplete={onSeekComplete}
+      formatTime={formatTime}
+      seekToTimestamp={seekToTimestamp}
+      // Trim functionality
+      showTrimMode={showTrimMode}
+      isLooping={isLooping}
+      loopStartTime={loopStartTime}
+      loopEndTime={loopEndTime}
+      toggleTrimMode={toggleTrimMode}
+      toggleLoop={toggleLoop}
+      updateTrimRange={updateTrimRange}
+      isMirrored={isMirrored}
+      toggleMirror={toggleMirror}
+      videoRefs={videoRefs}
+      navigation={navigation}
       likeCount={likeCountMap[item.id] ?? 0}
       onLike={async () => {
         if (likeBusy[item.id]) return
@@ -170,7 +504,7 @@ export const VideoReelScreen = () => {
       }}
       theme={theme}
     />
-  ), [currentIndex, pausedByUser, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
+  ), [currentIndex, pausedByUser, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
 
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
@@ -178,7 +512,7 @@ export const VideoReelScreen = () => {
       {/* Floating Back Button */}
       <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
         <TouchableOpacity
-          onPress={() => (navigation as any).goBack()}
+          onPress={handleBackNavigation}
           activeOpacity={0.8}
           style={{
             width: 40,
@@ -189,7 +523,11 @@ export const VideoReelScreen = () => {
             justifyContent: 'center',
           }}
         >
-          <MaterialIcons name="arrow-back" size={24} color="#fff" />
+          <MaterialIcons 
+            name={fromScreen ? "arrow-back" : "home"} 
+            size={24} 
+            color="#fff" 
+          />
         </TouchableOpacity>
       </View>
       <FlatList
@@ -227,63 +565,640 @@ export const VideoReelScreen = () => {
   )
 }
 
-function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCount, theme }: { item: ReelItem; isActive: boolean; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; theme: any }) {
+function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme }: { item: ReelItem; isActive: boolean; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any }) {
   const lastTap = useRef<number>(0)
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null)
+  const [isLongPressing, setIsLongPressing] = useState(false)
+  const videoRef = useRef<any>(null)
+
+  // Register/unregister video ref for cleanup
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRefs.current[item.id] = videoRef.current
+    }
+    
+    return () => {
+      // Unregister video ref on unmount
+      delete videoRefs.current[item.id]
+    }
+  }, [item.id])
+
+  // Trim handles state
+  const [isDragging, setIsDragging] = useState(false)
+  const [draggingHandle, setDraggingHandle] = useState<'start' | 'end' | null>(null)
+  const timelineWidth = SCREEN_WIDTH - 24 // Account for margins
+
+  const handlePressIn = () => {
+    longPressTimer.current = setTimeout(() => {
+      setIsLongPressing(true)
+      onTogglePause()
+    }, 500) // 500ms for long press
+  }
+
+  const handlePressOut = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
+    if (isLongPressing) {
+      setIsLongPressing(false)
+    }
+  }
 
   const handleTap = () => {
     const now = Date.now()
     if (now - lastTap.current < 250) {
       onLike()
     } else {
-      onTogglePause()
+      onToggleMute()
+      // Show mute icon briefly when muting
+      onShowMuteIcon(true)
+      setTimeout(() => {
+        onShowMuteIcon(false)
+      }, 1000) // Show for 1 second
     }
     lastTap.current = now
   }
 
+  // Enhanced video progress handler with loop logic (from AppLearningPlayground)
+  const onVideoProgressWithLoop = (data: any) => {
+    // Call the parent's onVideoProgress to update currentTime
+    onVideoProgress(data)
+    
+    // Handle looping logic (from AppLearningPlayground)
+    if (isLooping && loopEndTime > 0 && data.currentTime >= loopEndTime) {
+      console.log(`🔄 Loop: Reached end time ${loopEndTime}s, seeking back to ${loopStartTime}s`)
+      seekToTimestamp(loopStartTime, 0, videoRef)
+    }
+  }
+
+  // Trim handles gesture handlers with improved precision
+  const [dragStartPosition, setDragStartPosition] = useState(0)
+  const [dragStartTime, setDragStartTime] = useState(0)
+
+  const handleStartDrag = (handle: 'start' | 'end') => {
+    setIsDragging(true)
+    setDraggingHandle(handle)
+    
+    // Record the starting position and time for precise dragging
+    if (handle === 'start') {
+      setDragStartPosition(startPosition)
+      setDragStartTime(loopStartTime)
+    } else {
+      setDragStartPosition(endPosition)
+      setDragStartTime(loopEndTime)
+    }
+  }
+
+  const handleDrag = (event: any) => {
+    if (!isDragging || !draggingHandle) return
+    
+    const { translationX } = event.nativeEvent
+    
+    // Calculate new position based on starting position + translation
+    const newPosition = Math.max(0, Math.min(timelineWidth, dragStartPosition + translationX))
+    const progress = newPosition / timelineWidth
+    const time = progress * videoDuration
+    
+    // Add minimum step size for less sensitivity (0.1 seconds)
+    const stepSize = 0.1
+    const snappedTime = Math.round(time / stepSize) * stepSize
+    
+    if (draggingHandle === 'start') {
+      const newStartTime = Math.min(snappedTime, loopEndTime - 0.1) // Ensure start < end
+      updateTrimRange(newStartTime, loopEndTime)
+    } else {
+      const newEndTime = Math.max(snappedTime, loopStartTime + 0.1) // Ensure end > start
+      updateTrimRange(loopStartTime, newEndTime)
+    }
+  }
+
+  const handleEndDrag = () => {
+    setIsDragging(false)
+    setDraggingHandle(null)
+    setDragStartPosition(0)
+    setDragStartTime(0)
+  }
+
+  // Calculate positions for trim handles
+  const startPosition = videoDuration > 0 ? (loopStartTime / videoDuration) * timelineWidth : 0
+  const endPosition = videoDuration > 0 ? (loopEndTime / videoDuration) * timelineWidth : timelineWidth
+  const currentPosition = videoDuration > 0 ? (currentTime / videoDuration) * timelineWidth : 0
+
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
-      <TouchableWithoutFeedback onPress={handleTap}>
+      <Pressable
+        onPress={handleTap}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      >
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <Video
+            ref={videoRef}
             source={{ uri: item.videoUrl }}
-            style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+            style={{ 
+              position: 'absolute', 
+              top: 0, 
+              bottom: 0, 
+              left: 0, 
+              right: 0,
+              transform: [{ scaleX: isMirrored ? -1 : 1 }]
+            }}
             resizeMode={'cover'}
             paused={!isActive}
             repeat
-            muted
+            muted={muted}
+            rate={playbackSpeed}
             playInBackground={false}
             playWhenInactive={false}
             ignoreSilentSwitch={'obey'}
+            onLoad={onVideoLoad}
+            onProgress={onVideoProgressWithLoop}
           />
         </View>
-      </TouchableWithoutFeedback>
+      </Pressable>
 
-      {/* Right action rail (raised a bit) */}
-      <View style={{ position: 'absolute', right: 20, bottom: 120, alignItems: 'center' }}>
-        <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
-          <Icon icon="heart" size={26} color={theme.colors.palette.neutral100} />
-        </TouchableOpacity>
-        <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
-        <View style={{ height: 18 }} />
-        <TouchableWithoutFeedback onPress={onBreakdown as any}>
-          <View>
-            <Text style={{ color: theme.colors.tint, fontWeight: '700' }}>See Breakdown</Text>
-          </View>
-        </TouchableWithoutFeedback>
-      </View>
-
-      {/* Bottom-left info with extra bottom padding */}
-      <View style={{ position: 'absolute', left: 12, right: 84, bottom: 48 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-          {item.user?.avatar ? (
-            <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />
-          ) : null}
-          <Text style={{ color: 'white', fontWeight: '700' }}>{item.user?.name || 'dancer'}</Text>
+      {/* Mute Icon Indicator */}
+      {showMuteIcon && (
+        <View style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: [{ translateX: -25 }, { translateY: -25 }],
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          borderRadius: 50,
+          width: 50,
+          height: 50,
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000,
+        }}>
+          <MaterialIcons 
+            name={muted ? "volume-off" : "volume-up"} 
+            size={24} 
+            color="white" 
+          />
         </View>
-        {!!item.caption && (
-          <Text style={{ color: 'white' }} numberOfLines={3}>{item.caption}</Text>
-        )}
+      )}
+
+      {/* Right action rail (raised a bit) - hidden in practice mode */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', right: 20, bottom: 120, alignItems: 'center' }}>
+          <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
+            <Icon icon="heart" size={26} color={theme.colors.palette.neutral100} />
+          </TouchableOpacity>
+          <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
+          <View style={{ height: 18 }} />
+          <TouchableOpacity 
+          onPress={onBreakdown as any}
+          style={{
+            flexGrow: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 18,
+            paddingHorizontal:8,
+            borderRadius: 16,
+            backgroundColor: theme.colors.palette.neutral800 + 'CC' ,
+          }}
+          >
+            <View>
+              <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700' }}>See Steps</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Practice mode controls - shown when practice toggle is on */}
+      {practiceOn && (
+        <View style={{ position: 'absolute', right: 20, bottom: 320, alignItems: 'center' }}>
+          {/* Mirror button */}
+          <TouchableOpacity 
+            onPress={toggleMirror}
+            activeOpacity={0.8}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: isMirrored ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16
+            }}
+          >
+            <MaterialIcons 
+              name="flip" 
+              size={24} 
+              color={isMirrored ? 'white' : 'rgba(255,255,255,0.8)'} 
+            />
+          </TouchableOpacity>
+
+          {/* Trim button */}
+          <TouchableOpacity 
+            onPress={toggleTrimMode}
+            activeOpacity={0.8}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: showTrimMode ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16
+            }}
+          >
+            <MaterialIcons 
+              name="content-cut" 
+              size={24} 
+              color={showTrimMode ? 'white' : 'rgba(255,255,255,0.8)'} 
+            />
+          </TouchableOpacity>
+          
+          {/* Speed control button */}
+          <TouchableOpacity 
+            onPress={onToggleSpeedModal}
+            activeOpacity={0.8}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Practice Mode Video Controls and Progress Bar */}
+      {practiceOn && videoDuration > 0 && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 60 }}>
+          {/* Video Controls */}
+          <View style={{ 
+            flexDirection: 'row', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            marginBottom: 52
+          }}>
+            <TouchableOpacity 
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: 'rgba(0,0,0,0.6)',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+              onPress={onTogglePause}
+            >
+              <MaterialIcons 
+                name={isActive ? "pause" : "play-arrow"} 
+                size={24} 
+                color="white" 
+              />
+            </TouchableOpacity>
+            
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(currentTime)}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
+                /
+              </Text>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(videoDuration)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Show normal progress bar when not in trim mode */}
+          {!showTrimMode && (
+            <View style={{ height: 20, bottom: 44, justifyContent: 'center' }}>
+                  <Slider
+                    style={{ width: '100%', height: 20 }}
+                    minimumValue={0}
+                    maximumValue={videoDuration || 1}
+                    value={currentTime}
+                    onValueChange={onSeek}
+                    onSlidingStart={onSeekStart}
+                    onSlidingComplete={(value) => onSeekComplete(value, videoRef)}
+                    minimumTrackTintColor={theme.colors.tint}
+                    maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
+                    thumbTintColor="white"
+                  />
+            </View>
+          )}
+
+          {/* Professional Trim Handles - shown when in trim mode */}
+          {showTrimMode && (
+            <View style={{ bottom: 44 }}>
+              {/* Trim Controls Header */}
+              <View style={{ 
+                flexDirection: 'row', 
+                alignItems: 'center', 
+                justifyContent: 'space-between',
+                marginBottom: 16
+              }}>
+                <TouchableOpacity 
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: isLooping ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                  onPress={toggleLoop}
+                >
+                  <MaterialIcons 
+                    name="repeat" 
+                    size={24} 
+                    color={isLooping ? 'white' : 'rgba(255,255,255,0.7)'} 
+                  />
+                </TouchableOpacity>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>
+                    {formatTime(loopStartTime)} - {formatTime(loopEndTime)}
+                  </Text>
+                </View>
+
+                <TouchableOpacity 
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                  }}
+                  onPress={toggleTrimMode}
+                >
+                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>Done</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Professional Trim Timeline */}
+              <View style={{ height: 40, justifyContent: 'center' }}>
+                {/* Main timeline background */}
+                <View style={{ 
+                  height: 8, 
+                  backgroundColor: 'rgba(255,255,255,0.15)', 
+                  borderRadius: 4,
+                  position: 'relative'
+                }} />
+                
+                {/* Selected range highlight */}
+                <View style={{
+                  position: 'absolute',
+                  left: startPosition,
+                  width: endPosition - startPosition,
+                  height: 8,
+                  backgroundColor: theme.colors.tint,
+                  borderRadius: 4,
+                  top: 16
+                }} />
+                
+                {/* Current time indicator */}
+                <View style={{
+                  position: 'absolute',
+                  left: currentPosition - 1.5,
+                  width: 3,
+                  height: 8,
+                  backgroundColor: 'white',
+                  borderRadius: 1.5,
+                  top: 16,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.3,
+                  shadowRadius: 2,
+                  elevation: 2
+                }} />
+                
+                {/* Start trim handle */}
+                <PanGestureHandler
+                  onHandlerStateChange={(event: any) => {
+                    if (event.nativeEvent.state === State.BEGAN) {
+                      handleStartDrag('start')
+                    } else if (event.nativeEvent.state === State.END) {
+                      handleEndDrag()
+                    }
+                  }}
+                  onGestureEvent={handleDrag}
+                >
+                  <View style={{
+                    position: 'absolute',
+                    left: startPosition - 12,
+                    top: 8,
+                    width: 24,
+                    height: 24,
+                    backgroundColor: theme.colors.tint,
+                    borderRadius: 4,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.4,
+                    shadowRadius: 4,
+                    elevation: 6
+                  }}>
+                    <View style={{
+                      width: 6,
+                      height: 12,
+                      backgroundColor: 'white',
+                      borderRadius: 1
+                    }} />
+                    <Text style={{
+                      position: 'absolute',
+                      top: -18,
+                      fontSize: 10,
+                      color: 'white',
+                      fontWeight: '600'
+                    }}>
+                      IN
+                    </Text>
+                  </View>
+                </PanGestureHandler>
+                
+                {/* End trim handle */}
+                <PanGestureHandler
+                  onHandlerStateChange={(event: any) => {
+                    if (event.nativeEvent.state === State.BEGAN) {
+                      handleStartDrag('end')
+                    } else if (event.nativeEvent.state === State.END) {
+                      handleEndDrag()
+                    }
+                  }}
+                  onGestureEvent={handleDrag}
+                >
+                  <View style={{
+                    position: 'absolute',
+                    left: endPosition - 12,
+                    top: 8,
+                    width: 24,
+                    height: 24,
+                    backgroundColor: theme.colors.tint,
+                    borderRadius: 4,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.4,
+                    shadowRadius: 4,
+                    elevation: 6
+                  }}>
+                    <View style={{
+                      width: 6,
+                      height: 12,
+                      backgroundColor: 'white',
+                      borderRadius: 1
+                    }} />
+                    <Text style={{
+                      position: 'absolute',
+                      top: -18,
+                      fontSize: 10,
+                      color: 'white',
+                      fontWeight: '600'
+                    }}>
+                      OUT
+                    </Text>
+                  </View>
+                </PanGestureHandler>
+              </View>
+
+              {/* Loop Status */}
+              {isLooping && (
+                <View style={{ 
+                  backgroundColor: 'rgba(0,0,0,0.8)', 
+                  paddingHorizontal: 12, 
+                  paddingVertical: 6, 
+                  borderRadius: 12,
+                  alignSelf: 'center',
+                  marginTop: 12
+                }}>
+                  <Text style={{ color: theme.colors.tint, fontSize: 12, fontWeight: '600' }}>
+                    🔄 Looping Trimmed Section
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Bottom action CTAs: Practice (toggle) and Dance */}
+      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        {/* Practice pill + Switch component */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: theme.colors.palette.neutral800 + 'CC' }}>
+          <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700', marginRight: 10 }}>Practice</Text>
+          <Switch
+            value={practiceOn}
+            onValueChange={onPracticeToggle}
+            inputOuterStyle={{ width: 56, height: 32, borderRadius: 16 }}
+            inputInnerStyle={{ paddingLeft: 4, paddingRight: 4 }}
+            inputDetailStyle={{ width: 24, height: 24, borderRadius: 12 }}
+          />
+        </View>
+
+        {/* Spacer */}
+        <View style={{ width: 12 }} />
+
+        {/* Dance primary button */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => {
+            // Navigate to DanceRecordScreen with current video data
+            (navigation as any).navigate('DanceRecord', {
+              videoItem: {
+                id: item.id,
+                videoUrl: item.videoUrl,
+                user: item.user,
+                caption: item.caption
+              },
+              initialTimestamp: currentTime // Pass current timestamp for reference
+            })
+          }}
+          style={{
+            flexGrow: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 18,
+            borderRadius: 16,
+            backgroundColor: theme.colors.tint,
+          }}
+        >
+          <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Dance</Text>
+        </TouchableOpacity>
       </View>
+
+
+      {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 96 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+            {item.user?.avatar ? (
+              <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />
+            ) : null}
+            <Text style={{ color: 'white', fontWeight: '700' }}>{item.user?.name || 'dancer'}</Text>
+          </View>
+          {!!item.caption && (
+            <Text style={{ color: 'white' }} numberOfLines={3}>{item.caption}</Text>
+          )}
+        </View>
+      )}
+
+      {/* Speed Control Modal */}
+      <Modal
+        visible={showSpeedModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={onToggleSpeedModal}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+          <View style={{ 
+            backgroundColor: theme.colors.background, 
+            borderTopLeftRadius: 20, 
+            borderTopRightRadius: 20, 
+            padding: 20,
+            paddingBottom: 40
+          }}>
+            <Text style={{ 
+              color: theme.colors.text, 
+              fontSize: 18, 
+              fontWeight: 'bold', 
+              textAlign: 'center', 
+              marginBottom: 20 
+            }}>
+              Playback Speed
+            </Text>
+            
+            {[0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((speed) => (
+              <TouchableOpacity
+                key={speed}
+                onPress={() => {
+                  onSpeedChange(speed)
+                  onToggleSpeedModal()
+                }}
+                style={{
+                  padding: 16,
+                  backgroundColor: playbackSpeed === speed ? theme.colors.tint : 'transparent',
+                  borderRadius: 8,
+                  marginBottom: 8,
+                  alignItems: 'center'
+                }}
+              >
+                <Text style={{ 
+                  color: playbackSpeed === speed ? 'white' : theme.colors.text,
+                  fontSize: 16,
+                  fontWeight: playbackSpeed === speed ? 'bold' : 'normal'
+                }}>
+                  {speed}x
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
     </View>
   )
 }

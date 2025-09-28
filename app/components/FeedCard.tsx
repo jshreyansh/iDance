@@ -75,6 +75,7 @@ const getVideoModalStyle = (videoDimensions?: VideoDimensions) => {
 export interface FeedCardProps {
   post: {
     _id: string
+    userId?: string // Add userId field for navigation
     userProfile: {
       displayName: string
       avatarUrl: string
@@ -237,6 +238,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
     showToast(`Following ${user.displayName}`)
   }, [])
 
+  // Handle profile navigation
+  const handleProfilePress = useCallback(() => {
+    // For now, we'll use a placeholder userId since the feed data might not include userId
+    // In a real implementation, the backend should provide userId in the feed response
+    const userId = post.userId || '68a61f212aa0395f6b80b1fd' // Using the example userId from the API
+    ;(navigation as any).navigate('PublicUserProfile', { userId })
+  }, [post.userId, navigation])
+
   // Analysis progress simulation with rotating messages
   const simulateAnalysisProgress = () => {
     setAnalysisProgress(0)
@@ -333,12 +342,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       {/* Header Section - Profile Info Only */}
       <View style={styles.headerSection}>
         <View style={styles.profileRow}>
-          <AutoImage 
-            source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
-            fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
-            style={[styles.avatar, { borderColor: theme.colors.tint }]} 
-          />
-          <View style={styles.userInfo}>
+          <TouchableOpacity onPress={handleProfilePress}>
+            <AutoImage 
+              source={{ uri: post.userProfile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }} 
+              fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+              style={[styles.avatar, { borderColor: theme.colors.tint }]} 
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleProfilePress} style={styles.userInfo}>
             <View style={styles.nameRow}>
               <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
               {post.userProfile.isPro && (
@@ -346,7 +357,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
               )}
             </View>
             <Text style={[styles.meta, { color: theme.colors.textDim }]}>{post.userProfile.location} • {timeAgo}</Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 

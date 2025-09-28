@@ -36,7 +36,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
   const [isOnboardingComplete, setIsOnboardingComplete] = useMMKVBoolean('enhanced_onboarding.complete')
   const [currentStep, setCurrentStep] = useState(0)
 
-  const totalSteps = 11 // New enhanced flow with 11 screens
+  const totalSteps = 12 // Enhanced flow with 12 screens (separated personalization into 4 individual screens)
 
   // Initialize data if not exists
   const data = onboardingData || defaultEnhancedOnboardingData
@@ -165,7 +165,10 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
   }, [setOnboardingData, setIsOnboardingComplete])
 
   const getProgress = useCallback(() => {
-    return Math.round((currentStep / (totalSteps - 1)) * 100)
+    // Calculate progress excluding welcome screen (step 0)
+    // Progress is shown from step 1 to step 11 (10 steps total)
+    if (currentStep === 0) return 0 // Welcome screen
+    return Math.round(((currentStep - 1) / (totalSteps - 2)) * 100)
   }, [currentStep, totalSteps])
 
   const canProceed = useCallback(() => {
@@ -176,24 +179,23 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
         return data.goals.length > 0
       case 2: // Obstacles
         return data.obstacles.length > 0
-      case 3: // Personalization (name + comfort + music + time)
-        return data.name.trim().length > 0 && 
-               data.comfortLevel !== null && 
-               data.musicPreferences.length > 0 && 
-               data.timeCommitment !== null
-      case 4: // Dynamic Value Proposition
+      case 3: // Name Input
+        return data.name.trim().length > 0
+      case 4: // Comfort Level
+        return data.comfortLevel !== null
+      case 5: // Music Genre
+        return data.musicPreferences.length > 0
+      case 6: // Time Commitment
+        return data.timeCommitment !== null
+      case 7: // Dynamic Value Proposition
         return true
-      case 5: // Motivation Layer
+      case 8: // Motivation Layer
         return true
-      case 6: // Account Creation (standalone for now)
-        return true
-      case 7: // Habit Lock-In
-        return true
-      case 8: // Commitment Screen
+      case 9: // Commitment Screen
         return data.hasCommitted
-      case 9: // Loading
+      case 10: // Loading
         return true
-      case 10: // Day-1 Plan
+      case 11: // Day-1 Plan
         return true
       default:
         return false

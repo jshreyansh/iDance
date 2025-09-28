@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react'
-import { View, ScrollView, ActivityIndicator, RefreshControl, StyleSheet } from 'react-native'
+import { View, ScrollView, ActivityIndicator, RefreshControl, StyleSheet, Platform } from 'react-native'
 import { Text } from '@/components/Text'
 import { Header } from '@/components/Header'
 import { useAppTheme } from '@/theme/context'
@@ -112,10 +112,33 @@ export const ActivityHistoryScreen = () => {
   }, [hasMore, loading, currentPage, loadHistory])
 
   const handleActivityPress = useCallback((activity: any) => {
-    // Handle activity press based on type
-    console.log('Activity pressed:', activity)
-    // You can navigate to specific screens based on activity type
-  }, [])
+    if (activity.videoUrl) {
+      if (Platform.OS === 'web') {
+        // For web, we could show a modal or handle differently
+        console.log('Web video press:', activity)
+        // TODO: Implement web video modal if needed
+      } else {
+        // Navigate to VideoReel with user's activities
+        const currentIndex = historyData?.activities.findIndex((item: any) => item._id === activity._id) || 0
+        
+        ;(navigation as any).navigate('VideoReel', {
+          initialPostId: activity._id,
+          userContent: historyData?.activities.map((item: any) => ({
+            id: item._id,
+            videoUrl: item.videoUrl,
+            previewImage: item.previewImage,
+            title: item.activityTitle,
+            subtitle: item.activitySubtitle,
+            metadata: item.metadata
+          })) || [],
+          currentIndex: currentIndex,
+          userId: 'current-user',
+          userName: 'You',
+          fromScreen: 'Activities'
+        })
+      }
+    }
+  }, [historyData, navigation])
 
   const renderActivityCard = (activity: any) => {
     switch (activity.activityType) {

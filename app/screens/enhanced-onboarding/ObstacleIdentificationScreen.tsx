@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -145,7 +146,16 @@ export function ObstacleIdentificationScreen({
                       $emojiContainer,
                       { backgroundColor: isSelected ? `${obstacle.color}20` : colors.palette.neutral200 }
                     ]}>
-                      <Text size="md" style={$emoji}>{obstacle.emoji}</Text>
+                      {obstacle.emoji && (
+                        <Text size="md" style={$emoji}>{obstacle.emoji}</Text>
+                      )}
+                      {obstacle.icon && (
+                        <MaterialIcons 
+                          name={obstacle.icon as any} 
+                          size={20} 
+                          color={isSelected ? obstacle.color : colors.textDim}
+                        />
+                      )}
                     </View>
 
                     {/* Content */}
@@ -192,7 +202,7 @@ export function ObstacleIdentificationScreen({
         {selectedCount > 0 && (
           <View style={[$encouragingMessage, { backgroundColor: `${colors.tint}15` }]}>
             <Text 
-              size="sm" 
+              size="xs" 
               weight="medium"
               style={[{ color: colors.tint, textAlign: 'center' }]}
             >
@@ -313,13 +323,13 @@ const $selectedIndicator: ViewStyle = {
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 20,
+  paddingTop: 8,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }
 
 const $encouragingMessage: ViewStyle = {
-  paddingVertical: 16,
+  paddingVertical: 8,
   paddingHorizontal: 20,
   borderRadius: 12,
   marginBottom: 16,

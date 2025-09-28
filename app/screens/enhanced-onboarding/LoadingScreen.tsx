@@ -11,6 +11,7 @@ import Animated, {
   withSequence,
   Easing
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
@@ -147,7 +148,7 @@ export function LoadingScreen({
               borderColor: colors.tint,
             }
           ]}>
-            <Text size="xxl" style={$logoEmoji}>🤖</Text>
+            <MaterialIcons name="smart-toy" size={48} color={colors.tint} />
           </View>
           
           {/* Orbital Elements */}
@@ -267,7 +268,7 @@ export function LoadingScreen({
           ]}>
             <Text size="xs" style={{ color: colors.textDim }}>💡 Fun Fact</Text>
             <Text 
-              size="sm" 
+              size="xs" 
               style={[
                 $funFactText, 
                 { color: colors.text }

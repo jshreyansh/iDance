@@ -1,6 +1,7 @@
 import React from 'react'
 import { View, ViewStyle } from 'react-native'
 import Slider from '@react-native-community/slider'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from './Text'
 
@@ -14,6 +15,8 @@ interface OnboardingSliderProps {
   rightLabel?: string
   leftEmoji?: string
   rightEmoji?: string
+  leftIcon?: string
+  rightIcon?: string
   style?: ViewStyle
 }
 
@@ -27,20 +30,28 @@ export function OnboardingSlider({
   rightLabel,
   leftEmoji,
   rightEmoji,
+  leftIcon,
+  rightIcon,
   style
 }: OnboardingSliderProps) {
   const { theme: { colors, spacing } } = useAppTheme()
 
   return (
     <View style={[style]}>
-      {/* Emoji indicators */}
+      {/* Emoji/Icon indicators */}
       <View style={$emojiContainer}>
         {leftEmoji && (
           <Text size="xxl">{leftEmoji}</Text>
         )}
+        {leftIcon && (
+          <MaterialIcons name={leftIcon as any} size={32} color={colors.textDim} />
+        )}
         <View style={$spacer} />
         {rightEmoji && (
           <Text size="xxl">{rightEmoji}</Text>
+        )}
+        {rightIcon && (
+          <MaterialIcons name={rightIcon as any} size={32} color={colors.textDim} />
         )}
       </View>
 

@@ -5,7 +5,7 @@ const palette = {
   neutral600: "#B6ACA6",
   neutral500: "#978F8A",
   neutral400: "#564E4A",
-  neutral300: "#3C3836",
+  neutral300: "#787576",
   neutral200: "#181818",
   neutral100: "#000000",
 

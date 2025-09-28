@@ -8,6 +8,7 @@ import Animated, {
   withSequence,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -93,9 +94,10 @@ export function EnhancedWelcomeScreen({
         {/* Logo/Brand Section */}
         {/* <View style={$logoContainer}>
           <Animated.View style={logoStyle}>
-            <Text size="xxl" style={[$logoEmoji]}>
-              💃🕺
-            </Text>
+            <View style={$logoIconContainer}>
+              <MaterialIcons name="directions-run" size={48} color={colors.tint} />
+              <MaterialIcons name="person" size={48} color={colors.tint} />
+            </View>
           </Animated.View>
         </View> */}
 
@@ -155,7 +157,12 @@ export function EnhancedWelcomeScreen({
                 ]}
               >
                 <View style={[$featureItem, { borderColor: colors.border }]}>
-                  <Text size="lg" style={$featureEmoji}>{feature.emoji}</Text>
+                  <MaterialIcons 
+                    name={feature.icon as any} 
+                    size={24} 
+                    color={colors.tint} 
+                    style={$featureIcon}
+                  />
                   <Text 
                     size="sm" 
                     weight="medium"
@@ -215,10 +222,10 @@ export function EnhancedWelcomeScreen({
 }
 
 const features = [
-  { id: '1', emoji: '🎯', text: 'Personalized learning paths' },
-  { id: '2', emoji: '🎵', text: 'AI-powered rhythm matching' },
-  { id: '3', emoji: '💪', text: 'Fitness meets fun' },
-  { id: '4', emoji: '✨', text: 'Build confidence naturally' },
+  { id: '1', icon: 'track-changes', text: 'Personalized learning paths' },
+  { id: '2', icon: 'music-note', text: 'AI-powered practice feedbacks' },
+  { id: '3', icon: 'fitness-center', text: 'Fitness meets fun with others' },
+  { id: '4', icon: 'auto-awesome', text: 'Smart Step Breakdowns' },
 ]
 
 const $container: ViewStyle = {
@@ -251,6 +258,13 @@ const $logoContainer: ViewStyle = {
 const $logoEmoji: TextStyle = {
   fontSize: 72,
   textAlign: 'center',
+}
+
+const $logoIconContainer: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
 }
 
 const $textContainer: ViewStyle = {
@@ -293,7 +307,7 @@ const $featureItem: ViewStyle = {
   borderStyle: 'dashed',
 }
 
-const $featureEmoji: ViewStyle = {
+const $featureIcon: ViewStyle = {
   marginRight: 12,
 }
 

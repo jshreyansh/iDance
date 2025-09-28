@@ -243,7 +243,6 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
                 autoComplete="email"
                 autoCorrect={false}
                 keyboardType="email-address"
-                label="Email"
                 placeholder="Enter your email"
                 onSubmitEditing={() => passwordInput.current?.focus()}
               />
@@ -260,7 +259,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
                 autoComplete="password"
                 autoCorrect={false}
                 secureTextEntry={isPasswordHidden}
-                label="Password"
+                
                 placeholder="Enter your password"
                 onSubmitEditing={login}
                 RightAccessory={PasswordRightAccessory}
@@ -350,7 +349,7 @@ const $header: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  padding: spacing.sm,
+
 })
 
 // Responsive Container Styles
@@ -389,13 +388,13 @@ const $contentSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  width: 80,
-  height: 80,
-  borderRadius: 40,
+  width: 60,
+  height: 60,
+  borderRadius: 30,
   backgroundColor: 'rgba(244, 63, 94, 0.1)',
   justifyContent: 'center',
   alignItems: 'center',
-  marginBottom: spacing.lg,
+  marginBottom: spacing.xs,
 })
 
 const $logoImage: ThemedStyle<ImageStyle> = () => ({
@@ -408,7 +407,6 @@ const $welcomeTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontSize: 28,
   fontWeight: 'bold',
   textAlign: 'center',
-  marginBottom: spacing.xs,
 })
 
 const $welcomeSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
@@ -435,7 +433,7 @@ const $inputWrapper: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $inputIcon: ViewStyle = {
   position: 'absolute',
   left: 12,
-  top: 45,
+  top: 12,
   zIndex: 1,
 }
 
@@ -458,7 +456,7 @@ const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 const $dividerContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: "row",
   alignItems: "center",
-  marginVertical: spacing.xxs,
+  marginVertical: spacing.md,
 })
 
 const $divider: ThemedStyle<ViewStyle> = ({ colors }) => ({

@@ -48,6 +48,9 @@ export function AppLearningPlaygroundScreen() {
   const [loopStartTime, setLoopStartTime] = useState(0)
   const [loopEndTime, setLoopEndTime] = useState(0)
   
+  // Current step tracking
+  const [currentPlayingStep, setCurrentPlayingStep] = useState<any>(null)
+  
   // Advanced loop settings
   const [showLoopSettingsModal, setShowLoopSettingsModal] = useState(false)
   const [loopMode, setLoopMode] = useState<'simple' | 'custom' | 'steps'>('simple')
@@ -201,16 +204,11 @@ export function AppLearningPlaygroundScreen() {
     }
 
     const currentSource = sources[videoSourceIndex] || sources[0]
-    console.log('🎬 Using video source:', currentSource, `(${videoSourceIndex + 1}/${sources.length})`)
     
     // Check if URL is valid
     try {
       const url = new URL(currentSource)
-      console.log('🎬 URL parsed successfully:', {
-        protocol: url.protocol,
-        hostname: url.hostname,
-        pathname: url.pathname
-      })
+      
       
       // Additional checks for common issues
       if (url.protocol !== 'https:' && url.protocol !== 'http:') {
@@ -230,6 +228,14 @@ export function AppLearningPlaygroundScreen() {
     
     // Always update current time for now (will optimize later)
     setCurrentTime(currentTime)
+    
+    // Track current playing step
+    const currentStep = findCurrentStep(currentTime)
+    if (currentStep && currentStep !== currentPlayingStep) {
+      setCurrentPlayingStep(currentStep)
+    } else if (!currentStep && currentPlayingStep) {
+      setCurrentPlayingStep(null)
+    }
     
     // Handle looping logic (both simple and advanced)
     if ((isLooping || isAdvancedLooping) && loopEndTime > 0 && currentTime >= loopEndTime) {
@@ -405,13 +411,20 @@ export function AppLearningPlaygroundScreen() {
     
     // Parse timestamp string to seconds
     const startTime = parseTimeString(step.start_timestamp)
+    const endTime = parseTimeString(step.end_timestamp)
     console.log(`🎯 Seeking to step ${step.step_number}: ${startTime}s (parsed from "${step.start_timestamp}")`)
     seekToTimestamp(startTime, 0)
+    
+    // Set up looping for this step
+    setIsLooping(true)
+    setCurrentLoopStep(step)
+    setLoopStartTime(startTime)
+    setLoopEndTime(endTime)
     
     // Auto-play after seeking to step (with small delay to ensure seek completes)
     setTimeout(() => {
       setPaused(false)
-      console.log(`▶️ Auto-playing after seeking to step ${step.step_number}`)
+      console.log(`▶️ Auto-playing and looping step ${step.step_number}: ${startTime}s - ${endTime}s`)
     }, 100) // 100ms delay to ensure seek completes
   }
 
@@ -621,6 +634,7 @@ export function AppLearningPlaygroundScreen() {
 
   // Enhanced seekToStep function (already defined above)
   const handleStepSelection = (step: any) => {
+    console.log(`🎬 Step ${step.step_number} selected - will play and loop automatically`)
     seekToStep(step)
     closeStepsModal()
   }
@@ -885,6 +899,15 @@ export function AppLearningPlaygroundScreen() {
               </Text>
             </View>
           </View>
+
+          {/* Current Step Indicator */}
+          {currentPlayingStep && !(isLooping || isAdvancedLooping) && (
+            <View style={$currentStepIndicator(theme)}>
+              <Text style={$currentStepText(theme)}>
+                🎬 Playing Step {currentPlayingStep.step_number}
+              </Text>
+            </View>
+          )}
 
           {/* Loop Status Indicator */}
           {(isLooping || isAdvancedLooping) && (
@@ -1377,11 +1400,35 @@ const $loopStatusText = (theme: any) => ({
   fontWeight: '600' as const,
 })
 
+const $currentStepIndicator = (theme: any) => ({
+  position: 'absolute' as const,
+  top: 16,
+  left: 16,
+  backgroundColor: theme.colors.palette.secondary500,
+  paddingHorizontal: 12,
+  paddingVertical: 6,
+  borderRadius: 16,
+  shadowColor: '#000',
+  shadowOffset: {
+    width: 0,
+    height: 2,
+  },
+  shadowOpacity: 0.25,
+  shadowRadius: 3.84,
+  elevation: 5,
+})
+
+const $currentStepText = (theme: any) => ({
+  color: theme.colors.palette.neutral100,
+  fontSize: 12,
+  fontWeight: '600' as const,
+})
+
 // Right-Side Floating Control Panel
 const $rightControlPanel = (theme: any) => ({
   position: 'absolute' as const,
   right: 16,
-  top: 130, // Fixed position instead of percentage
+  top: 100, // Fixed position instead of percentage
   flexDirection: 'column' as const,
   alignItems: 'center' as const,
   gap: 8, // Space between button+label groups

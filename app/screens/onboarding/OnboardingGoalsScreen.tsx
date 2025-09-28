@@ -1,5 +1,6 @@
 import React from 'react'
 import { View, ViewStyle, ScrollView } from 'react-native'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -19,31 +20,31 @@ const goalOptions = [
   {
     id: 'learn_steps',
     label: 'Learn Steps',
-    emoji: '📖',
+    icon: 'school',
     description: 'Master individual dance moves'
   },
   {
     id: 'get_fit',
     label: 'Get Fit',
-    emoji: '💪',
+    icon: 'fitness-center',
     description: 'Dance my way to fitness'
   },
   {
     id: 'master_choreo',
     label: 'Master Choreo',
-    emoji: '🎯',
+    icon: 'track-changes',
     description: 'Perfect complete routines'
   },
   {
     id: 'explore_styles',
     label: 'Explore Styles',
-    emoji: '🌍',
+    icon: 'public',
     description: 'Discover new dance genres'
   },
   {
     id: 'just_fun',
     label: 'Just Fun',
-    emoji: '😎',
+    icon: 'mood',
     description: 'Dance for pure enjoyment'
   }
 ]

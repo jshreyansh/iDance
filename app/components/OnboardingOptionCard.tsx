@@ -1,6 +1,7 @@
 import React from 'react'
 import { View, ViewStyle, TouchableOpacity, TextStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from './Text'
 import { OnboardingOption } from '@/types/onboarding.types'
@@ -68,6 +69,14 @@ export function OnboardingOptionCard({
             {option.emoji}
           </Text>
         )}
+        {option.icon && (
+          <MaterialIcons 
+            name={option.icon as any} 
+            size={size === 'large' ? 32 : 24} 
+            color={isSelected ? colors.tint : colors.textDim}
+            style={$icon}
+          />
+        )}
 
         {/* Label */}
         <Text 
@@ -121,6 +130,10 @@ const $cardContainer: ViewStyle = {
 }
 
 const $emoji: TextStyle = {
+  marginBottom: 6,
+}
+
+const $icon: ViewStyle = {
   marginBottom: 6,
 }
 

@@ -24,8 +24,8 @@ export const danceStyles: DanceStyle[] = [
     popularity: 85
   },
   {
-    id: 'crump',
-    name: 'Crump',
+    id: 'krump',
+    name: 'Krump',
     description: 'Aggressive street dance style',
     backgroundColor: '#FF4757',
     gradientColors: ['#FF4757', '#C44569'],

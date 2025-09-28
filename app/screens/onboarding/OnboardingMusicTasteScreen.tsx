@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { View, ViewStyle, ScrollView, TouchableOpacity } from 'react-native'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -19,37 +20,37 @@ const musicTasteOptions = [
   {
     id: 'hip_hop',
     label: 'Hip Hop',
-    emoji: '🎤',
+    icon: 'mic',
     description: 'Beats that hit hard'
   },
   {
     id: 'pop',
     label: 'Pop',
-    emoji: '✨',
+    icon: 'auto-awesome',
     description: 'Catchy mainstream vibes'
   },
   {
     id: 'edm',
     label: 'EDM',
-    emoji: '⚡',
+    icon: 'bolt',
     description: 'Electronic energy'
   },
   {
     id: 'afrobeat',
     label: 'Afrobeat',
-    emoji: '🥁',
+    icon: 'music-note',
     description: 'Rhythmic African beats'
   },
   {
     id: 'classical',
     label: 'Classical',
-    emoji: '🎼',
+    icon: 'piano',
     description: 'Timeless orchestral'
   },
   {
     id: 'house',
     label: 'House',
-    emoji: '🏠',
+    icon: 'home',
     description: 'Four-on-the-floor grooves'
   }
 ]
@@ -130,7 +131,7 @@ export function OnboardingMusicTasteScreen({
           weight="medium"
           style={[$samplesTitle, { color: colors.text }]}
         >
-          🎵 Listen to samples:
+          Listen to samples:
         </Text>
         <ScrollView 
           horizontal 

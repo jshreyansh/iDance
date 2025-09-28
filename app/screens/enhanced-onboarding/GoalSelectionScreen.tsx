@@ -7,6 +7,7 @@ import Animated, {
   withDelay,
   interpolate
 } from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -73,12 +74,12 @@ export function GoalSelectionScreen({
         >
           What do you want to achieve with DanSync?
         </Text>
-        <Text 
+        {/* <Text 
           size="xs" 
           style={[$subtitle, { color: colors.textDim }]}
         >
           Choose all that feel true. This helps us design your dance path.
-        </Text>
+        </Text> */}
       </Animated.View>
 
       {/* Goals Grid */}
@@ -127,7 +128,16 @@ export function GoalSelectionScreen({
                       $emojiContainer,
                       { backgroundColor: isSelected ? `${goal.color}20` : colors.palette.neutral200 }
                     ]}>
-                      <Text size="lg" style={$emoji}>{goal.emoji}</Text>
+                      {goal.emoji && (
+                        <Text size="lg" style={$emoji}>{goal.emoji}</Text>
+                      )}
+                      {goal.icon && (
+                        <MaterialIcons 
+                          name={goal.icon as any} 
+                          size={24} 
+                          color={isSelected ? goal.color : colors.textDim}
+                        />
+                      )}
                     </View>
                     {isSelected && (
                       <View style={[$selectedIndicator, { backgroundColor: goal.color }]}>
@@ -178,7 +188,7 @@ export function GoalSelectionScreen({
         {selectedCount > 0 && (
           <View style={[$selectionCounter, { backgroundColor: `${colors.tint}15` }]}>
             <Text 
-              size="sm" 
+              size="xs" 
               weight="medium"
               style={[{ color: colors.tint }]}
             >
@@ -222,7 +232,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  marginBottom: 24,
+  marginBottom: 6,
   paddingHorizontal: 4,
 }
 
@@ -295,14 +305,14 @@ const $goalDescription: ViewStyle = {
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 20,
+  paddingTop: 8,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }
 
 const $selectionCounter: ViewStyle = {
   alignItems: 'center',
-  paddingVertical: 12,
+  paddingVertical: 8,
   paddingHorizontal: 20,
   borderRadius: 12,
   marginBottom: 16,

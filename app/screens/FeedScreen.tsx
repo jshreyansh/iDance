@@ -17,29 +17,36 @@ export const FeedScreen = () => {
   const scrollY = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
-    (async () => {
-      setLoading(true)
-      const token = await getToken()
-      if (token) {
-        try {
+    let isMounted = true
+    
+    const loadFeed = async () => {
+      try {
+        setLoading(true)
+        const token = await getToken()
+        if (token && isMounted) {
           const res = await getFeed(token)
           
-          // Log video URLs for debugging
-          if (res.data && Array.isArray(res.data)) {
-            res.data.forEach((post, index) => {
-              // console.log(`FeedScreen: Post ${index} - videoURL:`, post.videoURL)
-              // console.log(`FeedScreen: Post ${index} - videoThumbnailUrl:`, post.videoThumbnailUrl)
-            })
+          if (isMounted && res.data && Array.isArray(res.data)) {
+            setFeed(res.data)
           }
-          
-          setFeed(res.data)
-        } catch (e) {
-          console.error('FeedScreen: Error fetching feed:', e)
+        }
+      } catch (e) {
+        console.error('FeedScreen: Error fetching feed:', e)
+        if (isMounted) {
           setFeed([])
         }
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
       }
-      setLoading(false)
-    })()
+    }
+    
+    loadFeed()
+    
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   // Platform-specific header heights: mobile needs more space, web is fine
@@ -81,7 +88,7 @@ export const FeedScreen = () => {
             maxWidth: 600,
             alignSelf: 'center',
           }}>
-            <FeedHeader />
+            <FeedHeader feed={feed} />
           </Animated.View>
         )}
         <Animated.FlatList
