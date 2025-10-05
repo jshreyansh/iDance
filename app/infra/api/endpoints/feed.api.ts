@@ -1,7 +1,7 @@
 import { api } from '../api'
 
-export const getFeed = async (token: string) => {
-  return api.get('/api/sessions/feed', {
+export const getFeed = async (token: string, skip: number = 0, limit: number = 8) => {
+  return api.get(`/api/sessions/feed?skip=${skip}&limit=${limit}`, {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

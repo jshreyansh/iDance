@@ -63,12 +63,8 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       if (!result.canceled && result.assets[0]) {
         const video = result.assets[0]
         
-        // Navigate to crop screen instead of directly setting the video
-        ;(navigation as any).navigate('VideoCrop', {
-          videoUri: video.uri,
-          sessionId,
-          sessionData
-        })
+        // Navigate to admin post screen for video upload
+        ;(navigation as any).navigate('AdminPost')
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to pick video')
@@ -235,7 +231,7 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       setCompleting(false)
       
       // Navigate immediately to home
-      navigation.navigate('Demo')
+      ;(navigation as any).navigate('Demo')
       
       // Also show success message (optional, since user is already navigated)
       setTimeout(() => {

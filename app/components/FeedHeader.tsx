@@ -108,7 +108,7 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed = [] }) => {
             </TouchableOpacity>
             {/* <TouchableOpacity 
               style={styles.iconButton}
-              onPress={() => navigation.navigate('NewPost')}
+              onPress={() => navigation.navigate('AdminPost')}
             >
               <MaterialIcons name="add" size={32} color={theme.colors.text} />
             </TouchableOpacity> */}

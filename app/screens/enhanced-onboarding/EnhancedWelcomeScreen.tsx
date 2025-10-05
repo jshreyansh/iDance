@@ -8,7 +8,9 @@ import Animated, {
   withSequence,
   interpolate
 } from 'react-native-reanimated'
+import { BlurView } from 'expo-blur'
 import { MaterialIcons } from '@expo/vector-icons'
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -26,8 +28,6 @@ export function EnhancedWelcomeScreen({
   const subtitleOpacity = useSharedValue(0)
   const taglineOpacity = useSharedValue(0)
   const buttonOpacity = useSharedValue(0)
-  const backgroundGradient = useSharedValue(0)
-
   // Animated styles
   const logoStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
@@ -61,14 +61,9 @@ export function EnhancedWelcomeScreen({
     }]
   }))
 
-  const backgroundStyle = useAnimatedStyle(() => ({
-    opacity: backgroundGradient.value * 0.1,
-  }))
-
   // Start animations on mount
   useEffect(() => {
     const animateIn = () => {
-      backgroundGradient.value = withSpring(1, { duration: 1000 })
       logoScale.value = withSpring(1, { damping: 15, stiffness: 150 })
       titleOpacity.value = withDelay(400, withSpring(1, { duration: 800 }))
       subtitleOpacity.value = withDelay(600, withSpring(1, { duration: 800 }))
@@ -81,14 +76,28 @@ export function EnhancedWelcomeScreen({
 
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
-      {/* Background Gradient Effect */}
-      <Animated.View 
-        style={[
-          $backgroundGradient, 
-          backgroundStyle,
-          { backgroundColor: colors.tint }
-        ]} 
-      />
+      {/* Background Gradient Effect - Coming from left and right */}
+      <Svg 
+        height="100%" 
+        width="100%" 
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      >
+        <Defs>
+          <LinearGradient id="welcomeGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={colors.background} stopOpacity="1" />
+            <Stop offset="15%" stopColor={colors.background} stopOpacity="0.2" />
+            <Stop offset="50%" stopColor={colors.tint} stopOpacity="0.4" />
+            <Stop offset="100%" stopColor={colors.tint} stopOpacity="0.5" />
+          </LinearGradient>
+        </Defs>
+        <Rect 
+          x="0"
+          y="0"
+          width="100%" 
+          height="100%" 
+          fill="url(#welcomeGradient)" 
+        />
+      </Svg>
 
       <View style={$contentContainer}>
         {/* Logo/Brand Section */}
@@ -202,18 +211,25 @@ export function EnhancedWelcomeScreen({
             ]}
           />
           
-          {/* Secondary CTA */}
+          {/* Secondary CTA with Glass Effect */}
           <TouchableOpacity
             onPress={onSkip}
-            style={[$secondaryButton, { borderColor: colors.border }]}
+            style={$secondaryButtonContainer}
+            activeOpacity={0.8}
           >
-            <Text 
-              size="md" 
-              weight="medium"
-              style={[{ color: colors.textDim }]}
+            <BlurView
+              intensity={20}
+              tint="light"
+              style={[$secondaryButton, { borderColor: colors.text }]}
             >
-              Sign in, I already have an account
-            </Text>
+              <Text 
+                size="md" 
+                weight="medium"
+                style={[{ color: colors.text }]}
+              >
+                Sign in, I already have an account
+              </Text>
+            </BlurView>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -224,7 +240,7 @@ export function EnhancedWelcomeScreen({
 const features = [
   { id: '1', icon: 'track-changes', text: 'Personalized learning paths' },
   { id: '2', icon: 'music-note', text: 'AI-powered practice feedbacks' },
-  { id: '3', icon: 'fitness-center', text: 'Fitness meets fun with others' },
+  { id: '3', icon: 'fitness-center', text: 'Dance meets fun with others' },
   { id: '4', icon: 'auto-awesome', text: 'Smart Step Breakdowns' },
 ]
 
@@ -233,15 +249,6 @@ const $container: ViewStyle = {
   position: 'relative',
 }
 
-const $backgroundGradient: ViewStyle = {
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  borderRadius: 1000,
-  transform: [{ scale: 2 }],
-}
 
 const $contentContainer: ViewStyle = {
   flex: 1,
@@ -325,11 +332,23 @@ const $primaryButton: ViewStyle = {
   marginBottom: 16,
 }
 
+const $secondaryButtonContainer: ViewStyle = {
+  borderRadius: 16,
+  overflow: 'hidden',
+}
+
 const $secondaryButton: ViewStyle = {
   minHeight: 56,
   borderRadius: 16,
-  borderWidth: 1,
+  borderWidth: 0,
   justifyContent: 'center',
   alignItems: 'center',
   paddingHorizontal: 24,
+  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  backdropFilter: 'blur(10px)',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  elevation: 4,
 }

@@ -19,10 +19,7 @@ import { useAppTheme } from "@/theme/context"
 import { SignUpScreen } from "@/screens/SignUpScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
 import { ProfileScreen } from "@/screens/ProfileScreen"
-import { NewPostScreen } from "@/screens/NewPostScreen"
-import { NewPostMetadataScreen } from "@/screens/NewPostMetadataScreen"
 import { VideoUploadScreen } from "@/screens/VideoUploadScreen"
-import { VideoCropScreen } from "@/screens/VideoCropScreen"
 import { ChallengeRecordScreen } from "@/screens/ChallengeRecordScreen"
 import { ChallengeRecordingScreen } from "@/screens/ChallengeRecordingScreen"
 import { AddChallengeDetailsScreen } from "@/screens/AddChallengeDetailsScreen"
@@ -59,10 +56,7 @@ export type AppStackParamList = {
   Demo: NavigatorScreenParams<DemoTabParamList>
   Settings: undefined // <-- Added Settings screen
   Profile: undefined // <-- Added Profile screen
-  NewPost: undefined // <-- Added NewPost screen
-  NewPostMetadata: { videoUri: string; videoName: string; videoType: string; videoSize: number } // <-- Added NewPostMetadata screen for optimized flow
   VideoUpload: { sessionId: string; sessionData: any; processedVideoData?: any } // <-- Added VideoUpload screen with sessionId and sessionData
-  VideoCrop: { videoUri: string; sessionId: string; sessionData: any } // <-- Added VideoCrop screen
   ChallengeRecord: { challenge: any } // <-- Added ChallengeRecord screen with challenge data
   ChallengeRecording: { challenge: any } // <-- Added ChallengeRecording screen with live camera recording
   AddChallengeDetails: { challengeData?: any; analysisResult?: any } // <-- Added AddChallengeDetails screen
@@ -144,23 +138,8 @@ const AppStack = () => {
           />
           
           <Stack.Screen 
-            name="NewPost" 
-            component={NewPostScreen}
-          />
-          
-          <Stack.Screen 
-            name="NewPostMetadata" 
-            component={NewPostMetadataScreen}
-          />
-          
-          <Stack.Screen 
             name="VideoUpload" 
             component={VideoUploadScreen}
-          />
-          
-          <Stack.Screen 
-            name="VideoCrop" 
-            component={VideoCropScreen}
           />
           
           <Stack.Screen 

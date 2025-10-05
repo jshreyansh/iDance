@@ -87,7 +87,8 @@ export interface FeedCardProps {
     style: string
     durationMinutes: number
     caloriesBurned: number
-    videoThumbnailUrl: string
+    videoThumbnailUrl?: string // Legacy field name
+    thumbnailURL?: string // Actual field name from backend
     videoURL: string
     processedVideoURL?: string
     videoDuration: number
@@ -97,6 +98,7 @@ export interface FeedCardProps {
     commentsCount: number
   },
   edgeToEdge?: boolean
+  isVisible?: boolean // Whether this card is visible or within preload range (n+3)
 }
 
 function showToast(message: string) {
@@ -104,7 +106,7 @@ function showToast(message: string) {
   else Alert.alert(message)
 }
 
-export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
+export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible = true }) => {
   const { themed, theme } = useAppTheme()
   const { drawerRef } = useGlobalBottomDrawer()
   const navigation = useNavigation()
@@ -172,8 +174,19 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
 
 
 
-  // Video thumbnail fallback
-  const videoThumb = post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
+  // Video thumbnail fallback - Check both field names (thumbnailURL from backend, videoThumbnailUrl legacy)
+  const videoThumb = post.thumbnailURL || post.videoThumbnailUrl || 'https://placehold.co/200x200?text=Video'
+  
+  // Debug: Log thumbnail info
+  useEffect(() => {
+    console.log('FeedCard thumbnail for', post._id, ':', {
+      thumbnailURL: post.thumbnailURL,
+      videoThumbnailUrl: post.videoThumbnailUrl,
+      using: videoThumb,
+      isVisible,
+      platform: Platform.OS
+    })
+  }, [post._id])
 
   // Like/Unlike handler
   const handleLikePress = async () => {
@@ -383,24 +396,36 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           }} style={styles.videoContainer}>
             {getVideoUrl() && (getVideoUrl()!.includes('.mp4') || getVideoUrl()!.includes('.mov') || getVideoUrl()!.includes('.webm')) ? (
               <>
-                <VideoPlayer
-                  videoUrl={getVideoUrl()!}
-                  videoDimensions={post.videoDimensions}
-                  style={styles.previewVideo}
-                  autoPlay={false}
-                  muted={true}
-                  loop={false}
-                  controls={false}
-                  resizeMode={ResizeMode.COVER}
-                  onError={() => setVideoError(true)}
-                  onLoad={() => setVideoLoading(false)}
-                  showLoadingIndicator={false} // We'll handle loading with our own indicator
-                  maxWidth={SCREEN_WIDTH - 40} // Account for padding
-                />
-                {videoLoading && (
-                  <View style={styles.videoLoadingContainer}>
-                    <ActivityIndicator size="small" color={theme.colors.tint} />
-                  </View>
+                {/* Web: Show VideoPlayer preview | Native: Show thumbnail image */}
+                {Platform.OS === 'web' && isVisible ? (
+                  <>
+                    <VideoPlayer
+                      videoUrl={getVideoUrl()!}
+                      videoDimensions={post.videoDimensions}
+                      style={styles.previewVideo}
+                      autoPlay={false}
+                      muted={true}
+                      loop={false}
+                      controls={false}
+                      resizeMode={ResizeMode.COVER}
+                      onError={() => setVideoError(true)}
+                      onLoad={() => setVideoLoading(false)}
+                      showLoadingIndicator={false} // We'll handle loading with our own indicator
+                      maxWidth={SCREEN_WIDTH - 40} // Account for padding
+                    />
+                    {videoLoading && (
+                      <View style={styles.videoLoadingContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  // Native: Always show thumbnail/placeholder (videos show black screen when paused)
+                  <AutoImage
+                    source={{ uri: post.thumbnailURL || post.videoThumbnailUrl || 'https://placehold.co/400x400?text=Video+Preview' }}
+                    fallbackSource={{ uri: 'https://placehold.co/400x400?text=Video+Preview' }}
+                    style={styles.previewVideo}
+                  />
                 )}
               </>
             ) : (
@@ -431,7 +456,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
       )}
       
       {/* Fallback for posts without video content */}
-      {!getVideoUrl() && !post.videoThumbnailUrl && (
+      {!getVideoUrl() && !post.thumbnailURL && !post.videoThumbnailUrl && (
         <View style={styles.edgeToEdgeMedia}>
           <View style={[styles.videoContainer, { backgroundColor: theme.colors.background }]}>
             <View style={styles.noVideoOverlay}>
@@ -454,7 +479,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
         </View>
 
         {/* Actions Row with Like Button, Count, and Dance Breakdown */}
-        <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
+        <View style={[styles.row, { marginTop: 2, justifyContent: 'flex-start', alignItems: 'center' }]}> 
           <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
             <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
           </TouchableOpacity>
@@ -646,7 +671,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: 'transparent',
-    marginBottom: 24,
+    marginBottom: 4,
   },
   row: {
     flexDirection: 'row',
@@ -700,7 +725,7 @@ const styles = StyleSheet.create({
   videoPreviewContainer: {
     marginHorizontal: 16,
     marginLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
-    marginBottom: 16,
+    marginBottom: 4,
     borderRadius: 12,
     overflow: 'hidden',
     aspectRatio: 1, // Square container like SessionActivityCard
@@ -723,7 +748,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    right: 120,
+    right: 0,
     bottom: 0,
     backgroundColor: 'transparent',
     justifyContent: 'center',
@@ -755,7 +780,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     marginRight: 6,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   tagText: {
     color: '#fff',
@@ -899,8 +924,7 @@ const styles = StyleSheet.create({
   },
   headerSection: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingBottom: 4,
   },
   profileRow: {
     flexDirection: 'row',
@@ -917,7 +941,7 @@ const styles = StyleSheet.create({
   contentSection: {
     paddingHorizontal: 16,
     paddingLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
-    paddingBottom: 8,
+    paddingBottom: 4,
   },
   edgeToEdgeMedia: {
     width: '100%',
@@ -926,7 +950,7 @@ const styles = StyleSheet.create({
   bottomContent: {
     paddingHorizontal: 16,
     paddingLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
-    paddingTop: 12,
+    paddingTop: 6,
   },
   videoLoadingOverlay: {
     position: 'absolute',

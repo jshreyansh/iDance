@@ -13,7 +13,11 @@ import { VideoPlayer } from '@/components/VideoPlayer'
 import { ResizeMode } from 'expo-av'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
-const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2 // 2 columns with padding
+// 3 columns like ActivitiesScreen
+const CARD_SPACING = 4
+const GRID_PADDING = 10
+const NUM_COLUMNS = 3
+const CARD_WIDTH = (SCREEN_WIDTH - (GRID_PADDING * 2) - (CARD_SPACING * (NUM_COLUMNS - 1))) / NUM_COLUMNS
 
 interface PublicUserProfileScreenProps {
   route: {
@@ -201,41 +205,90 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
     )
   }
 
-  // Render content card component
-  const renderContentCard = ({ item }: { item: any }) => {
+  // Render content card component (3-column grid like ActivitiesScreen)
+  const renderContentCard = ({ item, index }: { item: any; index: number }) => {
     const grade = calculateGrade(item.metadata)
     const gradeColor = getGradeColor(grade)
+    
+    // Get thumbnail URL with fallback
+    const thumbnailUrl = item.previewImage || item.videoThumbnailUrl || item.thumbnail || 'https://placehold.co/200x200?text=Video'
+    
+    // Calculate stats overlay based on type
+    let overlayText = ''
+    let overlayIcon = 'info'
+    
+    if (item.type === 'session') {
+      overlayText = `${item.metadata?.duration || 0}min`
+      overlayIcon = 'access-time'
+    } else if (item.type === 'breakdown') {
+      overlayText = `${item.metadata?.totalSteps || 0} steps`
+      overlayIcon = 'video-library'
+    }
+    
+    // Calculate which column this card is in (0, 1, or 2)
+    const columnIndex = index % NUM_COLUMNS
+    
+    // Add margin: no margin on left edge, half spacing between cards
+    const marginLeft = columnIndex === 0 ? 0 : CARD_SPACING / 2
+    const marginRight = columnIndex === NUM_COLUMNS - 1 ? 0 : CARD_SPACING / 2
     
     return (
       <TouchableOpacity 
         style={{ 
           width: CARD_WIDTH, 
-          marginBottom: 16,
-          borderRadius: 12,
+          marginBottom: CARD_SPACING,
+          marginLeft,
+          marginRight,
+          borderRadius: 4,
           overflow: 'hidden',
-          backgroundColor: theme.colors.palette.neutral100
+          backgroundColor: theme.colors.palette.neutral800
         }}
         onPress={() => handleVideoPress(item)}
       >
         <View style={{ position: 'relative' }}>
           <AutoImage
-            source={{ uri: item.previewImage }}
+            source={{ uri: thumbnailUrl }}
             fallbackSource={{ uri: 'https://placehold.co/200x200?text=Video' }}
             style={{ 
               width: CARD_WIDTH, 
-              height: CARD_WIDTH * 1.2, // 5:6 aspect ratio
-              borderRadius: 12
+              height: CARD_WIDTH * 1.33, // 3:4 aspect ratio like Instagram
+              borderRadius: 4
             }}
           />
+          
+          {/* Stats Overlay */}
+          {overlayText && overlayText.length > 0 && (
+            <View style={{
+              position: 'absolute',
+              top: 4,
+              left: 4,
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              paddingHorizontal: 6,
+              paddingVertical: 3,
+              borderRadius: 4,
+            }}>
+              <MaterialIcons name={overlayIcon as any} size={12} color="#fff" />
+              <Text style={{ 
+                color: '#fff', 
+                fontSize: 10, 
+                fontWeight: 'bold',
+                marginLeft: 3
+              }}>
+                {overlayText}
+              </Text>
+            </View>
+          )}
           
           {/* Grade Badge */}
           <View style={{
             position: 'absolute',
-            top: 8,
-            left: 8,
-            width: 24,
-            height: 24,
-            borderRadius: 12,
+            top: 4,
+            right: 4,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
             backgroundColor: gradeColor,
             justifyContent: 'center',
             alignItems: 'center',
@@ -247,38 +300,10 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           }}>
             <Text style={{ 
               color: '#fff', 
-              fontSize: 12, 
+              fontSize: 10, 
               fontWeight: 'bold' 
             }}>
               {grade}
-            </Text>
-          </View>
-          
-          {/* Content Info Overlay */}
-          <View style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.7)',
-            padding: 12,
-            borderBottomLeftRadius: 12,
-            borderBottomRightRadius: 12
-          }}>
-            <Text style={{ 
-              color: '#fff', 
-              fontSize: 14, 
-              fontWeight: 'bold',
-              marginBottom: 2
-            }}>
-              {item.title}
-            </Text>
-            <Text style={{ 
-              color: '#fff', 
-              fontSize: 12, 
-              opacity: 0.8
-            }}>
-              {item.subtitle}
             </Text>
           </View>
         </View>
@@ -336,15 +361,15 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
     return (
       <FlatList
         data={currentData}
-        renderItem={renderContentCard}
-        numColumns={2}
+        renderItem={({ item, index }) => renderContentCard({ item, index })}
+        numColumns={NUM_COLUMNS}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ 
-          padding: 16,
-          paddingBottom: 32
+          paddingBottom: 32,
+          paddingTop: 8
         }}
         columnWrapperStyle={{ 
-          justifyContent: 'space-between' 
+          paddingHorizontal: GRID_PADDING
         }}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}

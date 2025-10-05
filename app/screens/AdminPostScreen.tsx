@@ -464,7 +464,7 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
 
         {/* Basic Information */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Basic Information</Text>
+          {/* <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Basic Information</Text> */}
           
           <TextField
             label="Style Name *"
@@ -533,7 +533,7 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
 
         {/* Additional Details */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Additional Details</Text>
+          {/* <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Additional Details</Text> */}
           
           <TextField
             label="Location"
@@ -543,54 +543,54 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
             containerStyle={styles.input}
           />
 
-          <View style={styles.numericInputsRow}>
-            {/* <TextField
+          {/* <View style={styles.numericInputsRow}>
+            <TextField
               label="Duration (minutes)"
               placeholder="0"
               value={durationMinutes}
               onChangeText={setDurationMinutes}
               containerStyle={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-            /> */}
+            />
             
-            {/* <TextField
+            <TextField
               label="Calories Burned"
               placeholder="0"
               value={caloriesBurned}
               onChangeText={setCaloriesBurned}
               containerStyle={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-            /> */}
-          </View>
-
+            />
+          </View> */}
+{/* 
           <View style={styles.numericInputsRow}>
-            {/* <TextField
+            <TextField
               label="Score"
               placeholder="0"
               value={score}
               onChangeText={setScore}
               containerStyle={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-            /> */}
+            />
             
-            {/* <TextField
+            <TextField
               label="Stars"
               placeholder="0"
               value={stars}
               onChangeText={setStars}
               containerStyle={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-            /> */}
+            />
             
-            {/* <TextField
+            <TextField
               label="Rating"
               placeholder="0.0"
               value={rating}
               onChangeText={setRating}
               containerStyle={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-            /> */}
-          </View>
+            />
+          </View> */}
         </View>
 
         {/* Tags */}
@@ -700,10 +700,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   section: {
-    marginBottom: 24,
-    padding: 16,
+    marginBottom: 8,
+    padding: 4,
     borderRadius: 12,
-    borderWidth: 1,
+    
   },
   sectionTitle: {
     fontSize: 18,
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   input: {
-    marginBottom: 16,
+    marginBottom: 8,
   },
   videoOptionsContainer: {
     flexDirection: 'row',

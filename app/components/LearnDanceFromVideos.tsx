@@ -372,12 +372,10 @@ export const LearnDanceFromVideos: React.FC = () => {
                   <MaterialIcons name="play-arrow" size={16} color={theme.colors.tint} />
                 </View>
                 <Text style={[styles.videoSourceTitle, { color: theme.colors.text }]}>
-                  Video Source
+                Upload a file or add video URL
                 </Text>
               </View>
-              <Text style={[styles.videoSourceSubtitle, { color: theme.colors.textDim }]}>
-                Upload a file or enter a video URL
-              </Text>
+              
               
               {/* Input Row */}
               <View style={styles.inputRow}>
@@ -553,7 +551,7 @@ const styles = StyleSheet.create({
   videoSourceHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   videoSourceIcon: {
     width: 24,

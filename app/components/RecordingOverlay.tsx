@@ -1,0 +1,1321 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react'
+import { View, Text, TouchableOpacity, Dimensions, StatusBar, Alert, Modal } from 'react-native'
+import { useAppTheme } from '@/theme/context'
+import { MaterialIcons } from '@expo/vector-icons'
+import Video from 'react-native-video'
+import { Camera as VisionCamera, useCameraDevice, useCameraPermission, useCameraFormat } from 'react-native-vision-camera'
+import * as FileSystem from 'expo-file-system'
+
+const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
+
+type RecordingState = 'loading' | 'preview' | 'countdown' | 'recording' | 'review' | 'hidden'
+
+interface RecordingOverlayProps {
+  visible: boolean
+  videoUrl: string
+  initialTimestamp?: number
+  practiceMode?: {
+    isActive: boolean
+    segmentStart: number
+    segmentEnd: number
+    playbackSpeed: number
+    isLooping: boolean
+  }
+  onClose: () => void
+  onSave?: (videoUri: string, duration: number) => void
+}
+
+interface RecordedVideo {
+  uri: string
+  duration: number
+}
+
+export function RecordingOverlay({
+  visible,
+  videoUrl,
+  initialTimestamp = 0,
+  practiceMode,
+  onClose,
+  onSave
+}: RecordingOverlayProps) {
+  const { theme } = useAppTheme()
+  
+  // Recording flow state
+  const [recordingState, setRecordingState] = useState<RecordingState>('loading')
+  const [countdownNumber, setCountdownNumber] = useState(5)
+  const [recordedVideo, setRecordedVideo] = useState<RecordedVideo | null>(null)
+  const [isRecordingActive, setIsRecordingActive] = useState<boolean>(false)
+  const [recordingTime, setRecordingTime] = useState(0)
+  const [recordingStartTime, setRecordingStartTime] = useState<number>(0)
+  const [cameraReady, setCameraReady] = useState<boolean>(false)
+  const [referenceVideoLoaded, setReferenceVideoLoaded] = useState<boolean>(false)
+  const [referenceVideoSeeked, setReferenceVideoSeeked] = useState<boolean>(false)
+  const [referenceVideoPaused, setReferenceVideoPaused] = useState<boolean>(true)
+  
+  // Vision Camera setup
+  const { hasPermission: visionCameraPermission, requestPermission: requestVisionCameraPermission } = useCameraPermission()
+  const frontDevice = useCameraDevice('front')
+  const cameraFormat = useCameraFormat(frontDevice, [{ fps: 30 }])
+  
+  // Refs
+  const referenceVideoRef = useRef<any>(null)
+  const cameraRef = useRef<any>(null)
+  const recordingTimer = useRef<NodeJS.Timeout | null>(null)
+  const countdownTimer = useRef<NodeJS.Timeout | null>(null)
+  const cameraReadyRef = useRef<boolean>(false)
+  const isStartingRecording = useRef<boolean>(false)
+  
+  // Sync cameraReady state with ref
+  useEffect(() => {
+    cameraReadyRef.current = cameraReady
+  }, [cameraReady])
+  
+  // State machine: Transition from LOADING to PREVIEW when prerequisites are met
+  useEffect(() => {
+    if (recordingState === 'loading' && cameraReady && referenceVideoLoaded && referenceVideoSeeked) {
+      console.log('✅ All prerequisites met - transitioning to PREVIEW state')
+      console.log('   Camera ready:', cameraReady)
+      console.log('   Video loaded:', referenceVideoLoaded)
+      console.log('   Video seeked:', referenceVideoSeeked)
+      setRecordingState('preview')
+    }
+  }, [recordingState, cameraReady, referenceVideoLoaded, referenceVideoSeeked])
+  
+  // Clean up old recordings from cache directory on mount
+  useEffect(() => {
+    const cleanupOldRecordings = async () => {
+      try {
+        const recordingsDir = FileSystem.cacheDirectory + 'recordings/'
+        const dirInfo = await FileSystem.getInfoAsync(recordingsDir)
+        
+        if (dirInfo.exists) {
+          console.log('🧹 Cleaning up old recordings from cache')
+          const files = await FileSystem.readDirectoryAsync(recordingsDir)
+          
+          for (const file of files) {
+            try {
+              await FileSystem.deleteAsync(recordingsDir + file, { idempotent: true })
+              console.log('🗑️ Deleted old recording:', file)
+            } catch (err) {
+              console.log('⚠️ Could not delete old file:', file)
+            }
+          }
+        }
+      } catch (error) {
+        console.log('ℹ️ No old recordings to clean up')
+      }
+    }
+    
+    if (visible) {
+      cleanupOldRecordings()
+    }
+  }, [visible])
+  
+  // Helper function to copy recording from tmp to cache (writable directory)
+  const copyRecordingToCache = useCallback(async (tmpPath: string): Promise<string | null> => {
+    try {
+      // Ensure recordings directory exists in cache
+      const recordingsDir = FileSystem.cacheDirectory + 'recordings/'
+      await FileSystem.makeDirectoryAsync(recordingsDir, { intermediates: true })
+      
+      // Create safe filename using timestamp
+      const safeName = `recording_${Date.now()}.mov`
+      const cachePath = recordingsDir + safeName
+      
+      console.log('📦 Copying recording from tmp to cache...')
+      console.log('   From:', tmpPath)
+      console.log('   To:', cachePath)
+      
+      // Copy from tmp to cache directory
+      await FileSystem.copyAsync({ from: tmpPath, to: cachePath })
+      
+      console.log('✅ Recording copied to cache successfully')
+      return cachePath
+    } catch (error) {
+      console.error('❌ Failed to copy recording to cache:', error)
+      return null
+    }
+  }, [])
+  
+  // Helper function to delete recorded video file from cache
+  const deleteRecordedVideo = useCallback(async (videoUri?: string) => {
+    const uriToDelete = videoUri || recordedVideo?.uri
+    if (!uriToDelete) return
+    
+    try {
+      console.log('🗑️ Attempting to delete recorded video:', uriToDelete)
+      
+      // Only delete if it's in our writable cache directory
+      // Check for both /Caches/ (iOS) and /caches/ variations
+      const isInCache = uriToDelete.includes('/Caches/') || 
+                        uriToDelete.includes('/caches/') || 
+                        uriToDelete.includes('/Cache/') ||
+                        uriToDelete.includes('cacheDirectory')
+      
+      if (!isInCache) {
+        console.log('ℹ️ Video is in /tmp - skipping delete (iOS will clean it up)')
+        return
+      }
+      
+      console.log('✅ Video is in cache directory - safe to delete')
+      
+      // Check if file exists
+      const fileInfo = await FileSystem.getInfoAsync(uriToDelete)
+      if (fileInfo.exists) {
+        await FileSystem.deleteAsync(uriToDelete, { idempotent: true })
+        console.log('✅ Recorded video deleted successfully from cache')
+      } else {
+        console.log('ℹ️ Video file does not exist (already deleted)')
+      }
+    } catch (error) {
+      console.error('⚠️ Error deleting video file:', error)
+      // Non-critical error - don't crash the app
+    }
+  }, [recordedVideo])
+  
+  // Request permissions and start countdown when overlay becomes visible
+  useEffect(() => {
+    let isSetup = false
+    
+    const setupCamera = async () => {
+      if (!visible || isSetup) {
+        if (!visible) cleanup()
+        return
+      }
+
+      isSetup = true
+      console.log('🎬 Recording overlay visible - checking permissions')
+      console.log('📷 Vision Camera permission:', visionCameraPermission)
+      console.log('📱 Front device:', frontDevice ? 'Available' : 'Not found')
+      
+      // Request permissions if not granted
+      if (visionCameraPermission === false || visionCameraPermission === null) {
+        console.log('🔐 Requesting camera permissions...')
+        const granted = await requestVisionCameraPermission()
+        
+        if (!granted) {
+          console.error('❌ Camera permission denied')
+          Alert.alert(
+            'Camera Permission Required',
+            'Please grant camera permission to record videos.',
+            [{ text: 'OK', onPress: onClose }]
+          )
+          return
+        }
+        
+        console.log('✅ Camera permissions granted')
+      }
+      
+      // Check if device is available
+      if (!frontDevice) {
+        console.error('❌ No front camera device found')
+        Alert.alert(
+          'Camera Not Available',
+          'Front camera not found. Please use a physical device.',
+          [{ text: 'OK', onPress: onClose }]
+        )
+        return
+      }
+      
+      // Start in loading state - will auto-transition to preview when ready
+      console.log('🎬 Initializing recording overlay - entering LOADING state')
+      setRecordingState('loading')
+      setCountdownNumber(5)
+      setCameraReady(false)
+      setReferenceVideoLoaded(false)
+      setReferenceVideoSeeked(false)
+      cameraReadyRef.current = false
+      console.log('⏳ Waiting for camera and video to be ready...')
+    }
+    
+    setupCamera()
+  }, [visible])
+  
+  // Cleanup function
+  const cleanup = useCallback(async () => {
+    console.log('🧹 Cleaning up recording overlay')
+    
+    // Delete recorded video file if it exists
+    await deleteRecordedVideo()
+    
+    // Clear timers
+    if (recordingTimer.current) {
+      clearInterval(recordingTimer.current)
+      recordingTimer.current = null
+    }
+    if (countdownTimer.current) {
+      clearInterval(countdownTimer.current)
+      countdownTimer.current = null
+    }
+    
+    // Reset all state
+    setRecordingState('hidden')
+    setCountdownNumber(5)
+    setIsRecordingActive(false)
+    setRecordingTime(0)
+    setRecordedVideo(null)
+    setCameraReady(false)
+    setReferenceVideoLoaded(false)
+    setReferenceVideoSeeked(false)
+    setReferenceVideoPaused(true)
+    cameraReadyRef.current = false
+    isStartingRecording.current = false
+    
+    console.log('✅ Cleanup complete')
+  }, [deleteRecordedVideo])
+  
+  // Start countdown
+  const startCountdown = useCallback(() => {
+    // Clear any existing countdown timer
+    if (countdownTimer.current) {
+      clearInterval(countdownTimer.current)
+      countdownTimer.current = null
+    }
+    
+    setCountdownNumber(5)
+    
+    countdownTimer.current = setInterval(() => {
+      setCountdownNumber(prev => {
+        if (prev >= 8) {
+          // Countdown finished, start recording
+          if (countdownTimer.current) {
+            clearInterval(countdownTimer.current)
+            countdownTimer.current = null
+          }
+          startRecording()
+          return 8
+        }
+        return prev + 1
+      })
+    }, 600) // 600ms per count
+  }, [])
+  
+  // Start recording
+  const startRecording = useCallback(async () => {
+    // Prevent multiple calls
+    if (isStartingRecording.current || isRecordingActive) {
+      console.log('⚠️ Recording already starting or active, skipping...')
+      return
+    }
+    
+    isStartingRecording.current = true
+    
+    try {
+      console.log('🎥 Starting recording, camera ready:', cameraReady)
+      
+      // Wait for camera to be ready (with timeout) - use ref for latest value
+      if (!cameraReadyRef.current) {
+        console.log('⏳ Waiting for camera to be ready...')
+        let attempts = 0
+        const maxAttempts = 30 // 3 seconds
+        
+        while (!cameraReadyRef.current && attempts < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 100))
+          attempts++
+          console.log(`⏳ Waiting for camera... attempt ${attempts}/${maxAttempts}, ready: ${cameraReadyRef.current}`)
+        }
+        
+        if (!cameraReadyRef.current) {
+          console.error('❌ Camera still not ready after waiting')
+          isStartingRecording.current = false
+          Alert.alert('Camera Not Ready', 'Camera failed to initialize. Please try again.')
+          onClose()
+          return
+        }
+        
+        console.log('✅ Camera is now ready!')
+      }
+      
+      if (!cameraRef.current) {
+        console.error('❌ Camera ref not available')
+        isStartingRecording.current = false
+        Alert.alert('Camera Error', 'Camera reference not found')
+        onClose()
+        return
+      }
+      
+      setRecordingState('recording')
+      setIsRecordingActive(false)
+      setRecordingTime(0)
+      setRecordingStartTime(Date.now())
+      
+      // Video is already positioned at correct timestamp from preview state
+      // Just unpause to start playback
+      console.log('📹 Starting reference video playback')
+      console.log('   Speed:', practiceMode?.playbackSpeed || 1.0, 'x')
+      if (practiceMode?.isActive) {
+        console.log('   Segment:', practiceMode.segmentStart, 's -', practiceMode.segmentEnd, 's')
+      }
+      
+      setReferenceVideoPaused(false)
+      
+      // Start Vision Camera recording
+      console.log('🚀 Calling startRecording on camera...')
+      await cameraRef.current.startRecording({
+        onRecordingFinished: async (video: any) => {
+          console.log('✅ Recording finished:', {
+            path: video?.path,
+            duration: video?.duration,
+            width: video?.width,
+            height: video?.height,
+            size: video?.size
+          })
+          setIsRecordingActive(false)
+          
+          if (video?.path) {
+            const actualDuration = video?.duration || (Date.now() - recordingStartTime) / 1000
+            console.log('📹 Calculated duration:', actualDuration, 'seconds')
+            
+            // Construct proper file URI from tmp path
+            const tmpUri = video.path.startsWith('file://') ? video.path : `file://${video.path}`
+            console.log('💾 Temporary video at:', tmpUri)
+            
+            // Copy from /tmp to writable cache directory
+            const cachePath = await copyRecordingToCache(tmpUri)
+            
+            if (cachePath) {
+              console.log('✅ Video ready for review in cache:', cachePath)
+              setRecordedVideo({ uri: cachePath, duration: actualDuration })
+              setRecordingState('review')
+              console.log('🎬 Moving to review state')
+            } else {
+              console.error('❌ Failed to copy video to cache')
+              Alert.alert('Error', 'Failed to save recording. Please try again.')
+              onClose()
+            }
+          } else {
+            console.error('❌ No video path in recording result')
+          }
+        },
+        onRecordingError: (error: any) => {
+          console.error('❌ Recording error:', error)
+          setIsRecordingActive(false)
+          Alert.alert('Recording Failed', error.message)
+          onClose()
+        }
+      })
+      
+      console.log('✅ startRecording call successful, setting active state')
+      setIsRecordingActive(true)
+      isStartingRecording.current = false
+      console.log('✅ Recording is now active')
+      
+      // Start timer
+      recordingTimer.current = setInterval(() => {
+        setRecordingTime(prev => {
+          const newTime = prev + 0.1
+          if (newTime >= 30) {
+            stopRecording()
+          }
+          return newTime
+        })
+      }, 100)
+      
+    } catch (error: any) {
+      console.error('❌ Start recording error:', error)
+      isStartingRecording.current = false
+      Alert.alert('Recording Failed', error.message)
+      onClose()
+    }
+  }, [cameraReady, practiceMode, recordingStartTime, onClose, isRecordingActive])
+  
+  // Stop recording
+  const stopRecording = useCallback(async () => {
+    if (!isRecordingActive || !cameraRef.current) {
+      console.log('⚠️ Stop called but not recording or no ref')
+      return
+    }
+    
+    console.log('🛑 Stopping recording')
+    setIsRecordingActive(false)
+    
+    if (recordingTimer.current) {
+      clearInterval(recordingTimer.current)
+      recordingTimer.current = null
+    }
+    
+    try {
+      console.log('🎥 Calling stopRecording on camera...')
+      await cameraRef.current.stopRecording()
+      console.log('✅ Camera stopRecording completed')
+    } catch (error) {
+      console.error('❌ Stop recording error:', error)
+    }
+  }, [isRecordingActive])
+  
+  // Auto-stop when practice segment ends
+  useEffect(() => {
+    if (isRecordingActive && practiceMode?.isActive) {
+      const segmentDuration = practiceMode.segmentEnd - practiceMode.segmentStart
+      const adjustedDuration = segmentDuration / (practiceMode.playbackSpeed || 1.0)
+      
+      if (recordingTime >= adjustedDuration) {
+        console.log('🛑 Practice segment duration reached')
+        console.log(`   Segment: ${practiceMode.segmentStart}s - ${practiceMode.segmentEnd}s (${segmentDuration}s)`)
+        console.log(`   Speed: ${practiceMode.playbackSpeed}x`)
+        console.log(`   Expected duration: ${adjustedDuration}s`)
+        console.log(`   Actual recorded time: ${recordingTime}s`)
+        stopRecording()
+      }
+    }
+  }, [recordingTime, isRecordingActive, practiceMode, stopRecording])
+  
+  // Handle save
+  const handleSave = useCallback(() => {
+    if (recordedVideo && onSave) {
+      onSave(recordedVideo.uri, recordedVideo.duration)
+    }
+    onClose()
+  }, [recordedVideo, onSave, onClose])
+  
+  // Handle retake
+  const handleRetake = useCallback(async () => {
+    console.log('🔄 Retaking recording - deleting previous video')
+    
+    // Delete the old video file before retaking
+    await deleteRecordedVideo()
+    
+    // Reset state - go back to PREVIEW (video already loaded, skip loading state)
+    setRecordedVideo(null)
+    setRecordingTime(0)
+    setRecordingState('preview')
+    setCountdownNumber(5)
+    setReferenceVideoPaused(true)
+    isStartingRecording.current = false
+    
+    // Re-seek video to correct position for preview
+    if (referenceVideoRef.current) {
+      const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
+      referenceVideoRef.current.seek(seekTime)
+      console.log(`📹 Retake: Re-seeking to ${seekTime}s for preview`)
+    }
+  }, [deleteRecordedVideo, practiceMode, initialTimestamp])
+  
+  if (!visible) return null
+  
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent={false}
+      onRequestClose={onClose}
+    >
+      <View style={{ flex: 1, backgroundColor: 'black' }}>
+        <StatusBar barStyle="light-content" hidden />
+        
+        {/* Reference Video Background */}
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <Video
+            ref={referenceVideoRef}
+            source={{ uri: videoUrl }}
+            style={{ flex: 1 }}
+            resizeMode="cover"
+            paused={recordingState !== 'recording'}
+            progressUpdateInterval={100}
+            repeat={false}
+            muted={false}
+            volume={1.0}
+            rate={practiceMode?.playbackSpeed || 1.0}
+            ignoreSilentSwitch="ignore"
+            playInBackground={false}
+            playWhenInactive={false}
+            onLoad={(data) => {
+              console.log('📹 Reference video loaded, duration:', data.duration)
+              setReferenceVideoLoaded(true)
+              
+              // Seek to correct position during loading or preview
+              if ((recordingState === 'loading' || recordingState === 'preview') && referenceVideoRef.current) {
+                const seekTime = practiceMode?.isActive 
+                  ? practiceMode.segmentStart 
+                  : (initialTimestamp || 0)
+                
+                console.log(`📹 Seeking to ${seekTime}s (practice: ${practiceMode?.isActive})`)
+                referenceVideoRef.current.seek(seekTime)
+                
+                // Mark as seeked after a small delay
+                setTimeout(() => {
+                  setReferenceVideoSeeked(true)
+                  console.log('✅ Reference video seeked to correct position')
+                }, 300)
+              }
+            }}
+            onProgress={(data) => {
+              // Monitor reference video progress during recording
+              if (recordingState === 'recording' && practiceMode?.isActive) {
+                const currentTime = data.currentTime
+                
+                // Auto-stop when segment end is reached
+                if (currentTime >= practiceMode.segmentEnd - 0.05) {
+                  console.log(`🛑 Reference video reached segment end (${currentTime}s >= ${practiceMode.segmentEnd}s)`)
+                  stopRecording()
+                }
+              }
+            }}
+            onEnd={() => {
+              // Auto-stop recording when reference video ends (full video mode)
+              if (recordingState === 'recording' && isRecordingActive) {
+                console.log('📹 Reference video ended naturally - auto-stopping recording')
+                stopRecording()
+              }
+            }}
+          />
+        </View>
+        
+        {/* PIP Camera (show during loading, preview, countdown and recording) */}
+        {(recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && frontDevice && visionCameraPermission && cameraFormat && (
+          <View style={{
+            position: 'absolute',
+            top: 80,
+            right: 20,
+            width: 120,
+            height: 160,
+            borderRadius: 12,
+            overflow: 'hidden',
+            borderWidth: 2,
+            borderColor: 'white',
+            backgroundColor: 'black',
+          }}>
+            <VisionCamera
+              style={{ flex: 1 }}
+              device={frontDevice}
+              format={cameraFormat}
+              isActive={true}
+              ref={cameraRef}
+              video={true}
+              audio={false}
+              onInitialized={() => {
+                console.log('📹 Camera initialized in overlay')
+                setCameraReady(true)
+                cameraReadyRef.current = true
+                console.log('✅ Camera ready state and ref updated')
+              }}
+              onError={(error) => {
+                console.error('❌ Camera error:', error)
+                Alert.alert('Camera Error', error.message)
+              }}
+            />
+          </View>
+        )}
+        
+        {/* Loading Overlay */}
+        {recordingState === 'loading' && (
+          <View style={{ 
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            justifyContent: 'center', 
+            alignItems: 'center',
+            backgroundColor: 'rgba(0,0,0,0.7)'
+          }}>
+            <View style={{
+              backgroundColor: 'rgba(0,0,0,0.9)',
+              paddingHorizontal: 32,
+              paddingVertical: 24,
+              borderRadius: 16,
+              alignItems: 'center',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.2)',
+            }}>
+              <MaterialIcons name="hourglass-empty" size={48} color="white" />
+              <Text style={{ color: 'white', fontSize: 18, fontWeight: '600', marginTop: 16, marginBottom: 8 }}>
+                Preparing...
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, textAlign: 'center' }}>
+                {!cameraReady && !referenceVideoLoaded && 'Loading camera and video...'}
+                {cameraReady && !referenceVideoLoaded && 'Loading video...'}
+                {!cameraReady && referenceVideoLoaded && 'Initializing camera...'}
+                {cameraReady && referenceVideoLoaded && !referenceVideoSeeked && 'Positioning video...'}
+              </Text>
+            </View>
+          </View>
+        )}
+        
+        {/* Preview Overlay - Shows "Start Recording" button */}
+        {recordingState === 'preview' && (
+          <View style={{ 
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            justifyContent: 'space-between',
+            padding: 20,
+          }}>
+            {/* Top: Info */}
+            <View style={{ alignItems: 'center', marginTop: 60 }}>
+              <Text style={{
+                color: 'white',
+                fontSize: 24,
+                fontWeight: 'bold',
+                textAlign: 'center',
+                textShadowColor: 'rgba(0,0,0,0.8)',
+                textShadowOffset: { width: 0, height: 2 },
+                textShadowRadius: 4,
+                marginBottom: 12,
+              }}>
+                {practiceMode?.isActive ? 'Practice Mode Ready' : 'Ready to Record'}
+              </Text>
+              
+              {practiceMode?.isActive && (
+                <View style={{
+                  backgroundColor: 'rgba(0,0,0,0.8)',
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.2)',
+                }}>
+                  <Text style={{ color: 'white', fontSize: 14, fontWeight: '600', textAlign: 'center', marginBottom: 4 }}>
+                    Practice Settings
+                  </Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, textAlign: 'center' }}>
+                    Speed: {practiceMode.playbackSpeed}x
+                  </Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, textAlign: 'center' }}>
+                    Segment: {Math.floor(practiceMode.segmentStart)}s - {Math.floor(practiceMode.segmentEnd)}s
+                  </Text>
+                </View>
+              )}
+            </View>
+            
+            {/* Bottom: Start Button */}
+            <View style={{ alignItems: 'center' }}>
+              <TouchableOpacity
+                onPress={() => {
+                  console.log('🎬 User pressed Start Recording - beginning countdown')
+                  startCountdown()
+                  setRecordingState('countdown')
+                }}
+                style={{
+                  paddingHorizontal: 48,
+                  paddingVertical: 20,
+                  borderRadius: 32,
+                  backgroundColor: theme.colors.tint,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  elevation: 8,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.3,
+                  shadowRadius: 8,
+                }}
+              >
+                <MaterialIcons name="fiber-manual-record" size={28} color="white" />
+                <Text style={{ color: 'white', fontSize: 20, fontWeight: 'bold' }}>
+                  Start Recording
+                </Text>
+              </TouchableOpacity>
+              
+              <Text style={{ 
+                color: 'rgba(255,255,255,0.7)', 
+                fontSize: 14, 
+                marginTop: 16,
+                textAlign: 'center',
+                textShadowColor: 'rgba(0,0,0,0.8)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 2,
+              }}>
+                Position yourself in the camera preview
+              </Text>
+            </View>
+          </View>
+        )}
+        
+        {/* Countdown Overlay */}
+        {recordingState === 'countdown' && (
+          <View style={{ 
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            justifyContent: 'center', 
+            alignItems: 'center',
+            backgroundColor: 'rgba(0,0,0,0.3)'
+          }}>
+            <Text style={{
+              color: 'white',
+              fontSize: 120,
+              fontWeight: 'bold',
+              textShadowColor: 'rgba(0,0,0,0.8)',
+              textShadowOffset: { width: 0, height: 4 },
+              textShadowRadius: 8,
+            }}>
+              {countdownNumber < 8 ? countdownNumber : 'GO!'}
+            </Text>
+            
+            {/* Practice Mode Info */}
+            {practiceMode?.isActive && (
+              <View style={{
+                backgroundColor: 'rgba(0,0,0,0.8)',
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                borderRadius: 16,
+                marginTop: 24,
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.2)',
+              }}>
+                <Text style={{ color: 'white', fontSize: 14, fontWeight: '600', textAlign: 'center', marginBottom: 4 }}>
+                  Practice Mode
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, textAlign: 'center' }}>
+                  Speed: {practiceMode.playbackSpeed}x
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, textAlign: 'center' }}>
+                  Segment: {Math.floor(practiceMode.segmentStart)}s - {Math.floor(practiceMode.segmentEnd)}s
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+        
+        {/* Recording Indicator */}
+        {recordingState === 'recording' && (
+          <View style={{
+            position: 'absolute',
+            top: 60,
+            left: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(0,0,0,0.8)',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 20,
+          }}>
+            <View style={{
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              backgroundColor: isRecordingActive ? 'red' : 'orange',
+              marginRight: 8,
+            }} />
+            <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 14 }}>
+              REC {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toFixed(0).padStart(2, '0')}
+            </Text>
+          </View>
+        )}
+        
+        {/* Practice Mode Indicator with Progress */}
+        {recordingState === 'recording' && practiceMode?.isActive && (
+          <View style={{
+            position: 'absolute',
+            top: 60,
+            right: 20,
+            backgroundColor: 'rgba(0,0,0,0.8)',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.2)',
+          }}>
+            <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 12, marginBottom: 4 }}>
+              PRACTICE {practiceMode.playbackSpeed}x
+            </Text>
+            {(() => {
+              const segmentDuration = practiceMode.segmentEnd - practiceMode.segmentStart
+              const adjustedDuration = segmentDuration / (practiceMode.playbackSpeed || 1.0)
+              const progressPercent = Math.min((recordingTime / adjustedDuration) * 100, 100)
+              
+              return (
+                <View style={{
+                  width: 100,
+                  height: 3,
+                  backgroundColor: 'rgba(255,255,255,0.3)',
+                  borderRadius: 2,
+                  overflow: 'hidden',
+                }}>
+                  <View style={{
+                    height: '100%',
+                    width: `${progressPercent}%`,
+                    backgroundColor: theme.colors.tint,
+                  }} />
+                </View>
+              )
+            })()}
+          </View>
+        )}
+        
+        {/* Stop Button */}
+        {recordingState === 'recording' && (
+          <TouchableOpacity
+            onPress={stopRecording}
+            style={{
+              position: 'absolute',
+              bottom: 80,
+              alignSelf: 'center',
+              width: 60,
+              height: 60,
+              borderRadius: 30,
+              backgroundColor: 'rgba(255,255,255,0.2)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 3,
+              borderColor: 'white',
+            }}
+          >
+            <MaterialIcons name="stop" size={32} color="white" />
+          </TouchableOpacity>
+        )}
+        
+        {/* Review Screen with Bottom Drawer */}
+        {recordingState === 'review' && recordedVideo && (
+          <ReviewDrawer
+            videoUrl={videoUrl}
+            recordedVideoUri={recordedVideo.uri}
+            recordedDuration={recordedVideo.duration}
+            practiceMode={practiceMode}
+            onClose={() => {
+              // Videos are paused in ReviewDrawer before calling onClose
+              // Delete video when closing from review
+              deleteRecordedVideo().then(() => {
+                onClose()
+              })
+            }}
+            onRetake={handleRetake}
+            onSave={handleSave}
+            theme={theme}
+          />
+        )}
+        
+        {/* Close Button (during all states except review) */}
+        {(recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && (
+          <TouchableOpacity
+            onPress={async () => {
+              console.log('❌ User closing overlay')
+              
+              if (isRecordingActive) {
+                console.log('🛑 Stopping active recording')
+                await stopRecording()
+              }
+              
+              // Delete any recorded video
+              await deleteRecordedVideo()
+              
+              onClose()
+            }}
+            style={{
+              position: 'absolute',
+              top: 60,
+              left: 20,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons name="close" size={24} color="white" />
+          </TouchableOpacity>
+        )}
+      </View>
+    </Modal>
+  )
+}
+
+// Review Drawer Component - Shows reference and recorded video side by side
+function ReviewDrawer({
+  videoUrl,
+  recordedVideoUri,
+  recordedDuration,
+  practiceMode,
+  onClose,
+  onRetake,
+  onSave,
+  theme
+}: {
+  videoUrl: string
+  recordedVideoUri: string
+  recordedDuration: number
+  practiceMode?: any
+  onClose: () => void
+  onRetake: () => void
+  onSave: () => void
+  theme: any
+}) {
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isPaused, setIsPaused] = useState(true)
+  const [referenceLoaded, setReferenceLoaded] = useState(false)
+  const [recordedLoaded, setRecordedLoaded] = useState(false)
+  const referenceVideoRef = useRef<any>(null)
+  const recordedVideoRef = useRef<any>(null)
+
+  // Play both videos synchronously
+  const handlePlayPause = useCallback(() => {
+    if (isPaused) {
+      console.log('▶️ Playing both videos')
+      console.log('   Reference loaded:', referenceLoaded, 'Recorded loaded:', recordedLoaded)
+      
+      // Ensure both videos are loaded before seeking
+      if (!referenceLoaded || !recordedLoaded) {
+        console.log('⚠️ Videos not fully loaded yet')
+        return
+      }
+      
+      // Seek to correct positions
+      if (referenceVideoRef.current) {
+        const seekTime = practiceMode?.segmentStart || 0
+        referenceVideoRef.current.seek(seekTime)
+        console.log(`📹 Review Play: Reference seeking to ${seekTime}s`)
+        if (practiceMode?.isActive) {
+          console.log(`   Will play until ${practiceMode.segmentEnd}s at ${practiceMode.playbackSpeed}x speed`)
+        }
+      }
+      if (recordedVideoRef.current) {
+        recordedVideoRef.current.seek(0)
+        console.log('📹 Review Play: Recorded seeking to 0s')
+      }
+      
+      setIsPaused(false)
+      setIsPlaying(true)
+    } else {
+      console.log('⏸️ Pausing both videos')
+      setIsPaused(true)
+      setIsPlaying(false)
+    }
+  }, [isPaused, practiceMode, referenceLoaded, recordedLoaded])
+
+  // Reset to beginning
+  const handleRestart = useCallback(() => {
+    console.log('🔄 Restarting playback')
+    
+    if (referenceVideoRef.current) {
+      const seekTime = practiceMode?.segmentStart || 0
+      referenceVideoRef.current.seek(seekTime)
+      console.log(`📹 Reference restart at ${seekTime}s`)
+    }
+    if (recordedVideoRef.current) {
+      recordedVideoRef.current.seek(0)
+      console.log('📹 Recorded restart at 0s')
+    }
+    
+    setIsPaused(false)
+    setIsPlaying(true)
+  }, [practiceMode])
+  
+  // Auto-stop reference video when segment ends (practice mode)
+  const handleReferenceProgress = useCallback((data: any) => {
+    if (practiceMode?.isActive && !isPaused) {
+      const currentTime = data.currentTime
+      
+      // Stop with small tolerance (0.1s before end to account for playback delay)
+      if (currentTime >= practiceMode.segmentEnd - 0.05) {
+        console.log(`🛑 Practice segment ended (${currentTime}s >= ${practiceMode.segmentEnd}s), pausing videos`)
+        setIsPaused(true)
+        setIsPlaying(false)
+        
+        // Seek back to segment start for clean replay
+        if (referenceVideoRef.current) {
+          referenceVideoRef.current.seek(practiceMode.segmentStart)
+        }
+        if (recordedVideoRef.current) {
+          recordedVideoRef.current.seek(0)
+        }
+      }
+    }
+  }, [practiceMode, isPaused])
+
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      {/* Background - Reference Video (paused) */}
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <Video
+          source={{ uri: videoUrl }}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="cover"
+          paused={true}
+          repeat={false}
+          muted={true}
+        />
+        
+        {/* Dark overlay */}
+        <View style={{ 
+          position: 'absolute', 
+          top: 0, 
+          left: 0, 
+          right: 0, 
+          bottom: 0, 
+          backgroundColor: 'rgba(0,0,0,0.7)' 
+        }} />
+      </View>
+
+      {/* Bottom Drawer */}
+      <View style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: theme.colors.background,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingTop: 20,
+        paddingBottom: 40,
+        paddingHorizontal: 20,
+        maxHeight: SCREEN_HEIGHT * 0.75,
+      }}>
+        {/* Handle bar */}
+        <View style={{ alignItems: 'center', marginBottom: 16 }}>
+          <View style={{
+            width: 40,
+            height: 4,
+            backgroundColor: theme.colors.border,
+            borderRadius: 2,
+          }} />
+        </View>
+
+        {/* Title */}
+        <Text style={{
+          color: theme.colors.text,
+          fontSize: 20,
+          fontWeight: 'bold',
+          marginBottom: 8,
+          textAlign: 'center',
+        }}>
+          Compare Your Dance
+        </Text>
+        
+        <Text style={{
+          color: theme.colors.textDim,
+          fontSize: 14,
+          marginBottom: 20,
+          textAlign: 'center',
+        }}>
+          Review your performance side by side
+        </Text>
+
+        {/* Side-by-side videos */}
+        <View style={{
+          flexDirection: 'row',
+          height: 280,
+          gap: 12,
+          marginBottom: 20,
+        }}>
+          {/* Reference Video */}
+          <View style={{ flex: 1 }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 12,
+              fontWeight: '600',
+              marginBottom: 8,
+              textAlign: 'center',
+            }}>
+              Reference
+            </Text>
+            <View style={{
+              flex: 1,
+              borderRadius: 12,
+              overflow: 'hidden',
+              backgroundColor: '#000',
+            }}>
+              <Video
+                ref={referenceVideoRef}
+                source={{ uri: videoUrl }}
+                style={{ flex: 1 }}
+                resizeMode="cover"
+                paused={isPaused}
+                repeat={false}
+                muted={false}
+                volume={1.0}
+                rate={practiceMode?.playbackSpeed || 1.0}
+                progressUpdateInterval={100}
+                ignoreSilentSwitch="ignore"
+                playInBackground={false}
+                playWhenInactive={false}
+                onLoad={(data) => {
+                  console.log('✅ Reference video loaded in review drawer')
+                  console.log(`   Duration: ${data.duration}s`)
+                  setReferenceLoaded(true)
+                  
+                  // Seek to segment start if practice mode
+                  if (practiceMode?.isActive && referenceVideoRef.current) {
+                    const segmentStart = practiceMode.segmentStart
+                    const segmentEnd = practiceMode.segmentEnd
+                    const segmentDuration = segmentEnd - segmentStart
+                    
+                    referenceVideoRef.current.seek(segmentStart)
+                    console.log(`📹 Review onLoad: Seeking reference to segment start`)
+                    console.log(`   Segment: ${segmentStart}s - ${segmentEnd}s (${segmentDuration}s duration)`)
+                    console.log(`   Speed: ${practiceMode.playbackSpeed}x`)
+                  }
+                }}
+                onProgress={handleReferenceProgress}
+              />
+            </View>
+          </View>
+
+          {/* Recorded Video */}
+          <View style={{ flex: 1 }}>
+            <Text style={{
+              color: theme.colors.text,
+              fontSize: 12,
+              fontWeight: '600',
+              marginBottom: 8,
+              textAlign: 'center',
+            }}>
+              Your Recording
+            </Text>
+            <View style={{
+              flex: 1,
+              borderRadius: 12,
+              overflow: 'hidden',
+              backgroundColor: '#000',
+            }}>
+              <Video
+                ref={recordedVideoRef}
+                source={{ uri: recordedVideoUri }}
+                style={{ flex: 1 }}
+                resizeMode="cover"
+                paused={isPaused}
+                repeat={false}
+                muted={true}
+                onLoad={() => {
+                  console.log('✅ Recorded video loaded in review drawer')
+                  setRecordedLoaded(true)
+                }}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Playback Controls */}
+        <View style={{
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 16,
+          marginBottom: 24,
+        }}>
+          {/* Restart Button */}
+          <TouchableOpacity
+            onPress={handleRestart}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: theme.colors.tint,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons name="replay" size={24} color={theme.colors.text} />
+          </TouchableOpacity>
+
+          {/* Play/Pause Button */}
+          <TouchableOpacity
+            onPress={handlePlayPause}
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              backgroundColor: theme.colors.tint,
+              alignItems: 'center',
+              justifyContent: 'center',
+              elevation: 4,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 4,
+            }}
+          >
+            <MaterialIcons
+              name={isPaused ? 'play-arrow' : 'pause'}
+              size={32}
+              color="white"
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* Info */}
+        <View style={{
+          backgroundColor: theme.colors.palette.neutral900,
+          padding: 12,
+          borderRadius: 12,
+          marginBottom: 20,
+        }}>
+          <Text style={{ color: theme.colors.textDim, fontSize: 12, textAlign: 'center' }}>
+            ⏱️ Duration: {Math.floor(recordedDuration)}s
+            {practiceMode?.isActive && ` • ${practiceMode.playbackSpeed}x speed`}
+          </Text>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <TouchableOpacity
+            onPress={() => {
+              console.log('❌ User closing review drawer')
+              // Pause videos to release any locks (react-native-video doesn't need explicit unload)
+              setIsPaused(true)
+              
+              // Small delay to ensure videos are paused before cleanup
+              setTimeout(() => {
+                onClose()
+              }, 100)
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 16,
+              borderRadius: 12,
+              backgroundColor: theme.colors.tint,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: theme.colors.text, fontWeight: '600', fontSize: 16 }}>
+              Close
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              console.log('🔄 User retaking recording')
+              // Pause videos before retaking
+              setIsPaused(true)
+              
+              // Small delay to ensure videos are paused before cleanup
+              setTimeout(() => {
+                onRetake()
+              }, 100)
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 16,
+              borderRadius: 12,
+              backgroundColor: theme.colors.tint,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: theme.colors.text, fontWeight: '600', fontSize: 16 }}>
+              Retake
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              console.log('💾 User saving recording')
+              // Pause videos before saving
+              setIsPaused(true)
+              
+              // Small delay to ensure videos are paused
+              setTimeout(() => {
+                onSave()
+              }, 100)
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 16,
+              borderRadius: 12,
+              backgroundColor: theme.colors.tint,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: 'white', fontWeight: '600', fontSize: 16 }}>
+              Save
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  )
+}

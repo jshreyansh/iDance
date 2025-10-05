@@ -5,13 +5,15 @@ import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
-import { getFeed, likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
+import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { Icon } from '@/components/Icon'
 import { Switch } from '@/components/Toggle/Switch'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { useFeedPagination } from '@/hooks/useFeedPagination'
+import { RecordingOverlay } from '@/components/RecordingOverlay'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -37,6 +39,7 @@ export const VideoReelScreen = () => {
 
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [isUserContentMode, setIsUserContentMode] = useState(false)
   const [pausedByUser, setPausedByUser] = useState(false)
   const [muted, setMuted] = useState(true)
   const [showMuteIcon, setShowMuteIcon] = useState(false)
@@ -61,6 +64,16 @@ export const VideoReelScreen = () => {
   const userId: string | undefined = route.params?.userId
   const userName: string | undefined = route.params?.userName
   const fromScreen: string | undefined = route.params?.fromScreen
+
+  // Use pagination hook with limit=5 for VideoReelScreen (only when not in user content mode)
+  const {
+    posts: feedPosts,
+    initialLoading: feedInitialLoading,
+    loading: feedLoadingMore,
+    hasMore: feedHasMore,
+    loadInitialPosts,
+    loadMorePosts,
+  } = useFeedPagination({ limit: 5 })
 
   // Handle back navigation based on originating screen
   const handleBackNavigation = useCallback(() => {
@@ -87,6 +100,9 @@ export const VideoReelScreen = () => {
   const [currentTime, setCurrentTime] = useState(0)
   const [isSeeking, setIsSeeking] = useState(false)
   
+  // Recording overlay state
+  const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
+  
   // Track all video refs for cleanup
   const videoRefs = useRef<{ [key: string]: any }>({})
   const seekTimeout = useRef<NodeJS.Timeout | null>(null)
@@ -104,6 +120,8 @@ export const VideoReelScreen = () => {
       try {
         // If userContent is provided, use it instead of fetching feed
         if (userContent && userContent.length > 0) {
+          setIsUserContentMode(true)
+          
           const mapped: ReelItem[] = userContent
             .map((p: any) => ({
               id: p.id,
@@ -129,34 +147,9 @@ export const VideoReelScreen = () => {
             }
           }
         } else {
-          // Original feed loading logic
-          const token = await getToken()
-          const res = token ? await getFeed(token) : { data: [] }
-          
-          if (isMounted && res.data) {
-            const mapped: ReelItem[] = res.data
-              .map((p: any) => ({
-                id: p._id,
-                videoUrl: p.processedVideoURL || p.videoURL,
-                thumbnail: p.videoThumbnailUrl,
-                caption: p.highlightText,
-                user: { name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
-                likes: p.likesCount,
-              }))
-              .filter((i: ReelItem) => !!i.videoUrl)
-            
-            if (isMounted) {
-              setItems(mapped)
-              const counts: Record<string, number> = {}
-              mapped.forEach(m => { counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0 })
-              setLikeCountMap(counts)
-              
-              if (initialPostId) {
-                const idx = mapped.findIndex(i => i.id === initialPostId)
-                if (idx >= 0) setCurrentIndex(idx)
-              }
-            }
-          }
+          // Use pagination hook for feed content
+          setIsUserContentMode(false)
+          loadInitialPosts()
         }
       } catch (e) {
         console.error('VideoReelScreen: Error loading reels:', e)
@@ -171,7 +164,45 @@ export const VideoReelScreen = () => {
     return () => {
       isMounted = false
     }
-  }, [initialPostId, userContent, initialIndex, userId, userName])
+  }, [initialPostId, userContent, initialIndex, userId, userName, loadInitialPosts])
+
+  // Map feed posts to reel items when not in user content mode
+  useEffect(() => {
+    if (!isUserContentMode && feedPosts.length > 0) {
+      const mapped: ReelItem[] = feedPosts
+        .map((p: any) => ({
+          id: p._id,
+          videoUrl: p.processedVideoURL || p.videoURL,
+          thumbnail: p.videoThumbnailUrl,
+          caption: p.highlightText,
+          user: { name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
+          likes: p.likesCount,
+        }))
+        .filter((i: ReelItem) => !!i.videoUrl)
+      
+      setItems(mapped)
+      const counts: Record<string, number> = {}
+      mapped.forEach(m => { counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0 })
+      setLikeCountMap(counts)
+      
+      // Set initial index if provided
+      if (initialPostId && items.length === 0) {
+        const idx = mapped.findIndex(i => i.id === initialPostId)
+        if (idx >= 0) setCurrentIndex(idx)
+      }
+    }
+  }, [feedPosts, isUserContentMode, initialPostId])
+
+  // Load more posts when user reaches video N-2 (for smooth preloading)
+  useEffect(() => {
+    if (!isUserContentMode && !feedLoadingMore && feedHasMore) {
+      // Trigger load when user is 2 videos away from the end
+      if (currentIndex >= items.length - 2) {
+        console.log(`📹 VideoReelScreen: Loading more reels (currentIndex: ${currentIndex}, total: ${items.length})`)
+        loadMorePosts()
+      }
+    }
+  }, [currentIndex, items.length, isUserContentMode, feedLoadingMore, feedHasMore, loadMorePosts])
 
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), [])
 
@@ -379,7 +410,9 @@ export const VideoReelScreen = () => {
     <ReelCard
       key={item.id}
       item={item}
-      isActive={index === currentIndex && !pausedByUser}
+      isActive={index === currentIndex && !pausedByUser && !showRecordingOverlay}
+      showRecordingOverlay={showRecordingOverlay}
+      setShowRecordingOverlay={setShowRecordingOverlay}
       onTogglePause={() => setPausedByUser(v => !v)}
       onToggleMute={() => setMuted(v => !v)}
       muted={muted}
@@ -504,7 +537,7 @@ export const VideoReelScreen = () => {
       }}
       theme={theme}
     />
-  ), [currentIndex, pausedByUser, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
+  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
 
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
@@ -561,14 +594,36 @@ export const VideoReelScreen = () => {
           </View>
         </View>
       )}
+      
+      {/* Recording Overlay - shown instead of navigating to DanceRecord screen */}
+      <RecordingOverlay
+        visible={showRecordingOverlay}
+        videoUrl={items[currentIndex]?.videoUrl || ''}
+        initialTimestamp={currentTime}
+        practiceMode={
+          practiceOn
+            ? {
+                isActive: true,
+                segmentStart: showTrimMode ? loopStartTime : 0,
+                segmentEnd: showTrimMode ? loopEndTime : videoDuration,
+                playbackSpeed: playbackSpeed,
+                isLooping: isLooping,
+              }
+            : undefined
+        }
+        onClose={() => setShowRecordingOverlay(false)}
+        onSave={(videoUri, duration) => {
+          console.log('📹 Recording saved:', videoUri, duration)
+          // TODO: Handle save - upload to server, navigate to review, etc.
+          setShowRecordingOverlay(false)
+        }}
+      />
     </View>
   )
 }
 
-function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme }: { item: ReelItem; isActive: boolean; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any }) {
   const lastTap = useRef<number>(0)
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null)
-  const [isLongPressing, setIsLongPressing] = useState(false)
   const videoRef = useRef<any>(null)
 
   // Register/unregister video ref for cleanup
@@ -586,36 +641,22 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
   // Trim handles state
   const [isDragging, setIsDragging] = useState(false)
   const [draggingHandle, setDraggingHandle] = useState<'start' | 'end' | null>(null)
+  const [showPlayPauseIcon, setShowPlayPauseIcon] = useState(false)
   const timelineWidth = SCREEN_WIDTH - 24 // Account for margins
-
-  const handlePressIn = () => {
-    longPressTimer.current = setTimeout(() => {
-      setIsLongPressing(true)
-      onTogglePause()
-    }, 500) // 500ms for long press
-  }
-
-  const handlePressOut = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current)
-      longPressTimer.current = null
-    }
-    if (isLongPressing) {
-      setIsLongPressing(false)
-    }
-  }
 
   const handleTap = () => {
     const now = Date.now()
     if (now - lastTap.current < 250) {
+      // Double tap = like
       onLike()
     } else {
-      onToggleMute()
-      // Show mute icon briefly when muting
-      onShowMuteIcon(true)
+      // Single tap = play/pause
+      onTogglePause()
+      // Show play/pause icon briefly
+      setShowPlayPauseIcon(true)
       setTimeout(() => {
-        onShowMuteIcon(false)
-      }, 1000) // Show for 1 second
+        setShowPlayPauseIcon(false)
+      }, 600)
     }
     lastTap.current = now
   }
@@ -689,8 +730,6 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
       <Pressable
         onPress={handleTap}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       >
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -712,31 +751,32 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
             rate={playbackSpeed}
             playInBackground={false}
             playWhenInactive={false}
-            ignoreSilentSwitch={'obey'}
+            ignoreSilentSwitch="ignore"
+            volume={1.0}
             onLoad={onVideoLoad}
             onProgress={onVideoProgressWithLoop}
           />
         </View>
       </Pressable>
 
-      {/* Mute Icon Indicator */}
-      {showMuteIcon && (
+      {/* Play/Pause Icon Indicator */}
+      {showPlayPauseIcon && (
         <View style={{
           position: 'absolute',
           top: '50%',
           left: '50%',
-          transform: [{ translateX: -25 }, { translateY: -25 }],
+          transform: [{ translateX: -40 }, { translateY: -40 }],
           backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          borderRadius: 50,
-          width: 50,
-          height: 50,
+          borderRadius: 40,
+          width: 80,
+          height: 80,
           justifyContent: 'center',
           alignItems: 'center',
           zIndex: 1000,
         }}>
           <MaterialIcons 
-            name={muted ? "volume-off" : "volume-up"} 
-            size={24} 
+            name={isActive ? "pause" : "play-arrow"} 
+            size={48} 
             color="white" 
           />
         </View>
@@ -745,6 +785,27 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
       {/* Right action rail (raised a bit) - hidden in practice mode */}
       {!practiceOn && (
         <View style={{ position: 'absolute', right: 20, bottom: 120, alignItems: 'center' }}>
+          {/* Sound/Mute Button */}
+          <TouchableOpacity 
+            onPress={onToggleMute}
+            activeOpacity={0.8}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 20
+            }}
+          >
+            <MaterialIcons 
+              name={muted ? "volume-off" : "volume-up"} 
+              size={24} 
+              color="white" 
+            />
+          </TouchableOpacity>
+          
           <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
             <Icon icon="heart" size={26} color={theme.colors.palette.neutral100} />
           </TouchableOpacity>
@@ -772,6 +833,27 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
       {/* Practice mode controls - shown when practice toggle is on */}
       {practiceOn && (
         <View style={{ position: 'absolute', right: 20, bottom: 320, alignItems: 'center' }}>
+          {/* Sound/Mute button */}
+          <TouchableOpacity 
+            onPress={onToggleMute}
+            activeOpacity={0.8}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: muted ? 'rgba(0,0,0,0.6)' : theme.colors.tint,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16
+            }}
+          >
+            <MaterialIcons 
+              name={muted ? "volume-off" : "volume-up"} 
+              size={24} 
+              color="white" 
+            />
+          </TouchableOpacity>
+          
           {/* Mirror button */}
           <TouchableOpacity 
             onPress={toggleMirror}
@@ -835,42 +917,27 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
       {/* Practice Mode Video Controls and Progress Bar */}
       {practiceOn && videoDuration > 0 && (
         <View style={{ position: 'absolute', left: 12, right: 12, bottom: 60 }}>
-          {/* Video Controls */}
+          {/* Video Time Display */}
           <View style={{ 
             flexDirection: 'row', 
             alignItems: 'center', 
-            justifyContent: 'space-between',
-            marginBottom: 52
+            justifyContent: 'center',
+            marginBottom: 52,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 20,
+            alignSelf: 'center'
           }}>
-            <TouchableOpacity 
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                backgroundColor: 'rgba(0,0,0,0.6)',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-              onPress={onTogglePause}
-            >
-              <MaterialIcons 
-                name={isActive ? "pause" : "play-arrow"} 
-                size={24} 
-                color="white" 
-              />
-            </TouchableOpacity>
-            
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(currentTime)}
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
-                /
-              </Text>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(videoDuration)}
-              </Text>
-            </View>
+            <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+              {formatTime(currentTime)}
+            </Text>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
+              /
+            </Text>
+            <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+              {formatTime(videoDuration)}
+            </Text>
           </View>
 
           {/* Show normal progress bar when not in trim mode */}
@@ -1107,16 +1174,9 @@ function ReelCard({ item, isActive, onTogglePause, onLike, onBreakdown, likeCoun
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
-            // Navigate to DanceRecordScreen with current video data
-            (navigation as any).navigate('DanceRecord', {
-              videoItem: {
-                id: item.id,
-                videoUrl: item.videoUrl,
-                user: item.user,
-                caption: item.caption
-              },
-              initialTimestamp: currentTime // Pass current timestamp for reference
-            })
+            // Show recording overlay instead of navigating
+            console.log('🎬 Opening recording overlay')
+            setShowRecordingOverlay(true)
           }}
           style={{
             flexGrow: 1,

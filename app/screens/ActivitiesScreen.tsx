@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions } from 'react-native'
+import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions, FlatList, Dimensions, Modal, StyleSheet } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -23,10 +23,68 @@ import { Icon } from '@/components/Icon'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { TouchableOpacity } from 'react-native'
+import { VideoPlayer } from '@/components/VideoPlayer'
+import { ResizeMode } from 'expo-av'
+import { VideoDimensions } from '@/utils/videoHelpers'
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+
+// Helper function to get optimal modal size based on video dimensions (copied from FeedCard)
+const getVideoModalStyle = (videoDimensions?: VideoDimensions) => {
+  if (!videoDimensions) {
+    // Fallback to default modal sizing - use numeric values for consistency
+    return {
+      width: SCREEN_WIDTH * 0.9,
+      height: SCREEN_HEIGHT * 0.7,
+    }
+  }
+
+  const { width: videoWidth, height: videoHeight, orientation } = videoDimensions
+  const aspectRatio = videoWidth / videoHeight
+  
+  // Calculate modal size based on screen dimensions
+  const maxModalWidth = SCREEN_WIDTH * 0.9  // 90% of screen width
+  const maxModalHeight = SCREEN_HEIGHT * 0.8 // 80% of screen height
+  
+  let modalWidth: number
+  let modalHeight: number
+  
+  if (orientation === 'portrait') {
+    // For portrait videos, prioritize fitting within screen height
+    modalHeight = Math.min(maxModalHeight, SCREEN_HEIGHT * 0.75)
+    modalWidth = modalHeight * aspectRatio
+    
+    // Ensure width doesn't exceed screen bounds
+    if (modalWidth > maxModalWidth) {
+      modalWidth = maxModalWidth
+      modalHeight = modalWidth / aspectRatio
+    }
+  } else if (orientation === 'landscape') {
+    // For landscape videos, prioritize fitting within screen width
+    modalWidth = Math.min(maxModalWidth, SCREEN_WIDTH * 0.85)
+    modalHeight = modalWidth / aspectRatio
+    
+    // Ensure height doesn't exceed screen bounds
+    if (modalHeight > maxModalHeight) {
+      modalHeight = maxModalHeight
+      modalWidth = modalHeight * aspectRatio
+    }
+  } else {
+    // Square videos - use balanced sizing
+    const size = Math.min(maxModalWidth, maxModalHeight, SCREEN_WIDTH * 0.8)
+    modalWidth = size
+    modalHeight = size
+  }
+  
+  return {
+    width: Math.round(modalWidth),
+    height: Math.round(modalHeight),
+  }
+}
 
 export const ActivitiesScreen = () => {
-  const { width } = useWindowDimensions()
-  const isDesktop = width >= 1024
+  const windowDimensions = useWindowDimensions()
+  const isDesktop = windowDimensions.width >= 1024
   const [tab, setTab] = useState(0) // 0: Progress, 1: Activities
   const [userData, setUserData] = useState<any | null>(null)
   const [userStats, setUserStats] = useState<any | null>(null)
@@ -44,6 +102,15 @@ export const ActivitiesScreen = () => {
   const [heatmapLoading, setHeatmapLoading] = useState(false)
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
   const [profileRefreshing, setProfileRefreshing] = useState(false)
+  
+  // Video modal state (copied from FeedCard)
+  const [showVideo, setShowVideo] = useState(false)
+  const [selectedVideo, setSelectedVideo] = useState<any | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [modalVideoError, setModalVideoError] = useState(false)
+  const [modalVideoLoading, setModalVideoLoading] = useState(true)
+  
   const { logout } = useAuth()
   const { theme } = useAppTheme()
   const navigation = useNavigation()
@@ -204,9 +271,13 @@ export const ActivitiesScreen = () => {
   const handleActivityVideoPress = useCallback((activity: any) => {
     if (activity.videoUrl) {
       if (Platform.OS === 'web') {
-        // For web, we could show a modal or handle differently
-        console.log('Web video press:', activity)
-        // TODO: Implement web video modal if needed
+        // For web, show video modal (same as FeedCard)
+        setSelectedVideo(activity)
+        setShowVideo(true)
+        setModalVideoError(false)
+        setModalVideoLoading(true)
+        setPaused(false)
+        setMuted(false)
       } else {
         // Navigate to VideoReel with user's activities
         const currentIndex = filteredActivities.findIndex((item: any) => item._id === activity._id)
@@ -229,6 +300,142 @@ export const ActivitiesScreen = () => {
       }
     }
   }, [filteredActivities, userData, navigation])
+
+  // Grid card width calculation (3 columns)
+  const CARD_SPACING = 4
+  const GRID_PADDING = 10
+  const NUM_COLUMNS = 3
+  const CARD_WIDTH = (windowDimensions.width - (GRID_PADDING * 2) - (CARD_SPACING * (NUM_COLUMNS - 1))) / NUM_COLUMNS
+
+  // Render grid card (Instagram-style)
+  const renderGridCard = useCallback(({ item }: { item: any }) => {
+    // Debug logging for first item
+    if (filteredActivities.indexOf(item) === 0) {
+      console.log('First activity item:', {
+        id: item._id,
+        type: item.activityType,
+        previewImage: item.previewImage,
+        videoThumbnailUrl: item.videoThumbnailUrl,
+        thumbnail: item.thumbnail,
+      })
+    }
+    
+    // Calculate stats overlay based on activity type
+    let overlayText: string = ''
+    let overlayIcon: string = 'info'
+    
+    if (item.activityType === 'session') {
+      const duration = item.durationMinutes || item.metadata?.duration || 0
+      overlayText = `${duration}min`
+      overlayIcon = 'access-time'
+    } else if (item.activityType === 'breakdown') {
+      const steps = item.metadata?.totalSteps || item.totalSteps || 0
+      overlayText = `${steps} steps`
+      overlayIcon = 'video-library'
+    } else if (item.activityType === 'challenge') {
+      overlayText = item.metadata?.rank ? `#${item.metadata.rank}` : 'Challenge'
+      overlayIcon = 'emoji-events'
+    }
+
+    // Calculate grade/score for color coding
+    const score = item.score || item.metadata?.score
+    let gradeColor: string = theme.colors.palette.neutral500
+    if (score) {
+      if (score >= 90) gradeColor = theme.colors.palette.accent500
+      else if (score >= 80) gradeColor = theme.colors.palette.primary500
+      else if (score >= 70) gradeColor = theme.colors.palette.secondary500
+    }
+    
+    // Get thumbnail URL with fallback
+    const thumbnailUrl = item.previewImage || item.videoThumbnailUrl || item.thumbnail || 'https://placehold.co/200x200?text=Video'
+    
+    // Calculate which column this card is in (0, 1, or 2)
+    const itemIndex = filteredActivities.indexOf(item)
+    const columnIndex = itemIndex % NUM_COLUMNS
+    
+    // Add margin: no margin on left edge, half spacing between cards
+    const marginLeft = columnIndex === 0 ? 0 : CARD_SPACING / 2
+    const marginRight = columnIndex === NUM_COLUMNS - 1 ? 0 : CARD_SPACING / 2
+    
+    return (
+      <TouchableOpacity 
+        style={{ 
+          width: CARD_WIDTH, 
+          marginBottom: CARD_SPACING,
+          marginLeft,
+          marginRight,
+          borderRadius: 4,
+          overflow: 'hidden',
+          backgroundColor: theme.colors.palette.neutral800
+        }}
+        onPress={() => handleActivityVideoPress(item)}
+      >
+        <View style={{ position: 'relative' }}>
+          <AutoImage
+            source={{ uri: thumbnailUrl }}
+            fallbackSource={{ uri: 'https://placehold.co/200x200?text=Video' }}
+            style={{ 
+              width: CARD_WIDTH, 
+              height: CARD_WIDTH * 1.33, // 3:4 aspect ratio like Instagram
+              borderRadius: 4
+            }}
+            onError={(error) => {
+              console.log('Thumbnail load error for', item._id, ':', error)
+              console.log('Attempted URL:', thumbnailUrl)
+            }}
+          />
+          
+          {/* Stats Overlay - Only show if we have overlay text */}
+          {overlayText && overlayText.length > 0 && (
+            <View style={{
+              position: 'absolute',
+              top: 4,
+              left: 4,
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              paddingHorizontal: 6,
+              paddingVertical: 3,
+              borderRadius: 4,
+            }}>
+              <MaterialIcons name={overlayIcon as any} size={12} color="#fff" />
+              <Text style={{ 
+                color: '#fff', 
+                fontSize: 10, 
+                fontWeight: 'bold',
+                marginLeft: 3
+              }}>
+                {overlayText}
+              </Text>
+            </View>
+          )}
+
+          {/* Score Badge (if available) */}
+          {score !== null && score !== undefined && (
+            <View style={{
+              position: 'absolute',
+              top: 4,
+              right: 4,
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              backgroundColor: gradeColor,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}>
+              <Text style={{ 
+                color: '#fff', 
+                fontSize: 10, 
+                fontWeight: 'bold' 
+              }}>
+                {Math.round(score)}
+              </Text>
+            </View>
+          )}
+        </View>
+      </TouchableOpacity>
+    )
+  }, [handleActivityVideoPress, theme, CARD_WIDTH])
 
   // Refresh activities for current section
   const onRefresh = useCallback(async () => {
@@ -309,13 +516,14 @@ export const ActivitiesScreen = () => {
               {userData?.profile?.bio || 'Add Bio'}
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: Platform.OS === 'web' ? 8 : 12 }}>
+          <View style={{ flexDirection: 'row' }}>
             <TouchableOpacity 
               onPress={() => navigation.navigate('Profile' as never)}
               style={{ 
                 backgroundColor: theme.colors.background, 
                 borderRadius: 20, 
                 padding: Platform.OS === 'web' ? 6 : 8, 
+                marginRight: Platform.OS === 'web' ? 8 : 12,
                 elevation: 2 
               }}
             >
@@ -343,17 +551,23 @@ export const ActivitiesScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
-      <Animated.ScrollView
-        style={{ backgroundColor: theme.colors.background }}
-        contentContainerStyle={{ paddingTop:12, paddingBottom: 32 }}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
-        )}
-        scrollEventThrottle={16}
-      >
-        <Tabs tabs={["Progress", "Activities"]} current={tab} onTabPress={setTab} />
+        
+        {/* Tabs */}
+        <View style={{ paddingTop: 12 }}>
+          <Tabs tabs={["Progress", "Activities"]} current={tab} onTabPress={setTab} />
+        </View>
+
+        {/* Tab Content - Different rendering based on tab */}
         {tab === 0 ? (
+          <Animated.ScrollView
+            style={{ backgroundColor: theme.colors.background }}
+            contentContainerStyle={{ paddingTop:12, paddingBottom: 32 }}
+            onScroll={Animated.event(
+              [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+              { useNativeDriver: true }
+            )}
+            scrollEventThrottle={16}
+          >
           <View style ={{paddingHorizontal:10 ,paddingTop:2}}>
             {/* Weekly Activity Heatmap */}
             <WeeklyActivityHeatmap 
@@ -452,9 +666,12 @@ export const ActivitiesScreen = () => {
               />
             </View> */}
           </View>
+          </Animated.ScrollView>
         ) : (
-          <View style={{ flex: 1, paddingHorizontal: 10 }}>
+          // Activities Tab - Using FlatList directly (not in ScrollView)
+          <View style={{ flex: 1 }}>
             {/* Activity Summary - Clickable Tabs */}
+            <View style={{ paddingHorizontal: 10, paddingTop: 12 }}>
             {activityCounts && (
               <View style={{ 
                 flexDirection: 'row', 
@@ -477,14 +694,14 @@ export const ActivitiesScreen = () => {
                     size={24} 
                     color={selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim} 
                   />
-                  <Text style={{ 
+                  {/* <Text style={{ 
                     color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
                     {activityCounts.all}
-                  </Text>
+                  </Text> */}
                   <Text style={{ 
                     color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim, 
                     fontSize: 12 
@@ -508,14 +725,14 @@ export const ActivitiesScreen = () => {
                     size={24} 
                     color={selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim} 
                   />
-                  <Text style={{ 
+                  {/* <Text style={{ 
                     color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
                     {activityCounts.activities}
-                  </Text>
+                  </Text> */}
                   <Text style={{ 
                     color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim, 
                     fontSize: 12 
@@ -539,14 +756,14 @@ export const ActivitiesScreen = () => {
                     size={24} 
                     color={selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim} 
                   />
-                  <Text style={{ 
+                  {/* <Text style={{ 
                     color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
                     fontSize: 16, 
                     marginTop: 4 
                   }}>
                     {activityCounts.breakdowns}
-                  </Text>
+                  </Text> */}
                   <Text style={{ 
                     color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim, 
                     fontSize: 12 
@@ -555,7 +772,8 @@ export const ActivitiesScreen = () => {
                   </Text>
                 </TouchableOpacity>
                 
-                <TouchableOpacity 
+                {/* Challenge Tab - Commented out as requested */}
+                {/* <TouchableOpacity 
                   style={{ 
                     alignItems: 'center', 
                     flex: 1,
@@ -584,11 +802,13 @@ export const ActivitiesScreen = () => {
                   }}>
                     Challenges
                   </Text>
-                </TouchableOpacity>
+                </TouchableOpacity> */}
               </View>
             )}
+            </View>
             
             {/* Header with Filter Info */}
+            <View style={{ paddingHorizontal: 10 }}>
             {filteredActivities.length > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.text }}>
@@ -608,6 +828,8 @@ export const ActivitiesScreen = () => {
             {historyError && (
               <Text style={{ color: 'red', marginBottom: 16 }}>{historyError}</Text>
             )}
+            </View>
+            
             {!historyLoading && !historyError && filteredActivities.length === 0 && (
               <View style={{ alignItems: 'center', paddingVertical: 40 }}>
                 <MaterialIcons name="inbox" size={48} color={theme.colors.textDim} />
@@ -625,11 +847,20 @@ export const ActivitiesScreen = () => {
               </View>
             )}
             
-            {/* Activities List with ScrollView for Pagination */}
-            <View style={{ flex: 1 }}>
-              <ScrollView 
-                style={{ flex: 1 }}
-                contentContainerStyle={{ paddingBottom: 20 }}
+            {/* Activities Grid (Instagram-style) - FlatList without ScrollView wrapper */}
+            {filteredActivities.length > 0 && (
+              <FlatList
+                data={filteredActivities}
+                renderItem={renderGridCard}
+                keyExtractor={(item) => item._id}
+                numColumns={NUM_COLUMNS}
+                columnWrapperStyle={{ 
+                  paddingHorizontal: GRID_PADDING
+                }}
+                contentContainerStyle={{ 
+                  paddingBottom: 20,
+                  paddingTop: 8
+                }}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                   <RefreshControl
@@ -639,82 +870,160 @@ export const ActivitiesScreen = () => {
                     tintColor={theme.colors.tint}
                   />
                 }
-                onScroll={({ nativeEvent }: any) => {
-                  const { layoutMeasurement, contentOffset, contentSize } = nativeEvent
-                  const paddingToBottom = 20
-                  if (layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom) {
-                    loadMoreActivities()
-                  }
-                }}
-                scrollEventThrottle={400}
-              >
-                {filteredActivities.map((activity: any) => {
-                  switch (activity.activityType) {
-                    case 'session':
-                      return (
-                        <SessionActivityCard
-                          key={activity._id}
-                          activity={activity}
-                          onPress={() => handleActivityVideoPress(activity)}
-                        />
-                      )
-                    case 'breakdown':
-                      return (
-                        <BreakdownActivityCard
-                          key={activity._id}
-                          activity={activity}
-                          onPress={() => handleActivityVideoPress(activity)}
-                        />
-                      )
-                    // case 'challenge':
-                    //   return (
-                    //     <ChallengeActivityCard
-                    //       key={activity._id}
-                    //       activity={activity}
-                    //       onPress={() => handleActivityVideoPress(activity)}
-                    //     />
-                    //   )
-                    default:
-                      return null
-                  }
-                })}
-                
-                {/* Loading More Indicator */}
-                {hasMore && filteredActivities.length > 0 && (
-                  <View style={{ 
-                    alignItems: 'center', 
-                    paddingVertical: 16,
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 8
-                  }}>
-                    <ActivityIndicator size="small" color={theme.colors.tint} />
-                    <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
-                      Loading more...
-                    </Text>
+                onEndReached={loadMoreActivities}
+                onEndReachedThreshold={0.5}
+                ListFooterComponent={() => (
+                  <>
+                    {/* Loading More Indicator */}
+                    {hasMore && filteredActivities.length > 0 && (
+                      <View style={{ 
+                        alignItems: 'center', 
+                        paddingVertical: 16,
+                        flexDirection: 'row',
+                        justifyContent: 'center'
+                      }}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} />
+                        <Text style={{ color: theme.colors.textDim, fontSize: 14, marginLeft: 8 }}>
+                          Loading more...
+                        </Text>
+                      </View>
+                    )}
+                    
+                    {/* End of List Indicator */}
+                    {!hasMore && filteredActivities.length > 0 && (
+                      <View style={{ 
+                        alignItems: 'center', 
+                        paddingVertical: 16,
+                        borderTopWidth: 1,
+                        borderTopColor: theme.colors.border,
+                        marginTop: 8
+                      }}>
+                        <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
+                          You've reached the end
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                )}
+                ListHeaderComponent={() => (
+                  <View style={{ paddingHorizontal: 10 }}>
+                    {historyLoading && (
+                      <Text preset="subheading">Loading activities...</Text>
+                    )}
+                    {historyError && (
+                      <Text style={{ color: 'red', marginBottom: 16 }}>{historyError}</Text>
+                    )}
                   </View>
                 )}
-                
-                {/* End of List Indicator */}
-                {!hasMore && filteredActivities.length > 0 && (
-                  <View style={{ 
-                    alignItems: 'center', 
-                    paddingVertical: 16,
-                    borderTopWidth: 1,
-                    borderTopColor: theme.colors.border,
-                    marginTop: 8
-                  }}>
-                    <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>
-                      You've reached the end
-                    </Text>
-                  </View>
-                )}
-              </ScrollView>
-            </View>
+              />
+            )}
           </View>
         )}
 
-      </Animated.ScrollView>
+        {/* Video Modal - Same as FeedCard */}
+        <Modal visible={showVideo} animationType="slide" transparent={true} onRequestClose={() => setShowVideo(false)}>
+          <View style={styles.videoModalOverlay}>
+            <View style={[styles.videoModalContent, getVideoModalStyle(selectedVideo?.videoDimensions)]}>
+              <TouchableOpacity style={styles.videoModalClose} onPress={() => setShowVideo(false)}>
+                <Icon icon="x" size={28} color="#fff" />
+              </TouchableOpacity>
+              
+              {modalVideoError ? (
+                <View style={styles.videoErrorContainer}>
+                  <Icon icon="view" size={48} color="#fff" />
+                  <Text style={styles.videoErrorText}>Video not available</Text>
+                </View>
+              ) : (
+                <>
+                  <VideoPlayer
+                    videoUrl={selectedVideo?.videoUrl || ''}
+                    videoDimensions={selectedVideo?.videoDimensions}
+                    style={styles.videoPlayer}
+                    autoPlay={!paused}
+                    muted={muted}
+                    controls={true}
+                    resizeMode={ResizeMode.CONTAIN}
+                    onError={() => setModalVideoError(true)}
+                    onLoad={() => setModalVideoLoading(false)}
+                    onDimensionsDetected={(detected) => {
+                      console.log('Modal video dimensions detected:', detected)
+                    }}
+                  />
+                  {modalVideoLoading && (
+                    <View style={styles.modalVideoLoading}>
+                      <ActivityIndicator size="large" color="#fff" />
+                      <Text style={styles.modalLoadingText}>Loading video...</Text>
+                    </View>
+                  )}
+                </>
+              )}
+            </View>
+          </View>
+        </Modal>
     </View>
   )
-} 
+}
+
+// Video modal styles (copied from FeedCard)
+const styles = StyleSheet.create({
+  videoModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20, // Add padding for mobile experience
+  },
+  videoModalContent: {
+    // Dynamic width and height will be applied via getVideoModalStyle
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+    backgroundColor: '#000',
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  videoModalClose: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoPlayer: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+  },
+  videoErrorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  videoErrorText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+  },
+  modalVideoLoading: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -50,
+    marginTop: -50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalLoadingText: {
+    color: '#fff',
+    marginTop: 8,
+    fontSize: 14,
+  },
+}) 
