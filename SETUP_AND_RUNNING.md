@@ -1,3 +1,20 @@
+TO install in device physical iphone 
+npx expo run:ios --device
+it will download the build 
+then you have to open and run it , add url that comes with the qr will look. like this 
+exp+dansync://expo-development-client/?url=http%3A%2F%2F192.168.5.109%3A8081
+
+to run on emutlator 
+npm expo run:ios
+
+if installed already as build 
+npm start 
+then i(ios) , w(web) , a(android) 
+
+
+
+
+
 # iDance - Setup and Running Guide
 
 This guide covers how to set up and run the iDance React Native app on emulators, web, and physical devices.
