@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Screen } from '@/components/Screen'
 import { Header } from '@/components/Header'
 import { Text } from '@/components/Text'
+import { VoiceButton } from '@/components/VoiceButton'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 
@@ -1309,6 +1310,9 @@ export function AppLearningPlaygroundScreen() {
             </Animated.View>
           </GestureHandlerRootView>
         </Modal>
+
+        {/* Voice AI Button */}
+        <VoiceButton position="top-right" />
       </Screen>
     )
   }

@@ -7,6 +7,10 @@ export interface ConfigBaseProps {
     androidClientId: string
     webClientId: string
   }
+  vapi: {
+    apiKey: string
+    assistantId: string
+  }
 }
 
 export type PersistNavigationConfig = ConfigBaseProps["persistNavigation"]
@@ -34,6 +38,14 @@ const BaseConfig: ConfigBaseProps = {
     iosClientId: "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
     androidClientId: "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com", // Usually same for Expo
     webClientId: "712625744126-al2uqdtj2j200sf04f77gp47tj8v57kk.apps.googleusercontent.com", // Web-specific client ID
+  },
+
+  /**
+   * Vapi Voice AI configuration
+   */
+  vapi: {
+    apiKey: process.env.EXPO_PUBLIC_VAPI_API_KEY || "",
+    assistantId: process.env.EXPO_PUBLIC_VAPI_ASSISTANT_ID || "",
   },
 }
 

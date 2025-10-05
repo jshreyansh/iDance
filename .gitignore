@@ -83,6 +83,7 @@ npm-debug.*
 *.orig.*
 web-build/
 dist/
+.env.local
 
 # Configurations
 !env.js
