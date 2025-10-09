@@ -86,7 +86,7 @@ function SwitchInput(props: SwitchInputProps) {
   )
 
   const offBackgroundColor = [
-    disabled && colors.palette.neutral400,
+    disabled && colors.tint + 'CC',
     status === "error" && colors.errorBackground,
     colors.palette.neutral300,
   ].filter(Boolean)[0]

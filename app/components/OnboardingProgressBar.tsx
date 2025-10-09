@@ -63,7 +63,7 @@ export function OnboardingProgressBar({
       </View>
 
       {/* AI tuning hint */}
-      <View style={$nudgeContainer}>
+      {/* <View style={$nudgeContainer}>
         <View style={$aiHintContainer}>
           <MaterialIcons name="smart-toy" size={16} color={colors.textDim} />
           <Text 
@@ -73,7 +73,7 @@ export function OnboardingProgressBar({
             AI is tuning your studio with this info
           </Text>
         </View>
-      </View>
+      </View> */}
     </View>
   )
 }

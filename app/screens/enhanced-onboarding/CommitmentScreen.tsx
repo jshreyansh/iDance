@@ -224,9 +224,9 @@ export function CommitmentScreen({
             style={({ pressed }) => [
               $commitButton,
               {
-                backgroundColor: colors.tint,
+                backgroundColor: colors.palette.neutral900,
                 opacity: isCommitted ? 0.7 : 1,
-                shadowColor: colors.tint,
+                shadowColor: colors.palette.neutral900,
                 shadowOffset: { width: 0, height: 12 },
                 shadowOpacity: 0.4,
                 shadowRadius: 20,

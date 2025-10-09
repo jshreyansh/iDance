@@ -67,9 +67,9 @@ export function ObstacleIdentificationScreen({
     }
     if (selectedCount === 0) return ""
     if (selectedCount === 1) {
-      return "We've got you covered! Everyone faces challenges 💪"
+      return "We've got you covered! Everyone faces challenges"
     }
-    return `No worries! We'll help you overcome these ${selectedCount} challenges together ✨`
+    return `No worries! We'll help you overcome these ${selectedCount} challenges together`
   }
 
   return (
@@ -77,18 +77,18 @@ export function ObstacleIdentificationScreen({
       {/* Header */}
       <Animated.View style={[headerStyle, $headerContainer]}>
         <Text 
-          size="lg" 
+          size="xl" 
           weight="bold" 
           style={[$question, { color: colors.text }]}
         >
           What usually makes it hard for you to dance more?
         </Text>
-        <Text 
+        {/* <Text 
           size="xs" 
           style={[$subtitle, { color: colors.textDim }]}
         >
           No stress, everyone has these challenges. We'll help you break through.
-        </Text>
+        </Text> */}
       </Animated.View>
 
       {/* Obstacles List */}
@@ -124,19 +124,12 @@ export function ObstacleIdentificationScreen({
                     $obstacleCard,
                     isNoneOption && $noneCard,
                     {
-                      backgroundColor: isSelected 
-                        ? `${obstacle.color}15` 
-                        : colors.palette.neutral100,
+                      backgroundColor: colors.palette.neutral100,
                       borderColor: isSelected 
-                        ? obstacle.color 
+                        ? colors.tint 
                         : colors.border,
                       borderWidth: isSelected ? 2 : 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
-                      shadowColor: isSelected ? obstacle.color : colors.palette.neutral400,
-                      shadowOffset: { width: 0, height: isSelected ? 6 : 3 },
-                      shadowOpacity: isSelected ? 0.25 : 0.1,
-                      shadowRadius: isSelected ? 12 : 6,
-                      elevation: isSelected ? 6 : 3,
                     }
                   ]}
                 >
@@ -144,7 +137,7 @@ export function ObstacleIdentificationScreen({
                     {/* Emoji */}
                     <View style={[
                       $emojiContainer,
-                      { backgroundColor: isSelected ? `${obstacle.color}20` : colors.palette.neutral200 }
+                      { backgroundColor: colors.palette.neutral200 }
                     ]}>
                       {obstacle.emoji && (
                         <Text size="md" style={$emoji}>{obstacle.emoji}</Text>
@@ -153,7 +146,7 @@ export function ObstacleIdentificationScreen({
                         <MaterialIcons 
                           name={obstacle.icon as any} 
                           size={20} 
-                          color={isSelected ? obstacle.color : colors.textDim}
+                          color={colors.textDim}
                         />
                       )}
                     </View>
@@ -165,7 +158,7 @@ export function ObstacleIdentificationScreen({
                         weight="bold" 
                         style={[
                           $obstacleTitle, 
-                          { color: isSelected ? obstacle.color : colors.text }
+                          { color: colors.text }
                         ]}
                       >
                         {obstacle.label}
@@ -183,7 +176,7 @@ export function ObstacleIdentificationScreen({
 
                     {/* Selection Indicator */}
                     {isSelected && (
-                      <View style={[$selectedIndicator, { backgroundColor: obstacle.color }]}>
+                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
                         <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
                           ✓
                         </Text>
@@ -219,9 +212,9 @@ export function ObstacleIdentificationScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: canProceed ? colors.tint : colors.palette.neutral300,
+              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.tint : 'transparent',
+              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
               shadowOffset: { width: 0, height: 6 },
               shadowOpacity: canProceed ? 0.3 : 0,
               shadowRadius: 12,
@@ -246,14 +239,15 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
+  alignItems: 'flex-start',
   marginBottom: 24,
   paddingHorizontal: 4,
 }
 
 const $question: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 12,
-  lineHeight: 32,
+  lineHeight: 40,
   letterSpacing: -0.3,
 }
 

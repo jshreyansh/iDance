@@ -540,7 +540,11 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   ]
 
   return (
-    <Screen preset="scroll" safeAreaEdges={["top"]}>
+    <Screen 
+      preset="scroll" 
+      safeAreaEdges={["top"]}
+      contentContainerStyle={{ paddingBottom: 100 }}
+    >
       {/* Screen Loading Modal */}
       <Modal
         visible={screenLoading}
@@ -658,7 +662,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
             </View>
 
             {/* Difficulty Selection */}
-            <View style={themed($difficultySection)}>
+            {/* <View style={themed($difficultySection)}>
               <Text preset="subheading" text="Tell us your level so we can tune the studio for you." style={themed($difficultyLabel)} />
               <View style={themed($difficultyOptions)}>
                 {difficultyOptions.map((option) => (
@@ -674,7 +678,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
                   </TouchableOpacity>
                 ))}
               </View>
-            </View>
+            </View> */}
 
             {/* CTA Button */}
             <View style={themed($ctaContainer)}>
@@ -687,7 +691,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
                 RightAccessory={loading ? () => (
                   <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
                 ) : () => (
-                  <MaterialIcons name="arrow-forward" size={16} color="white" style={{ marginLeft: 8 }} />
+                  <MaterialIcons name="arrow-forward" size={1} color="white" style={{ marginLeft: 8 }} />
                 )}
               />
             </View>
@@ -995,7 +999,7 @@ const $ctaSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $ctaButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: colors.tint,
+  backgroundColor: colors.palette.neutral900,
   paddingVertical: spacing.sm,
   paddingHorizontal: spacing.xl,
   borderRadius: 12,
@@ -1457,8 +1461,8 @@ const $mainCardContainer: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   backgroundColor: colors.background,
   borderRadius: 16,
   borderWidth: 1,
-  borderColor: colors.border,
-  padding: spacing.lg,
+  borderColor: 'transparent',
+  
   marginBottom: spacing.lg,
 })
 

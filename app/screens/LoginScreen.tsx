@@ -445,7 +445,7 @@ const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.xxs,
   paddingVertical: spacing.md,
   borderRadius: 12,
-  backgroundColor: colors.tint,
+  backgroundColor: colors.palette.neutral900,
   shadowColor: colors.tint,
   shadowOffset: { width: 0, height: 4 },
   shadowOpacity: 0.3,

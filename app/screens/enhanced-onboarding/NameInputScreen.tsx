@@ -77,7 +77,7 @@ export function NameInputScreen({
           <MaterialIcons name="person" size={48} color={colors.tint} />
         </View>
         <Text 
-          size="xl" 
+          size="xxl" 
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
@@ -123,9 +123,9 @@ export function NameInputScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: canProceed ? colors.tint : colors.palette.neutral300,
+              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.tint : 'transparent',
+              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
               shadowOffset: { width: 0, height: 6 },
               shadowOpacity: canProceed ? 0.3 : 0,
               shadowRadius: 12,
@@ -150,7 +150,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'center',
+  alignItems: 'flex-start',
   marginBottom: 24,
   paddingHorizontal: 4,
 }
@@ -163,9 +163,9 @@ const $iconContainer: ViewStyle = {
 }
 
 const $title: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 12,
-  lineHeight: 36,
+  lineHeight: 44,
   letterSpacing: -0.3,
 }
 

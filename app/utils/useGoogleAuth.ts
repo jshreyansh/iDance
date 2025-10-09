@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, useEffect } from "react"
 import * as Google from "expo-auth-session/providers/google"
+import { ResponseType, exchangeCodeAsync } from "expo-auth-session"
 import * as WebBrowser from "expo-web-browser"
 import { Platform, Alert } from "react-native"
 import Config from "@/config"
@@ -78,22 +79,11 @@ export const useGoogleAuth = () => {
   const { setAuthToken, setAuthEmail, setIsGoogleUser, setUser } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
 
-  // Use standard Google auth configuration
-  const [request, response, promptAsync] = Google.useAuthRequest({
+  // Use IdToken auth request for iOS (gets tokens directly)
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     iosClientId: Config.googleAuth.iosClientId,
     androidClientId: Config.googleAuth.androidClientId,
     webClientId: Config.googleAuth.webClientId,
-    scopes: [
-      "openid",
-      "profile", 
-      "email",
-    ],
-    // Add redirect URI for production
-    redirectUri: Platform.OS === 'web' 
-      ? (__DEV__ 
-          ? 'http://localhost:8081' 
-          : 'https://androidbuild.d27rf5148zvtld.amplifyapp.com')
-      : undefined,
     // Extended scopes (add back after adding test users):
     // "https://www.googleapis.com/auth/user.birthday.read",
     // "https://www.googleapis.com/auth/user.gender.read", 
@@ -112,16 +102,19 @@ export const useGoogleAuth = () => {
 
   // Log when request is ready
   useEffect(() => {
-    if (request) {
+    if (request && promptAsync) {
       console.log('✅ Google auth request is ready')
       console.log('🔍 Request object:', {
-        type: typeof request,
-        hasPromptAsync: typeof request.promptAsync === 'function',
+        hasRequest: !!request,
+        hasPromptAsync: typeof promptAsync === 'function',
       })
     } else {
-      console.log('⏳ Google auth request is loading...')
+      console.log('⏳ Google auth request is loading...', {
+        hasRequest: !!request,
+        hasPromptAsync: !!promptAsync
+      })
     }
-  }, [request])
+  }, [request, promptAsync])
 
   const handleGoogleSignIn = useCallback(async (): Promise<GoogleAuthResponse> => {
     setIsLoading(true)
@@ -219,25 +212,79 @@ export const useGoogleAuth = () => {
       } else {
         // Mobile flow (use standard Expo Google auth)
         console.log('📱 Using Expo Google auth for mobile')
+        
+        // Check if request and promptAsync are ready
+        if (!request || !promptAsync) {
+          console.log('⚠️ Google auth not ready yet:', {
+            hasRequest: !!request,
+            hasPromptAsync: !!promptAsync
+          })
+          return { success: false, error: 'Google authentication is loading. Please wait a moment and try again.' }
+        }
+        
         try {
+          console.log('📲 Calling promptAsync...')
           const result = await promptAsync()
           console.log('🔍 Mobile auth result:', result)
           
-          if (result.type === 'success' && result.authentication) {
-            const { authentication } = result
+          if (result.type === 'success') {
             console.log('✅ Mobile Google Sign-In successful!')
+            console.log('🔍 Result params:', result.params)
             
-            // Send tokens to backend
-            console.log('🔍 Mobile tokens:', {
-              hasIdToken: !!authentication.idToken,
-              hasAccessToken: !!authentication.accessToken,
-              idTokenStarts: authentication.idToken?.substring(0, 20),
-              accessTokenStarts: authentication.accessToken?.substring(0, 20),
-            })
+            // Check if we got id_token directly
+            let idToken = result.params?.id_token
             
+            // If no id_token, we got a code - exchange it for tokens using Expo's helper
+            if (!idToken && result.params?.code && request) {
+              const code = result.params.code
+              console.log('🔄 Got authorization code, exchanging for tokens...')
+              console.log('📝 Code:', code.substring(0, 20) + '...')
+              
+              try {
+                // Use Expo's exchangeCodeAsync which handles PKCE automatically
+                const tokenResponse = await exchangeCodeAsync(
+                  {
+                    clientId: Config.googleAuth.iosClientId,
+                    code: code,
+                    redirectUri: 'com.shreyansh.imove:/oauthredirect',
+                    extraParams: {
+                      code_verifier: request.codeVerifier || '',
+                    },
+                  },
+                  {
+                    tokenEndpoint: 'https://oauth2.googleapis.com/token',
+                  }
+                )
+                
+                console.log('✅ Token exchange response:', {
+                  hasIdToken: !!tokenResponse.idToken,
+                  hasAccessToken: !!tokenResponse.accessToken,
+                })
+                
+                if (tokenResponse.idToken) {
+                  idToken = tokenResponse.idToken
+                  console.log('✅ Got ID token from code exchange')
+                } else {
+                  console.error('❌ No ID token in exchange response')
+                  return { success: false, error: 'Failed to get ID token from code exchange' }
+                }
+              } catch (exchangeError: any) {
+                console.error('❌ Code exchange error:', exchangeError)
+                return { success: false, error: `Failed to exchange authorization code: ${exchangeError.message}` }
+              }
+            }
+            
+            if (!idToken) {
+              console.error('❌ No ID token available')
+              return { success: false, error: 'No ID token received from Google' }
+            }
+            
+            console.log('✅ Got ID token:', idToken.substring(0, 20) + '...')
+            
+            // Send ID token to backend
             const response = await googleLogin({
-              idToken: authentication.idToken || authentication.accessToken,
-              accessToken: authentication.accessToken || "",
+              idToken: idToken,
+              accessToken: result.params?.access_token || "",
             })
             
             if (response.access_token) {
@@ -297,7 +344,7 @@ export const useGoogleAuth = () => {
     } finally {
       setIsLoading(false)
     }
-  }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+  }, [request, promptAsync, setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
 
   // Test function to debug Google configuration
   const testGoogleConfig = useCallback(async () => {

@@ -536,7 +536,7 @@ const $overlayVideo: ThemedStyle<ViewStyle> = () => ({
   left: 0,
   right: 0,
   bottom: 0,
-  opacity: 0.1, // 30% opacity
+  opacity: 0.7, // 30% opacity
 })
 
 const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({

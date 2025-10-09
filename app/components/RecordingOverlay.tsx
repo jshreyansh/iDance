@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { View, Text, TouchableOpacity, Dimensions, StatusBar, Alert, Modal } from 'react-native'
+import { View, Text, TouchableOpacity, Dimensions, StatusBar, Alert, Modal, ActivityIndicator, Linking, Platform } from 'react-native'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
 import { Camera as VisionCamera, useCameraDevice, useCameraPermission, useCameraFormat } from 'react-native-vision-camera'
 import * as FileSystem from 'expo-file-system'
+import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore } from '@/infra/api/endpoints/video.api'
+import { BlurView } from 'expo-blur'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -51,6 +53,8 @@ export function RecordingOverlay({
   const [referenceVideoLoaded, setReferenceVideoLoaded] = useState<boolean>(false)
   const [referenceVideoSeeked, setReferenceVideoSeeked] = useState<boolean>(false)
   const [referenceVideoPaused, setReferenceVideoPaused] = useState<boolean>(true)
+  const [loadingTimeout, setLoadingTimeout] = useState<boolean>(false)
+  const [loadingStatus, setLoadingStatus] = useState<string>('Initializing...')
   
   // Vision Camera setup
   const { hasPermission: visionCameraPermission, requestPermission: requestVisionCameraPermission } = useCameraPermission()
@@ -64,6 +68,8 @@ export function RecordingOverlay({
   const countdownTimer = useRef<NodeJS.Timeout | null>(null)
   const cameraReadyRef = useRef<boolean>(false)
   const isStartingRecording = useRef<boolean>(false)
+  const loadingTimeoutTimer = useRef<NodeJS.Timeout | null>(null)
+  const seekAttemptTimer = useRef<NodeJS.Timeout | null>(null)
   
   // Sync cameraReady state with ref
   useEffect(() => {
@@ -72,12 +78,31 @@ export function RecordingOverlay({
   
   // State machine: Transition from LOADING to PREVIEW when prerequisites are met
   useEffect(() => {
-    if (recordingState === 'loading' && cameraReady && referenceVideoLoaded && referenceVideoSeeked) {
-      console.log('✅ All prerequisites met - transitioning to PREVIEW state')
-      console.log('   Camera ready:', cameraReady)
-      console.log('   Video loaded:', referenceVideoLoaded)
-      console.log('   Video seeked:', referenceVideoSeeked)
-      setRecordingState('preview')
+    if (recordingState === 'loading') {
+      // Update loading status based on what's ready
+      if (!cameraReady) {
+        setLoadingStatus('Preparing camera...')
+      } else if (!referenceVideoLoaded) {
+        setLoadingStatus('Loading video...')
+      } else if (!referenceVideoSeeked) {
+        setLoadingStatus('Preparing video...')
+      }
+      
+      // Transition to preview when all ready
+      if (cameraReady && referenceVideoLoaded && referenceVideoSeeked) {
+        console.log('✅ All prerequisites met - transitioning to PREVIEW state')
+        console.log('   Camera ready:', cameraReady)
+        console.log('   Video loaded:', referenceVideoLoaded)
+        console.log('   Video seeked:', referenceVideoSeeked)
+        
+        // Clear loading timeout
+        if (loadingTimeoutTimer.current) {
+          clearTimeout(loadingTimeoutTimer.current)
+          loadingTimeoutTimer.current = null
+        }
+        
+        setRecordingState('preview')
+      }
     }
   }, [recordingState, cameraReady, referenceVideoLoaded, referenceVideoSeeked])
   
@@ -224,8 +249,17 @@ export function RecordingOverlay({
       setCameraReady(false)
       setReferenceVideoLoaded(false)
       setReferenceVideoSeeked(false)
+      setLoadingTimeout(false)
+      setLoadingStatus('Initializing...')
       cameraReadyRef.current = false
       console.log('⏳ Waiting for camera and video to be ready...')
+      
+      // Set 5-second initial timeout for loading state
+      loadingTimeoutTimer.current = setTimeout(() => {
+        console.log('⚠️ Loading timeout reached after 5 seconds')
+        setLoadingTimeout(true)
+        setLoadingStatus('Taking longer than usual...')
+      }, 5000)
     }
     
     setupCamera()
@@ -246,6 +280,14 @@ export function RecordingOverlay({
     if (countdownTimer.current) {
       clearInterval(countdownTimer.current)
       countdownTimer.current = null
+    }
+    if (loadingTimeoutTimer.current) {
+      clearTimeout(loadingTimeoutTimer.current)
+      loadingTimeoutTimer.current = null
+    }
+    if (seekAttemptTimer.current) {
+      clearTimeout(seekAttemptTimer.current)
+      seekAttemptTimer.current = null
     }
     
     // Reset all state
@@ -523,20 +565,46 @@ export function RecordingOverlay({
               console.log('📹 Reference video loaded, duration:', data.duration)
               setReferenceVideoLoaded(true)
               
-              // Seek to correct position during loading or preview
-              if ((recordingState === 'loading' || recordingState === 'preview') && referenceVideoRef.current) {
+              // Seek to correct position with retry mechanism
+              if (referenceVideoRef.current) {
                 const seekTime = practiceMode?.isActive 
                   ? practiceMode.segmentStart 
                   : (initialTimestamp || 0)
                 
                 console.log(`📹 Seeking to ${seekTime}s (practice: ${practiceMode?.isActive})`)
-                referenceVideoRef.current.seek(seekTime)
                 
-                // Mark as seeked after a small delay
-                setTimeout(() => {
-                  setReferenceVideoSeeked(true)
-                  console.log('✅ Reference video seeked to correct position')
-                }, 300)
+                // Attempt seek with longer delay for first load
+                const attemptSeek = (attempt: number = 1) => {
+                  if (referenceVideoRef.current) {
+                    referenceVideoRef.current.seek(seekTime)
+                    
+                    // Use progressively longer delays to handle cold start
+                    const delay = attempt === 1 ? 800 : 1500
+                    
+                    if (seekAttemptTimer.current) {
+                      clearTimeout(seekAttemptTimer.current)
+                    }
+                    
+                    seekAttemptTimer.current = setTimeout(() => {
+                      console.log(`✅ Reference video seek attempt ${attempt} completed`)
+                      setReferenceVideoSeeked(true)
+                      seekAttemptTimer.current = null
+                    }, delay)
+                  }
+                }
+                
+                attemptSeek(1)
+              }
+            }}
+            onSeek={(data) => {
+              // Confirm seek was successful
+              console.log(`✅ Video seek confirmed at ${data.currentTime}s`)
+              setReferenceVideoSeeked(true)
+              
+              // Clear any pending seek timer since we got confirmation
+              if (seekAttemptTimer.current) {
+                clearTimeout(seekAttemptTimer.current)
+                seekAttemptTimer.current = null
               }
             }}
             onProgress={(data) => {
@@ -617,17 +685,107 @@ export function RecordingOverlay({
               alignItems: 'center',
               borderWidth: 1,
               borderColor: 'rgba(255,255,255,0.2)',
+              maxWidth: SCREEN_WIDTH - 80,
             }}>
-              <MaterialIcons name="hourglass-empty" size={48} color="white" />
-              <Text style={{ color: 'white', fontSize: 18, fontWeight: '600', marginTop: 16, marginBottom: 8 }}>
-                Preparing...
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, textAlign: 'center' }}>
-                {!cameraReady && !referenceVideoLoaded && 'Loading camera and video...'}
-                {cameraReady && !referenceVideoLoaded && 'Loading video...'}
-                {!cameraReady && referenceVideoLoaded && 'Initializing camera...'}
-                {cameraReady && referenceVideoLoaded && !referenceVideoSeeked && 'Positioning video...'}
-              </Text>
+              {!loadingTimeout ? (
+                <>
+                  <ActivityIndicator size="large" color="white" />
+                  <Text style={{ color: 'white', fontSize: 18, fontWeight: '600', marginTop: 16, marginBottom: 8 }}>
+                    Preparing...
+                  </Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, textAlign: 'center' }}>
+                    {loadingStatus}
+                  </Text>
+                  
+                  {/* Progress indicators */}
+                  <View style={{ marginTop: 16, width: '100%', gap: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <MaterialIcons 
+                        name={cameraReady ? "check-circle" : "radio-button-unchecked"} 
+                        size={20} 
+                        color={cameraReady ? "#4CAF50" : "rgba(255,255,255,0.3)"} 
+                      />
+                      <Text style={{ color: cameraReady ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                        Camera
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <MaterialIcons 
+                        name={referenceVideoLoaded ? "check-circle" : "radio-button-unchecked"} 
+                        size={20} 
+                        color={referenceVideoLoaded ? "#4CAF50" : "rgba(255,255,255,0.3)"} 
+                      />
+                      <Text style={{ color: referenceVideoLoaded ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                        Video loaded
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <MaterialIcons 
+                        name={referenceVideoSeeked ? "check-circle" : "radio-button-unchecked"} 
+                        size={20} 
+                        color={referenceVideoSeeked ? "#4CAF50" : "rgba(255,255,255,0.3)"} 
+                      />
+                      <Text style={{ color: referenceVideoSeeked ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                        Video ready
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <MaterialIcons name="error-outline" size={48} color="#FF9800" />
+                  <Text style={{ color: 'white', fontSize: 18, fontWeight: '600', marginTop: 16, marginBottom: 8 }}>
+                    Taking longer than usual
+                  </Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, textAlign: 'center', marginBottom: 16 }}>
+                    The camera or video is taking longer to load. You can try again or go back.
+                  </Text>
+                  
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        console.log('🔄 User requested retry - reloading overlay')
+                        
+                        // Close and reopen the overlay (simulates going back and coming again)
+                        await cleanup()
+                        onClose()
+                        
+                        // Small delay to ensure cleanup completes
+                        setTimeout(() => {
+                          // The parent component should handle reopening
+                          console.log('✅ Overlay closed for retry')
+                        }, 100)
+                      }}
+                      style={{
+                        backgroundColor: theme.colors.tint,
+                        paddingHorizontal: 24,
+                        paddingVertical: 12,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                        Try Again
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      onPress={onClose}
+                      style={{
+                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        paddingHorizontal: 24,
+                        paddingVertical: 12,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: 'rgba(255,255,255,0.3)',
+                      }}
+                    >
+                      <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                        Go Back
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
             </View>
           </View>
         )}
@@ -640,11 +798,12 @@ export function RecordingOverlay({
             left: 0,
             right: 0,
             bottom: 0,
-            justifyContent: 'space-between',
+            justifyContent: 'center',
+            alignItems: 'center',
             padding: 20,
           }}>
-            {/* Top: Info */}
-            <View style={{ alignItems: 'center', marginTop: 60 }}>
+            {/* Center: Info */}
+            <View style={{ alignItems: 'center', marginBottom: 120 }}>
               <Text style={{
                 color: 'white',
                 fontSize: 24,
@@ -680,8 +839,8 @@ export function RecordingOverlay({
               )}
             </View>
             
-            {/* Bottom: Start Button */}
-            <View style={{ alignItems: 'center' }}>
+            {/* Bottom: Start Button (Positioned absolutely at bottom) */}
+            <View style={{ position: 'absolute', bottom: 40, alignItems: 'center' }}>
               <TouchableOpacity
                 onPress={() => {
                   console.log('🎬 User pressed Start Recording - beginning countdown')
@@ -942,6 +1101,17 @@ function ReviewDrawer({
   const [recordedLoaded, setRecordedLoaded] = useState(false)
   const referenceVideoRef = useRef<any>(null)
   const recordedVideoRef = useRef<any>(null)
+  
+  // Track playback for timing
+  const playbackStartTimeRef = useRef<number>(0)
+  const playbackStartVideoPositionRef = useRef<number>(0)
+  
+  // Scoring states
+  const [isScoring, setIsScoring] = useState(false)
+  const [scoringProgress, setScoringProgress] = useState(0)
+  const [scoringStep, setScoringStep] = useState('')
+  const [score, setScore] = useState<any>(null)
+  const [scoringError, setScoringError] = useState<string | null>(null)
 
   // Play both videos synchronously
   const handlePlayPause = useCallback(() => {
@@ -962,7 +1132,12 @@ function ReviewDrawer({
         console.log(`📹 Review Play: Reference seeking to ${seekTime}s`)
         if (practiceMode?.isActive) {
           console.log(`   Will play until ${practiceMode.segmentEnd}s at ${practiceMode.playbackSpeed}x speed`)
+          console.log(`   Expected playback duration: ${recordedDuration}s`)
         }
+        
+        // Record playback start time and position
+        playbackStartTimeRef.current = Date.now()
+        playbackStartVideoPositionRef.current = seekTime
       }
       if (recordedVideoRef.current) {
         recordedVideoRef.current.seek(0)
@@ -976,7 +1151,7 @@ function ReviewDrawer({
       setIsPaused(true)
       setIsPlaying(false)
     }
-  }, [isPaused, practiceMode, referenceLoaded, recordedLoaded])
+  }, [isPaused, practiceMode, referenceLoaded, recordedLoaded, recordedDuration])
 
   // Reset to beginning
   const handleRestart = useCallback(() => {
@@ -986,6 +1161,10 @@ function ReviewDrawer({
       const seekTime = practiceMode?.segmentStart || 0
       referenceVideoRef.current.seek(seekTime)
       console.log(`📹 Reference restart at ${seekTime}s`)
+      
+      // Record playback start time and position
+      playbackStartTimeRef.current = Date.now()
+      playbackStartVideoPositionRef.current = seekTime
     }
     if (recordedVideoRef.current) {
       recordedVideoRef.current.seek(0)
@@ -999,11 +1178,13 @@ function ReviewDrawer({
   // Auto-stop reference video when segment ends (practice mode)
   const handleReferenceProgress = useCallback((data: any) => {
     if (practiceMode?.isActive && !isPaused) {
-      const currentTime = data.currentTime
+      // Calculate elapsed real-time playback duration
+      const elapsedRealTime = (Date.now() - playbackStartTimeRef.current) / 1000
       
-      // Stop with small tolerance (0.1s before end to account for playback delay)
-      if (currentTime >= practiceMode.segmentEnd - 0.05) {
-        console.log(`🛑 Practice segment ended (${currentTime}s >= ${practiceMode.segmentEnd}s), pausing videos`)
+      // The video should play for recordedDuration seconds (which is already adjusted for speed)
+      // Stop with small tolerance (0.1s after expected end to account for playback delay)
+      if (elapsedRealTime >= recordedDuration + 0.1) {
+        console.log(`🛑 Practice segment ended (elapsed: ${elapsedRealTime.toFixed(2)}s >= recorded: ${recordedDuration}s), pausing videos`)
         setIsPaused(true)
         setIsPlaying(false)
         
@@ -1016,7 +1197,135 @@ function ReviewDrawer({
         }
       }
     }
-  }, [practiceMode, isPaused])
+  }, [practiceMode, isPaused, recordedDuration])
+  
+  // Get score function
+  const handleGetScore = useCallback(async () => {
+    try {
+      setIsScoring(true)
+      setScoringProgress(0)
+      setScoringError(null)
+      setScore(null)
+      
+      // Step 1: Read video file
+      setScoringStep('Preparing video...')
+      setScoringProgress(10)
+      
+      console.log('📹 Reading recorded video file:', recordedVideoUri)
+      const fileInfo = await FileSystem.getInfoAsync(recordedVideoUri)
+      
+      if (!fileInfo.exists) {
+        throw new Error('Recorded video file not found')
+      }
+      
+      const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
+      console.log(`📊 File size: ${fileSizeMB.toFixed(2)} MB`)
+      
+      // Step 2: Get temp upload URL
+      setScoringStep('Getting upload URL...')
+      setScoringProgress(20)
+      
+      console.log('🔗 Requesting temp S3 upload URL...')
+      const uploadResponse = await getTempVideoUploadUrl({
+        file_extension: 'mov',
+        content_type: 'video/quicktime',
+        file_size_mb: fileSizeMB,
+        original_filename: `recording_${Date.now()}.mov`
+      })
+      
+      console.log('✅ Got upload URL:', {
+        upload_url: uploadResponse.upload_url?.substring(0, 50) + '...',
+        file_url: uploadResponse.file_url
+      })
+      
+      // Step 3: Upload video file to S3 directly using FileSystem
+      setScoringStep('Uploading video to S3...')
+      setScoringProgress(30)
+      
+      console.log('☁️ Uploading video to S3 using FileSystem.uploadAsync...')
+      console.log('   File URI:', recordedVideoUri)
+      console.log('   Upload URL:', uploadResponse.upload_url)
+      
+      const uploadResult = await FileSystem.uploadAsync(
+        uploadResponse.upload_url,
+        recordedVideoUri,
+        {
+          httpMethod: 'PUT',
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+          headers: {
+            'Content-Type': 'video/quicktime',
+          },
+        }
+      )
+      
+      console.log('✅ Upload result:', {
+        status: uploadResult.status,
+        body: uploadResult.body?.substring(0, 100)
+      })
+      
+      if (uploadResult.status !== 200) {
+        throw new Error(`Upload failed with status ${uploadResult.status}`)
+      }
+      
+      console.log('✅ Video uploaded successfully to:', uploadResponse.file_url)
+      setScoringProgress(70)
+      
+      // Step 5: Call scoring API
+      setScoringStep('Comparing with reference...')
+      setScoringProgress(75)
+      
+      console.log('🎯 Calling scoring API...')
+      console.log('   Reference video:', videoUrl)
+      console.log('   User video:', uploadResponse.file_url)
+      console.log('   Config:', {
+        start_time: practiceMode?.segmentStart || 0,
+        end_time: practiceMode?.segmentEnd || recordedDuration,
+        speed: practiceMode?.playbackSpeed || 1.0
+      })
+      
+      const scoreResult = await getDanceScore(
+        {
+          url: videoUrl,
+          start_time: practiceMode?.segmentStart || 0,
+          end_time: practiceMode?.segmentEnd || recordedDuration,
+          speed: practiceMode?.playbackSpeed || 1.0
+        },
+        uploadResponse.file_url,
+        300000 // 5 minutes timeout
+      )
+      
+      console.log('✅ Score received:', scoreResult)
+      setScoringProgress(100)
+      setScoringStep('Score received!')
+      setScore(scoreResult)
+      
+    } catch (error: any) {
+      console.error('❌ Scoring error:', error)
+      
+      // Handle different error types gracefully
+      let errorMessage = 'Scoring unavailable'
+      
+      if (error.message) {
+        // Check for specific error patterns
+        if (error.message.includes('need at least one array to concatenate') || 
+            error.message.includes('concatenate')) {
+          errorMessage = 'Video analysis failed - try with full body visible'
+        } else if (error.message.includes('timed out') || error.message.includes('timeout')) {
+          errorMessage = 'Request timed out - please try again'
+        } else if (error.message.includes('network') || error.message.includes('fetch')) {
+          errorMessage = 'Network error - check connection'
+        } else if (error.message.includes('404') || error.message.includes('not found')) {
+          errorMessage = 'Video not found - please retry'
+        } else if (error.message.includes('500') || error.message.includes('internal')) {
+          errorMessage = 'Server error - please retry'
+        }
+      }
+      
+      setScoringError(errorMessage)
+    } finally {
+      setIsScoring(false)
+    }
+  }, [recordedVideoUri, videoUrl, practiceMode, recordedDuration])
 
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -1048,14 +1357,40 @@ function ReviewDrawer({
         bottom: 0,
         left: 0,
         right: 0,
-        backgroundColor: theme.colors.background,
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
-        paddingTop: 20,
-        paddingBottom: 40,
-        paddingHorizontal: 20,
-        maxHeight: SCREEN_HEIGHT * 0.75,
+        overflow: 'hidden',
+        maxHeight: score ? SCREEN_HEIGHT * 0.85 : SCREEN_HEIGHT * 0.75,
       }}>
+        {/* Blur Background */}
+        {Platform.OS === 'ios' ? (
+          <BlurView
+            tint={theme.dark ? "dark" : "light"}
+            intensity={theme.dark ? 30 : 40}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            }}
+          />
+        ) : (
+          <View style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: theme.dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)',
+          }} />
+        )}
+        
+        <View style={{
+          paddingTop: 20,
+          paddingBottom: 40,
+          paddingHorizontal: 20,
+        }}>
         {/* Handle bar */}
         <View style={{ alignItems: 'center', marginBottom: 16 }}>
           <View style={{
@@ -1195,12 +1530,12 @@ function ReviewDrawer({
               width: 48,
               height: 48,
               borderRadius: 24,
-              backgroundColor: theme.colors.tint,
+              backgroundColor: 'rgba(255, 255, 255, 0.9)',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <MaterialIcons name="replay" size={24} color={theme.colors.text} />
+            <MaterialIcons name="replay" size={24} color="#000" />
           </TouchableOpacity>
 
           {/* Play/Pause Button */}
@@ -1228,21 +1563,152 @@ function ReviewDrawer({
           </TouchableOpacity>
         </View>
 
-        {/* Info */}
+        {/* Info Strip - Shows Duration / Loading / Score */}
         <View style={{
-          backgroundColor: theme.colors.palette.neutral900,
+          backgroundColor: 'rgba(255, 255, 255, 0.1)',
           padding: 12,
           borderRadius: 12,
           marginBottom: 20,
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.1)',
         }}>
-          <Text style={{ color: theme.colors.textDim, fontSize: 12, textAlign: 'center' }}>
-            ⏱️ Duration: {Math.floor(recordedDuration)}s
-            {practiceMode?.isActive && ` • ${practiceMode.playbackSpeed}x speed`}
-          </Text>
+          {/* Default: Duration Info */}
+          {!isScoring && !score && !scoringError && (
+            <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 12, textAlign: 'center' }}>
+              ⏱️ Duration: {Math.floor(recordedDuration)}s
+              {practiceMode?.isActive && ` • ${practiceMode.playbackSpeed}x speed`}
+            </Text>
+          )}
+          
+          {/* Loading State */}
+          {isScoring && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <ActivityIndicator size="small" color="white" />
+                <Text style={{ color: 'white', fontSize: 12, fontWeight: '600', marginLeft: 8 }}>
+                  Getting score...
+                </Text>
+              </View>
+              <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 12, fontWeight: '600' }}>
+                {Math.round(scoringProgress)}%
+              </Text>
+            </View>
+          )}
+          
+          {/* Score Display */}
+          {score && !isScoring && (
+            <View style={{ width: '100%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                {/* Left side: Score */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <MaterialIcons name="stars" size={20} color={theme.colors.tint} />
+                  <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold', marginLeft: 6 }}>
+                    {score.overall_similarity !== undefined && score.overall_similarity !== null 
+                      ? Math.round(score.overall_similarity * 100) 
+                      : 'N/A'}/100
+                  </Text>
+                </View>
+                
+                {/* Right side: Visualization buttons */}
+                {score.visualization_url && (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                      }}
+                      onPress={() => {
+                        Linking.openURL(score.visualization_url).catch(() => {
+                          Alert.alert('Error', 'Could not open visualization video')
+                        })
+                      }}
+                    >
+                      <MaterialIcons name="visibility" size={14} color="white" />
+                      <Text style={{ color: 'white', fontSize: 12, fontWeight: '600', marginLeft: 4 }}>
+                        View
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                      }}
+                      onPress={() => {
+                        Linking.openURL(score.visualization_url).catch(() => {
+                          Alert.alert('Error', 'Could not download visualization video')
+                        })
+                      }}
+                    >
+                      <MaterialIcons name="download" size={14} color="white" />
+                      <Text style={{ color: 'white', fontSize: 12, fontWeight: '600', marginLeft: 4 }}>
+                        Download
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              
+              {/* Encouraging message based on score */}
+              {score.overall_similarity !== undefined && score.overall_similarity !== null && (
+                <Text style={{ 
+                  color: 'rgba(255, 255, 255, 0.6)', 
+                  fontSize: 11, 
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}>
+                  {(() => {
+                    const roundedScore = Math.round(score.overall_similarity * 100)
+                    if (roundedScore <= 20) return "No stress, Keep Practicing and having fun"
+                    if (roundedScore <= 40) return "Good work, Try to feel the rhythm more"
+                    if (roundedScore <= 60) return "Nice, you are getting the hang of it, already performing better than 75% dancers"
+                    if (roundedScore <= 80) return "Amazing, performing better than 90% of dancers"
+                    return "That's how OGs do it"
+                  })()}
+                </Text>
+              )}
+            </View>
+          )}
+          
+          {/* Error State */}
+          {scoringError && !isScoring && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <MaterialIcons name="error-outline" size={14} color="#FF6B6B" />
+                <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 12, marginLeft: 6 }}>
+                  Scoring unavailable
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setScoringError(null)
+                  handleGetScore()
+                }}
+                style={{
+                  paddingVertical: 4,
+                  paddingHorizontal: 10,
+                  borderRadius: 4,
+                  backgroundColor: theme.colors.tint,
+                }}
+              >
+                <Text style={{ color: 'white', fontSize: 11, fontWeight: '600' }}>
+                  Retry
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* Action Buttons */}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
             onPress={() => {
               console.log('❌ User closing review drawer')
@@ -1255,14 +1721,17 @@ function ReviewDrawer({
               }, 100)
             }}
             style={{
-              flex: 1,
               paddingVertical: 16,
+              paddingHorizontal: 16,
               borderRadius: 12,
-              backgroundColor: theme.colors.tint,
+              backgroundColor: 'rgba(255, 255, 255, 0.9)',
               alignItems: 'center',
+              flexDirection: 'row',
+              gap: 6,
             }}
           >
-            <Text style={{ color: theme.colors.text, fontWeight: '600', fontSize: 16 }}>
+            <MaterialIcons name="close" size={18} color="#000" />
+            <Text style={{ color: '#000', fontWeight: '600', fontSize: 13 }}>
               Close
             </Text>
           </TouchableOpacity>
@@ -1279,41 +1748,50 @@ function ReviewDrawer({
               }, 100)
             }}
             style={{
-              flex: 1,
               paddingVertical: 16,
+              paddingHorizontal: 16,
               borderRadius: 12,
-              backgroundColor: theme.colors.tint,
+              backgroundColor: 'rgba(255, 255, 255, 0.9)',
               alignItems: 'center',
+              flexDirection: 'row',
+              gap: 6,
             }}
           >
-            <Text style={{ color: theme.colors.text, fontWeight: '600', fontSize: 16 }}>
+            <MaterialIcons name="refresh" size={18} color="#000" />
+            <Text style={{ color: '#000', fontWeight: '600', fontSize: 13 }}>
               Retake
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => {
-              console.log('💾 User saving recording')
-              // Pause videos before saving
-              setIsPaused(true)
-              
-              // Small delay to ensure videos are paused
-              setTimeout(() => {
-                onSave()
-              }, 100)
-            }}
+            onPress={handleGetScore}
+            disabled={isScoring}
             style={{
               flex: 1,
               paddingVertical: 16,
               borderRadius: 12,
-              backgroundColor: theme.colors.tint,
+              backgroundColor: isScoring ? theme.colors.palette.neutral400 : theme.colors.tint,
               alignItems: 'center',
+              opacity: isScoring ? 0.7 : 1,
             }}
           >
-            <Text style={{ color: 'white', fontWeight: '600', fontSize: 16 }}>
-              Save
-            </Text>
+            {isScoring ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ActivityIndicator size="small" color="white" />
+                <Text style={{ color: 'white', fontWeight: '600', fontSize: 13 }}>
+                  Analyzing...
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <MaterialIcons name="emoji-events" size={18} color="white" />
+                <Text style={{ color: 'white', fontWeight: '600', fontSize: 13 }}>
+                  Get Score
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
+        </View>
         </View>
       </View>
     </View>

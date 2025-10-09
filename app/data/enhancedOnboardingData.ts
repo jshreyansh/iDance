@@ -251,7 +251,7 @@ export const timeCommitmentOptions: OnboardingOption[] = [
 // Dynamic value proposition templates
 export const valuePropositionTemplates = {
   beginner_shy: {
-    title: "We'll help you dance with confidence 💫",
+    title: "We'll help you dance with confidence",
     benefits: [
       "Learn foundational grooves step by step",
       "Build confidence with short choreos you can use anywhere", 
@@ -260,7 +260,7 @@ export const valuePropositionTemplates = {
     highlight: "Start shy, dance proud"
   },
   fitness_focused: {
-    title: "Transform fitness into fun 🔥",
+    title: "Transform fitness into fun",
     benefits: [
       "Burn calories while grooving to your favorite tracks",
       "Progress from 5-min warm-up routines to 20-min sweat sessions",
@@ -269,7 +269,7 @@ export const valuePropositionTemplates = {
     highlight: "Fitness that doesn't feel like work"
   },
   style_focused: {
-    title: "Unlock your signature style ⚡",
+    title: "Unlock your signature style",
     benefits: [
       "Unlock style journeys: Hip-Hop, Bollywood, House, Afro, and more",
       "Learn steps that appear in real choreographies",
@@ -278,7 +278,7 @@ export const valuePropositionTemplates = {
     highlight: "From good to unforgettable"
   },
   confidence_focused: {
-    title: "Own every dance floor 💫",
+    title: "Own every dance floor",
     benefits: [
       "Build unshakeable confidence through guided practice",
       "Master moves that make you feel powerful",
@@ -287,7 +287,7 @@ export const valuePropositionTemplates = {
     highlight: "Feel the music, be the moment"
   },
   fun_focused: {
-    title: "Pure joy through movement 🎉",
+    title: "Pure joy through movement",
     benefits: [
       "Dance to beats that make you smile",
       "Discover playful choreographies and freestyle flows",
@@ -296,7 +296,7 @@ export const valuePropositionTemplates = {
     highlight: "Because dancing should always feel good"
   },
   mixed_goals: {
-    title: "Your personalized dance journey 🌟",
+    title: "Your personalized dance journey",
     benefits: [
       "Customized content blending all your goals",
       "Progressive challenges that grow with you",

@@ -137,8 +137,8 @@ export function DynamicValuePropositionScreen({
                 }
               ]}
             >
-              <View style={[$benefitIcon, { backgroundColor: `${colors.tint}15` }]}>
-                <Text size="md" style={{ color: colors.tint }}>✨</Text>
+              <View style={[$benefitIcon, { backgroundColor: `${colors.palette.neutral900}` }]}>
+                {/* <Text size="md" style={{ color: colors.tint }}>✨</Text> */}
               </View>
               <Text 
                 size="xs" 
@@ -161,7 +161,7 @@ export function DynamicValuePropositionScreen({
               <Text size="sm" weight="medium" style={{ color: colors.textDim }}>
                 Selected Goals:
               </Text>
-              <Text size="sm" weight="bold" style={{ color: colors.tint }}>
+              <Text size="sm" weight="bold" style={{ color: colors.palette.neutral900 }}>
                 {onboardingData.goals.length} focus area{onboardingData.goals.length !== 1 ? 's' : ''}
               </Text>
             </View>
@@ -169,7 +169,7 @@ export function DynamicValuePropositionScreen({
               <Text size="sm" weight="medium" style={{ color: colors.textDim }}>
                 Music Styles:
               </Text>
-              <Text size="sm" weight="bold" style={{ color: colors.tint }}>
+              <Text size="sm" weight="bold" style={{ color: colors.palette.neutral900 }}>
                 {onboardingData.musicPreferences.length} genre{onboardingData.musicPreferences.length !== 1 ? 's' : ''}
               </Text>
             </View>
@@ -177,7 +177,7 @@ export function DynamicValuePropositionScreen({
               <Text size="sm" weight="medium" style={{ color: colors.textDim }}>
                 Daily Time:
               </Text>
-              <Text size="sm" weight="bold" style={{ color: colors.tint }}>
+              <Text size="sm" weight="bold" style={{ color: colors.palette.neutral900 }}>
                 {onboardingData.timeCommitment?.replace('_plus', '+') || 'Not set'}
               </Text>
             </View>
@@ -194,8 +194,8 @@ export function DynamicValuePropositionScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: colors.tint,
-              shadowColor: colors.tint,
+              backgroundColor: colors.palette.neutral900,
+              shadowColor: colors.palette.neutral900,
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.3,
               shadowRadius: 16,
@@ -278,7 +278,7 @@ const $benefitItem: ViewStyle = {
 const $benefitIcon: ViewStyle = {
   width: 32,
   height: 32,
-  borderRadius: 8,
+  borderRadius: 16,
   alignItems: 'center',
   justifyContent: 'center',
   marginRight: 12,

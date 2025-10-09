@@ -237,7 +237,7 @@ export function Day1PlanScreen({
               weight="bold" 
               style={[$sectionTitle, { color: colors.text }]}
             >
-              💪 Fitness Quick Start
+              Fitness Quick Start
             </Text>
             <Pressable style={[
               $fitnessCard,
@@ -363,7 +363,7 @@ export function Day1PlanScreen({
                   }
                 ]}
               >
-                <Text size="md">✨</Text>
+                {/* <Text size="md">✨</Text> */}
                 <Text 
                   size="sm" 
                   weight="medium"
@@ -395,8 +395,8 @@ export function Day1PlanScreen({
           style={[
             $startButton,
             { 
-              backgroundColor: colors.tint,
-              shadowColor: colors.tint,
+              backgroundColor: colors.palette.neutral900,
+              shadowColor: colors.palette.neutral900,
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.3,
               shadowRadius: 16,

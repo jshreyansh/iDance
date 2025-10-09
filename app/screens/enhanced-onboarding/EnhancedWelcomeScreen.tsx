@@ -83,7 +83,7 @@ export function EnhancedWelcomeScreen({
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       >
         <Defs>
-          <LinearGradient id="welcomeGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <LinearGradient id="welcomeGradient" x1="50%" y1="10%" x2="90%" y2="90%">
             <Stop offset="0%" stopColor={colors.background} stopOpacity="1" />
             <Stop offset="15%" stopColor={colors.background} stopOpacity="0.2" />
             <Stop offset="50%" stopColor={colors.tint} stopOpacity="0.4" />
@@ -121,22 +121,22 @@ export function EnhancedWelcomeScreen({
             >
               Welcome to DanSync
             </Text>
-            <Text 
+            {/* <Text 
               size="lg" 
               weight="medium"
               style={[$subtitle, { color: colors.tint }]}
             >
-              Your AI Dance Studio
-            </Text>
+              A Space for Every Dancer
+            </Text> */}
           </Animated.View>
 
           {/* Tagline */}
           <Animated.View style={taglineStyle}>
             <Text 
-              size="md" 
-              style={[$tagline, { color: colors.textDim }]}
+              size="lg" 
+              style={[$tagline, { color: colors.tint , marginTop:10  }]}
             >
-              Dance isn't about talent, it's about rhythm, confidence, and practice.
+               A Space for Every Dancer
             </Text>
             {/* <Text 
               size="md" 
@@ -173,7 +173,7 @@ export function EnhancedWelcomeScreen({
                     style={$featureIcon}
                   />
                   <Text 
-                    size="sm" 
+                    size="xs" 
                     weight="medium"
                     style={[{ color: colors.text }, $featureText]}
                   >
@@ -194,8 +194,8 @@ export function EnhancedWelcomeScreen({
             style={[
               $primaryButton, 
               { 
-                backgroundColor: colors.tint,
-                shadowColor: colors.tint,
+                backgroundColor: colors.palette.neutral900,
+                shadowColor: colors.palette.neutral900,
                 shadowOffset: { width: 0, height: 8 },
                 shadowOpacity: 0.3,
                 shadowRadius: 16,
@@ -238,10 +238,10 @@ export function EnhancedWelcomeScreen({
 }
 
 const features = [
-  { id: '1', icon: 'track-changes', text: 'Personalized learning paths' },
-  { id: '2', icon: 'music-note', text: 'AI-powered practice feedbacks' },
-  { id: '3', icon: 'fitness-center', text: 'Dance meets fun with others' },
-  { id: '4', icon: 'auto-awesome', text: 'Smart Step Breakdowns' },
+  { id: '1', icon: 'track-changes', text: 'Learn any choreography 10× faster with AI guidance' },
+  { id: '2', icon: 'music-note', text: 'Train inside your personal AI dance studio' },
+  { id: '3', icon: 'fitness-center', text: 'Connect and grow with dancers worldwide'},
+  { id: '4', icon: 'auto-awesome', text: 'Earn doing what you love through dance' },
 ]
 
 const $container: ViewStyle = {
@@ -306,9 +306,9 @@ const $featuresContainer: ViewStyle = {
 const $featureItem: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
-  paddingVertical: 12,
+  paddingVertical: 14,
   paddingHorizontal: 20,
-  marginBottom: 8,
+  marginBottom: 12,
   borderRadius: 12,
   borderWidth: 1,
   borderStyle: 'dashed',

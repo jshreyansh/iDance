@@ -14,6 +14,7 @@ import { Switch } from '@/components/Toggle/Switch'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
 import { RecordingOverlay } from '@/components/RecordingOverlay'
+import { BlurView } from 'expo-blur'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -102,6 +103,9 @@ export const VideoReelScreen = () => {
   
   // Recording overlay state
   const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
+  // Practice warmup state
+  const warmupAbortRef = useRef<AbortController | null>(null)
+  const [isWarmupActive, setIsWarmupActive] = useState(false)
   
   // Track all video refs for cleanup
   const videoRefs = useRef<{ [key: string]: any }>({})
@@ -422,6 +426,49 @@ export const VideoReelScreen = () => {
       onPracticeToggle={() => {
         const newPracticeMode = !practiceOn
         setPracticeOn(newPracticeMode)
+        // Warmup overlay resources when practice mode is enabled
+        try {
+          if (newPracticeMode) {
+            // Abort any previous warmup
+            if (warmupAbortRef.current) {
+              warmupAbortRef.current.abort()
+            }
+            const controller = new AbortController()
+            warmupAbortRef.current = controller
+            setIsWarmupActive(true)
+
+            // 1) Prime camera permission/device (no UI). RecordingOverlay handles this deeply,
+            // but a permission request here reduces overlay latency if permission wasn't granted.
+            // We avoid importing camera APIs here to keep deps light; this is an intentional no-op placeholder
+            // since permission is already managed app-wide.
+
+            // 2) Light network warmup: small range request to warm DNS/TLS and cache first chunk.
+            // Only on native + http/https URL.
+            const url = item.videoUrl
+            if (typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'))) {
+              fetch(url, {
+                method: 'GET',
+                headers: { Range: 'bytes=0-262143' }, // 256KB
+                signal: controller.signal,
+              }).catch(() => {}) // best-effort warmup
+            }
+
+            // Auto-cancel warmup after 5s to prevent leaks
+            setTimeout(() => {
+              if (warmupAbortRef.current === controller) {
+                controller.abort()
+                setIsWarmupActive(false)
+              }
+            }, 5000)
+          } else {
+            // Turning practice off: cancel any warmup
+            if (warmupAbortRef.current) {
+              warmupAbortRef.current.abort()
+              warmupAbortRef.current = null
+            }
+            setIsWarmupActive(false)
+          }
+        } catch {}
         
         // Reset all practice mode settings to default when turning off practice mode
         if (!newPracticeMode) {
@@ -793,7 +840,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               width: 48,
               height: 48,
               borderRadius: 24,
-              backgroundColor: 'rgba(0,0,0,0.6)',
+              backgroundColor: 'rgba(0, 0, 0, 0)',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 20
@@ -807,26 +854,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           </TouchableOpacity>
           
           <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
-            <Icon icon="heart" size={26} color={theme.colors.palette.neutral100} />
+            <Icon icon="heart" size={26} color="white" />
           </TouchableOpacity>
           <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
-          <View style={{ height: 18 }} />
-          <TouchableOpacity 
-          onPress={onBreakdown as any}
-          style={{
-            flexGrow: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 18,
-            paddingHorizontal:8,
-            borderRadius: 16,
-            backgroundColor: theme.colors.palette.neutral800 + 'CC' ,
-          }}
-          >
-            <View>
-              <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700' }}>See Steps</Text>
-            </View>
-          </TouchableOpacity>
         </View>
       )}
 
@@ -907,9 +937,30 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               backgroundColor: 'rgba(0,0,0,0.6)',
               alignItems: 'center',
               justifyContent: 'center',
+              marginBottom: 16
             }}
           >
             <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
+          </TouchableOpacity>
+          
+          {/* See Steps button */}
+          <TouchableOpacity 
+            onPress={onBreakdown as any}
+            activeOpacity={0.8}
+            style={{
+              width: 56,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 10,
+              paddingHorizontal: 6,
+              borderRadius: 28,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+            }}
+          >
+            <MaterialIcons name="auto-stories" size={20} color="rgba(255,255,255,0.8)" />
+            <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 9, fontWeight: '600', marginTop: 2 }}>
+              Steps
+            </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -1156,8 +1207,40 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       {/* Bottom action CTAs: Practice (toggle) and Dance */}
       <View style={{ position: 'absolute', left: 12, right: 12, bottom: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {/* Practice pill + Switch component */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: theme.colors.palette.neutral800 + 'CC' }}>
-          <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700', marginRight: 10 }}>Practice</Text>
+        <View style={{ 
+          flexDirection: 'row', 
+          alignItems: 'center', 
+          paddingHorizontal: 16, 
+          paddingVertical: 10, 
+          borderRadius: 14, 
+          overflow: 'hidden',
+          borderWidth: Platform.OS === 'ios' ? 0 : 1,
+          borderColor: 'rgba(255,255,255,0.1)',
+        }}>
+          {Platform.OS === 'ios' ? (
+            <BlurView
+              tint={theme.dark ? "dark" : "light"}
+              intensity={theme.dark ? 30 : 40}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+              }}
+            />
+          ) : (
+            <View style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
+            }} />
+          )}
+          <MaterialIcons name="build" size={18} color='white' style={{ marginRight: 8 }} />
+          <Text style={{ color: 'white', fontWeight: '700', marginRight: 10 }}>Practice</Text>
           <Switch
             value={practiceOn}
             onValueChange={onPracticeToggle}
@@ -1184,10 +1267,37 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             justifyContent: 'center',
             paddingVertical: 18,
             borderRadius: 16,
-            backgroundColor: theme.colors.tint,
+            overflow: 'hidden',
+            flexDirection: 'row',
+            gap: 8,
+            borderWidth: Platform.OS === 'ios' ? 0 : 1,
+            borderColor: 'rgba(255,255,255,0.1)',
           }}
         >
-          <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Dance</Text>
+          {Platform.OS === 'ios' ? (
+            <BlurView
+              tint={theme.dark ? "dark" : "light"}
+              intensity={theme.dark ? 30 : 40}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+              }}
+            />
+          ) : (
+            <View style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
+            }} />
+          )}
+          <MaterialIcons name="videocam" size={20} color='white' />
+          <Text style={{ color: 'white', fontWeight: '800' }}>Dance</Text>
         </TouchableOpacity>
       </View>
 

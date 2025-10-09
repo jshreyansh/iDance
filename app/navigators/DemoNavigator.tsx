@@ -173,7 +173,7 @@ function DemoNavigatorContent() {
               >
                 <MaterialIcons 
                   name="home" 
-                  color={activeTab === 'Home' ? colors.tint : colors.tintInactive} 
+                  color={activeTab === 'Home' ? colors.palette.neutral900 : colors.tintInactive} 
                   size={24} 
                 />
                 <Text style={[
@@ -191,7 +191,7 @@ function DemoNavigatorContent() {
               >
                 <MaterialIcons 
                   name="library-music" 
-                  color={activeTab === 'DanceLibrary' ? colors.tint : colors.tintInactive} 
+                  color={activeTab === 'DanceLibrary' ? colors.palette.neutral900 : colors.tintInactive} 
                   size={24} 
                 />
                 <Text style={[
@@ -245,7 +245,7 @@ function DemoNavigatorContent() {
               >
                 <MaterialIcons 
                   name="auto-stories" 
-                  color={activeTab === 'DemoPodcastList' ? colors.tint : colors.tintInactive} 
+                  color={activeTab === 'DemoPodcastList' ? colors.palette.neutral900 : colors.tintInactive} 
                   size={24} 
                 />
                 <Text style={[
@@ -263,7 +263,7 @@ function DemoNavigatorContent() {
               >
                 <MaterialIcons 
                   name="person" 
-                  color={activeTab === 'DemoDebug' ? colors.tint : colors.tintInactive} 
+                  color={activeTab === 'DemoDebug' ? colors.palette.neutral900 : colors.tintInactive} 
                   size={24} 
                 />
                 <Text style={[
@@ -353,7 +353,7 @@ function DemoNavigatorContent() {
           headerShown: false,
           tabBarHideOnKeyboard: true,
           tabBarStyle: [
-            themed([$tabBar, { height: bottom + 65 }]),
+            themed([$tabBar, { height: bottom + 50 }]),
             {
               backgroundColor: 'transparent',
               borderTopWidth: 0.1,
@@ -374,7 +374,7 @@ function DemoNavigatorContent() {
               right: 0,
             },
           ],
-          tabBarActiveTintColor: colors.tint,
+          tabBarActiveTintColor: colors.palette.neutral900,
           tabBarInactiveTintColor: colors.tintInactive,
           tabBarLabelStyle: themed($tabBarLabel),
           tabBarItemStyle: themed($tabBarItem),
@@ -387,7 +387,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="home" color={focused ? colors.tint : colors.tintInactive} size={20} />
+              <MaterialIcons name="home" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -398,7 +398,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: 'Library',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="library-music" color={focused ? colors.tint : colors.tintInactive} size={20} />
+              <MaterialIcons name="library-music" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -432,7 +432,7 @@ function DemoNavigatorContent() {
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="auto-stories" color={focused ? colors.tint : colors.tintInactive} size={20} />
+              <MaterialIcons name="auto-stories" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -443,7 +443,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: translate("demoNavigator:debugTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="person" color={focused ? colors.tint : colors.tintInactive} size={20} />
+              <MaterialIcons name="person" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -528,13 +528,13 @@ const $sidebarItemText: ThemedStyle<TextStyle> = ({ colors, typography, spacing 
 })
 
 const $sidebarItemActive: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: colors.tint + '20', // 20% opacity
+  backgroundColor: colors.palette.neutral900 + '20', // 20% opacity
   borderLeftWidth: 3,
-  borderLeftColor: colors.tint,
+  borderLeftColor: colors.palette.neutral900,
 })
 
 const $sidebarItemTextActive: ThemedStyle<TextStyle> = ({ colors }) => ({
-  color: colors.tint,
+  color: colors.palette.neutral900,
   fontWeight: '600',
 })
 

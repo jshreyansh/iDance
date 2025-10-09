@@ -1490,7 +1490,7 @@ export function DanceRecordScreen() {
                 textAlign: 'center',
                 fontSize: 16
               }}>
-                Save & Analyze
+                Get Score
               </Text>
             </TouchableOpacity>
           </View>

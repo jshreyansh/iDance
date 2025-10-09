@@ -68,7 +68,7 @@ export function GoalSelectionScreen({
       {/* Header */}
       <Animated.View style={[headerStyle, $headerContainer]}>
         <Text 
-          size="lg" 
+          size="xl" 
           weight="bold" 
           style={[$question, { color: colors.text }]}
         >
@@ -106,19 +106,12 @@ export function GoalSelectionScreen({
                   style={({ pressed }) => [
                     $goalCard,
                     {
-                      backgroundColor: isSelected 
-                        ? `${goal.color}15` 
-                        : colors.palette.neutral100,
+                      backgroundColor: colors.palette.neutral100,
                       borderColor: isSelected 
-                        ? goal.color 
+                        ? colors.tint 
                         : colors.border,
                       borderWidth: isSelected ? 2 : 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
-                      shadowColor: isSelected ? goal.color : colors.palette.neutral400,
-                      shadowOffset: { width: 0, height: isSelected ? 8 : 4 },
-                      shadowOpacity: isSelected ? 0.3 : 0.1,
-                      shadowRadius: isSelected ? 16 : 8,
-                      elevation: isSelected ? 8 : 4,
                     }
                   ]}
                 >
@@ -126,7 +119,7 @@ export function GoalSelectionScreen({
                   <View style={$cardHeader}>
                     <View style={[
                       $emojiContainer,
-                      { backgroundColor: isSelected ? `${goal.color}20` : colors.palette.neutral200 }
+                      { backgroundColor: colors.palette.neutral200 }
                     ]}>
                       {goal.emoji && (
                         <Text size="lg" style={$emoji}>{goal.emoji}</Text>
@@ -135,12 +128,12 @@ export function GoalSelectionScreen({
                         <MaterialIcons 
                           name={goal.icon as any} 
                           size={24} 
-                          color={isSelected ? goal.color : colors.textDim}
+                          color={colors.textDim}
                         />
                       )}
                     </View>
                     {isSelected && (
-                      <View style={[$selectedIndicator, { backgroundColor: goal.color }]}>
+                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
                         <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
                           ✓
                         </Text>
@@ -155,7 +148,7 @@ export function GoalSelectionScreen({
                       weight="bold" 
                       style={[
                         $goalTitle, 
-                        { color: isSelected ? goal.color : colors.text }
+                        { color: colors.text }
                       ]}
                     >
                       {goal.label}
@@ -192,7 +185,7 @@ export function GoalSelectionScreen({
               weight="medium"
               style={[{ color: colors.tint }]}
             >
-              {selectedCount} goal{selectedCount !== 1 ? 's' : ''} selected ✨
+              {selectedCount} goal{selectedCount !== 1 ? 's' : ''} selected 
             </Text>
           </View>
         )}
@@ -205,9 +198,9 @@ export function GoalSelectionScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: canProceed ? colors.tint : colors.palette.neutral300,
+              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.tint : 'transparent',
+              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
               shadowOffset: { width: 0, height: 6 },
               shadowOpacity: canProceed ? 0.3 : 0,
               shadowRadius: 12,
@@ -237,9 +230,9 @@ const $headerContainer: ViewStyle = {
 }
 
 const $question: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 12,
-  lineHeight: 32,
+  lineHeight: 36,
   letterSpacing: -0.3,
 }
 

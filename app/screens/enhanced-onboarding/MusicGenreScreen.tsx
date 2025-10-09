@@ -57,11 +57,11 @@ export function MusicGenreScreen({
     <View style={[$container, { backgroundColor: colors.background }]}>
       {/* Header */}
       <Animated.View style={[headerStyle, $headerContainer]}>
-        <View style={$iconContainer}>
+        {/* <View style={$iconContainer}>
           <MaterialIcons name="music-note" size={48} color={colors.tint} />
-        </View>
+        </View> */}
         <Text 
-          size="lg" 
+          size="xl" 
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
@@ -87,11 +87,9 @@ export function MusicGenreScreen({
                 style={({ pressed }) => [
                   $musicCard,
                   {
-                    backgroundColor: isSelected 
-                      ? `${genre.color}15` 
-                      : colors.palette.neutral100,
+                    backgroundColor: colors.palette.neutral100,
                     borderColor: isSelected 
-                      ? genre.color 
+                      ? colors.tint 
                       : colors.border,
                     borderWidth: isSelected ? 2 : 1,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
@@ -105,7 +103,7 @@ export function MusicGenreScreen({
                   <MaterialIcons 
                     name={genre.icon as any} 
                     size={28} 
-                    color={isSelected ? genre.color : colors.textDim}
+                    color={colors.textDim}
                     style={$optionIcon}
                   />
                 )}
@@ -114,7 +112,7 @@ export function MusicGenreScreen({
                   weight="bold"
                   style={[
                     $musicLabel, 
-                    { color: isSelected ? genre.color : colors.text }
+                    { color: colors.text }
                   ]}
                 >
                   {genre.label}
@@ -129,7 +127,7 @@ export function MusicGenreScreen({
                   {genre.description}
                 </Text> */}
                 {isSelected && (
-                  <View style={[$selectedIndicator, { backgroundColor: genre.color }]}>
+                  <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
                     <MaterialIcons name="check" size={16} color="white" />
                   </View>
                 )}
@@ -149,9 +147,9 @@ export function MusicGenreScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: canProceed ? colors.tint : colors.palette.neutral300,
+              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.tint : 'transparent',
+              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
               shadowOffset: { width: 0, height: 6 },
               shadowOpacity: canProceed ? 0.3 : 0,
               shadowRadius: 12,
@@ -176,7 +174,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'center',
+  alignItems: 'flex-start',
   marginBottom: 32,
   paddingHorizontal: 4,
 }
@@ -189,9 +187,9 @@ const $iconContainer: ViewStyle = {
 }
 
 const $title: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 4,
-  lineHeight: 36,
+  lineHeight: 40,
   letterSpacing: -0.3,
 }
 

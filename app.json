@@ -28,7 +28,7 @@
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": true,
     "bundleIdentifier": "com.shreyansh.imove",
-    "buildNumber": "8",
+    "buildNumber": "10",
     "privacyManifests": {
       "NSPrivacyAccessedAPITypes": [
         {

@@ -61,11 +61,11 @@ export function ComfortLevelScreen({
     <View style={[$container, { backgroundColor: colors.background }]}>
       {/* Header */}
       <Animated.View style={[headerStyle, $headerContainer]}>
-        <View style={$iconContainer}>
+        {/* <View style={$iconContainer}>
           <MaterialIcons name="child-care" size={48} color={colors.tint} />
-        </View>
+        </View> */}
         <Text 
-          size="lg" 
+          size="xl" 
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
@@ -91,11 +91,9 @@ export function ComfortLevelScreen({
                 style={({ pressed }) => [
                   $levelCard,
                   {
-                    backgroundColor: isSelected 
-                      ? `${option.color}15` 
-                      : colors.palette.neutral100,
+                    backgroundColor: colors.palette.neutral100,
                     borderColor: isSelected 
-                      ? option.color 
+                      ? colors.tint 
                       : colors.border,
                     borderWidth: isSelected ? 2 : 1,
                     transform: [{ scale: pressed ? 0.95 : 1 }],
@@ -105,7 +103,7 @@ export function ComfortLevelScreen({
                 <MaterialIcons 
                   name={option.icon as any} 
                   size={22} 
-                  color={isSelected ? option.color : colors.textDim}
+                  color={colors.textDim}
                   style={$optionIcon}
                 />
                 <Text 
@@ -113,7 +111,7 @@ export function ComfortLevelScreen({
                   weight="bold"
                   style={[
                     $levelLabel, 
-                    { color: isSelected ? option.color : colors.text }
+                    { color: colors.text }
                   ]}
                 >
                   {option.label}
@@ -128,7 +126,7 @@ export function ComfortLevelScreen({
                   {option.description}
                 </Text>
                 {isSelected && (
-                  <View style={[$selectedIndicator, { backgroundColor: option.color }]}>
+                  <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
                     <MaterialIcons name="check" size={20} color="white" />
                   </View>
                 )}
@@ -148,9 +146,9 @@ export function ComfortLevelScreen({
           style={[
             $continueButton,
             { 
-              backgroundColor: canProceed ? colors.tint : colors.palette.neutral300,
+              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.tint : 'transparent',
+              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
               shadowOffset: { width: 0, height: 6 },
               shadowOpacity: canProceed ? 0.3 : 0,
               shadowRadius: 12,
@@ -175,7 +173,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'center',
+  alignItems: 'flex-start',
   marginBottom: 32,
   paddingHorizontal: 4,
 }
@@ -188,9 +186,9 @@ const $iconContainer: ViewStyle = {
 }
 
 const $title: TextStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 4,
-  lineHeight: 36,
+  lineHeight: 40,
   letterSpacing: -0.3,
 }
 

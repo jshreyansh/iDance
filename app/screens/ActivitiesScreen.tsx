@@ -509,12 +509,12 @@ export const ActivitiesScreen = () => {
             }}>
               @{userData?.profile?.username || userData?.username || 'username'}
             </Text>
-            <Text style={{ 
+            {/* <Text style={{ 
               color: theme.colors.textDim, 
               fontSize: Platform.OS === 'web' ? 9 : 10 
             }}>
               {userData?.profile?.bio || 'Add Bio'}
-            </Text>
+            </Text> */}
           </View>
           <View style={{ flexDirection: 'row' }}>
             <TouchableOpacity 
@@ -581,32 +581,60 @@ export const ActivitiesScreen = () => {
             {/* Stat Cards Row (Single Row, 3 Cards) */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 24 }}>
               {/* Activities Card */}
-              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, paddingVertical: 8, paddingHorizontal: 8 }}>
+              <View style={{ 
+                flex: 1, 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                borderWidth: 0, 
+                alignItems: 'center', 
+                marginRight: 8, 
+                padding: 20,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+                elevation: 5,
+              }}>
                 <MaterialIcons name="emoji-people" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalActivities ?? 0}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Activities</Text>
+                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18, marginTop: 6 }}>{userStats?.totalActivities ?? 0}</Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14, marginTop: 2 }}>Activities</Text>
               </View>
-              {/* Calories Card */}
-              {/* <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, paddingVertical: 8, paddingHorizontal: 8 }}>
-                <MaterialIcons name="local-fire-department" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalKcal ?? 0}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>kcal</Text>
-              </View> */}
-              {/* Time Card */}
-              {/* <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.tint, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8 }}>
-                <MaterialIcons name="access-time" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 6 }}>{userStats?.totalTimeMinutes ? `${Math.floor(userStats.totalTimeMinutes / 60)}h ${userStats.totalTimeMinutes % 60}m` : '0h 0m'}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Minutes</Text>
-              </View> */}
-              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.tint, alignItems: 'center', marginRight: 8, padding: 12 }}>
+              
+              <View style={{ 
+                flex: 1, 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                borderWidth: 0, 
+                alignItems: 'center', 
+                marginRight: 8, 
+                padding: 20,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+                elevation: 5,
+              }}>
                 <MaterialIcons name="timeline" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18 }}>{userStats?.currentStreakDays ?? 0} Days</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Current Streak</Text>
+                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18, textAlign: 'center' }}>{userStats?.currentStreakDays ?? 0} Days</Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center' }}>Current Streak</Text>
               </View>
-              <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.tint, alignItems: 'center', padding: 12 }}>
+              
+              <View style={{ 
+                flex: 1, 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                borderWidth: 0, 
+                alignItems: 'center', 
+                padding: 20,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+                elevation: 5,
+              }}>
                 <MaterialIcons name="workspace-premium" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18 }}>{userStats?.maxStreakDays ?? 0} Days</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 14 }}>Longest Streak</Text>
+                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18, textAlign: 'center' }}>{userStats?.maxStreakDays ?? 0} Days</Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center' }}>Longest Streak</Text>
               </View>
             </View>
             {/* Streak Cards */}
@@ -671,12 +699,12 @@ export const ActivitiesScreen = () => {
           // Activities Tab - Using FlatList directly (not in ScrollView)
           <View style={{ flex: 1 }}>
             {/* Activity Summary - Clickable Tabs */}
-            <View style={{ paddingHorizontal: 10, paddingTop: 12 }}>
+            <View style={{ paddingHorizontal: 10, paddingTop: 2 }}>
             {activityCounts && (
               <View style={{ 
                 flexDirection: 'row', 
                 justifyContent: 'space-between', 
-                marginBottom: 20,
+                marginBottom: 8,
                 paddingHorizontal: 8
               }}>
                 <TouchableOpacity 
@@ -809,7 +837,7 @@ export const ActivitiesScreen = () => {
             
             {/* Header with Filter Info */}
             <View style={{ paddingHorizontal: 10 }}>
-            {filteredActivities.length > 0 && (
+            {/* {filteredActivities.length > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.text }}>
                   {selectedActivityType === 'all' ? 'All Activities' : 
@@ -820,7 +848,7 @@ export const ActivitiesScreen = () => {
                   {filteredActivities.length} {filteredActivities.length === 1 ? 'item' : 'items'}
                 </Text>
               </View>
-            )}
+            )} */}
             
             {historyLoading && (
               <Text preset="subheading">Loading activities...</Text>

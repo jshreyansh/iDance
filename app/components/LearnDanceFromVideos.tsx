@@ -491,12 +491,12 @@ export const LearnDanceFromVideos: React.FC = () => {
                 text={loading ? "Analyzing..." : "Get Dance Breakdown"}
                 onPress={handleDanceStepsBreakdown}
                 disabled={loading}
-                style={[styles.ctaButton, { backgroundColor: theme.colors.tint }]}
-                textStyle={[styles.ctaButtonText, { color: "white" }]}
+                style={[styles.ctaButton, { backgroundColor: theme.colors.palette.neutral900 }]}
+                textStyle={[styles.ctaButtonText, { color: theme.colors.palette.neutral100 }]}
                 RightAccessory={loading ? () => (
                   <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
                 ) : () => (
-                  <MaterialIcons name="arrow-forward" size={16} color="white" style={{ marginLeft: 8 }} />
+                  <MaterialIcons name="arrow-forward" size={16} color={theme.colors.palette.neutral100} style={{ marginLeft: 8 }} />
                 )}
               />
             </View>
