@@ -151,9 +151,9 @@ export const SignUpScreen: FC = () => {
     >
       {/* Header */}
       <View style={themed($header)}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={themed($backButton)}
-          onPress={() => navigation.navigate('Login')}
+          onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login')}
         >
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
@@ -284,10 +284,12 @@ const $header: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingVertical: spacing.xs,
   flexDirection: 'row',
   alignItems: 'center',
+  zIndex: 10,
 })
 
 const $backButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-
+  zIndex: 10,
+  padding: spacing.xs,
 })
 
 // Responsive Container Styles
