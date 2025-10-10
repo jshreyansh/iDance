@@ -287,7 +287,8 @@ const $goalDescription: ViewStyle = {
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 8,
+  paddingTop: 16,
+  paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }

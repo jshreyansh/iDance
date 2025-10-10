@@ -18,7 +18,7 @@ export const goalOptions: OnboardingOption[] = [
   },
   {
     id: 'improve_style',
-    label: 'Improve My Style / Level Up',
+    label: 'Improve My Style or Level Up',
     icon: 'bolt',
     description: 'Take your moves to the next level',
     color: '#8B5CF6' // Purple
