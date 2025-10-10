@@ -207,14 +207,14 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  marginBottom: 6,
+  marginBottom: 24,
   paddingHorizontal: 4,
 }
 
 const $question: ViewStyle = {
   textAlign: 'left',
   marginBottom: 12,
-  lineHeight: 36,
+  lineHeight: 40,
   letterSpacing: -0.3,
 }
 

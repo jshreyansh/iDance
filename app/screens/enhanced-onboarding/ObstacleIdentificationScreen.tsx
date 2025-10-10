@@ -106,15 +106,8 @@ export function ObstacleIdentificationScreen({
               <View
                 key={obstacle.id}
                 style={[
-                  { 
+                  {
                     opacity: 1, // Set to 1 for visibility
-                    transform: [{
-                      translateY: interpolate(
-                        cardsOpacity.value, 
-                        [0, 1], 
-                        [20 + index * 8, 0]
-                      )
-                    }]
                   }
                 ]}
               >
@@ -125,52 +118,38 @@ export function ObstacleIdentificationScreen({
                     isNoneOption && $noneCard,
                     {
                       backgroundColor: colors.palette.neutral100,
-                      borderColor: isSelected 
-                        ? colors.tint 
+                      borderColor: isSelected
+                        ? colors.tint
                         : colors.border,
-                      borderWidth: isSelected ? 2 : 1,
+                      borderWidth: 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
                     }
                   ]}
                 >
-                  <View style={$cardContent}>
-                    {/* Emoji */}
-                    <View style={[
-                      $emojiContainer,
-                      { backgroundColor: colors.palette.neutral200 }
-                    ]}>
-                      {obstacle.emoji && (
-                        <Text size="md" style={$emoji}>{obstacle.emoji}</Text>
-                      )}
-                      {obstacle.icon && (
-                        <MaterialIcons 
-                          name={obstacle.icon as any} 
-                          size={20} 
-                          color={colors.textDim}
-                        />
-                      )}
-                    </View>
+                  <View style={$cardRow}>
+                    {/* Icon/Emoji */}
+                    {obstacle.emoji && (
+                      <Text size="lg" style={$emoji}>{obstacle.emoji}</Text>
+                    )}
+                    {obstacle.icon && (
+                      <MaterialIcons
+                        name={obstacle.icon as any}
+                        size={24}
+                        color={colors.palette.neutral900}
+                      />
+                    )}
 
                     {/* Content */}
-                    <View style={$textContent}>
-                      <Text 
-                        size="sm" 
-                        weight="bold" 
+                    <View style={$cardContent}>
+                      <Text
+                        size="sm"
+                        weight="bold"
                         style={[
-                          $obstacleTitle, 
+                          $obstacleTitle,
                           { color: colors.text }
                         ]}
                       >
                         {obstacle.label}
-                      </Text>
-                      <Text 
-                        size="xs" 
-                        style={[
-                          $obstacleDescription, 
-                          { color: colors.textDim }
-                        ]}
-                      >
-                        {obstacle.description}
                       </Text>
                     </View>
 
@@ -239,7 +218,6 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'flex-start',
   marginBottom: 24,
   paddingHorizontal: 4,
 }
@@ -266,9 +244,11 @@ const $obstaclesContainer: ViewStyle = {
 }
 
 const $obstacleCard: ViewStyle = {
-  marginBottom: 10,
+  marginBottom: 12,
   borderRadius: 12,
-  padding: 12,
+  paddingVertical: 24,
+  paddingHorizontal: 10,
+  position: 'relative',
 }
 
 const $noneCard: ViewStyle = {
@@ -276,9 +256,14 @@ const $noneCard: ViewStyle = {
   borderStyle: 'dashed',
 }
 
-const $cardContent: ViewStyle = {
+const $cardRow: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
+  gap: 12,
+}
+
+const $cardContent: ViewStyle = {
+  flex: 1,
 }
 
 const $emojiContainer: ViewStyle = {
@@ -294,12 +279,8 @@ const $emoji: ViewStyle = {
   // No additional styles needed
 }
 
-const $textContent: ViewStyle = {
-  flex: 1,
-}
-
 const $obstacleTitle: ViewStyle = {
-  marginBottom: 3,
+  marginBottom: 4,
   lineHeight: 18,
 }
 
@@ -308,16 +289,16 @@ const $obstacleDescription: ViewStyle = {
 }
 
 const $selectedIndicator: ViewStyle = {
-  width: 20,
-  height: 20,
-  borderRadius: 10,
+  width: 24,
+  height: 24,
+  borderRadius: 12,
   alignItems: 'center',
   justifyContent: 'center',
-  marginLeft: 8,
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 8,
+  paddingTop: 16,
+  paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }

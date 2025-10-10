@@ -76,66 +76,69 @@ export function MusicGenreScreen({
       </Animated.View>
 
       {/* Music Genre Options */}
-      <Animated.View style={[optionsStyle, $optionsContainer]}>
-        <View style={$musicGrid}>
+      <View style={[$scrollContainer]}>
+        <Animated.View style={[optionsStyle]}>
           {musicGenreOptions.map((genre) => {
             const isSelected = onboardingData.musicPreferences.includes(genre.id as MusicGenreType)
             return (
-              <Pressable
+              <View
                 key={genre.id}
-                onPress={() => toggleMusicGenre(genre.id as MusicGenreType)}
-                style={({ pressed }) => [
-                  $musicCard,
+                style={[
                   {
-                    backgroundColor: colors.palette.neutral100,
-                    borderColor: isSelected 
-                      ? colors.tint 
-                      : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                    opacity: 1,
                   }
                 ]}
               >
-                {genre.emoji && (
-                  <Text size="sm" style={$optionEmoji}>{genre.emoji}</Text>
-                )}
-                {genre.icon && (
-                  <MaterialIcons 
-                    name={genre.icon as any} 
-                    size={28} 
-                    color={colors.textDim}
-                    style={$optionIcon}
-                  />
-                )}
-                <Text 
-                  size="xxs" 
-                  weight="bold"
-                  style={[
-                    $musicLabel, 
-                    { color: colors.text }
+                <Pressable
+                  onPress={() => toggleMusicGenre(genre.id as MusicGenreType)}
+                  style={({ pressed }) => [
+                    $musicCard,
+                    {
+                      backgroundColor: colors.palette.neutral100,
+                      borderColor: isSelected
+                        ? colors.tint
+                        : colors.border,
+                      borderWidth: 1,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                    }
                   ]}
                 >
-                  {genre.label}
-                </Text>
-                {/* <Text 
-                  size="xs" 
-                  style={[
-                    $musicDescription, 
-                    { color: colors.textDim }
-                  ]}
-                >
-                  {genre.description}
-                </Text> */}
-                {isSelected && (
-                  <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
-                    <MaterialIcons name="check" size={16} color="white" />
+                  <View style={$cardRow}>
+                    {genre.icon && (
+                      <MaterialIcons
+                        name={genre.icon as any}
+                        size={24}
+                        color={colors.palette.neutral900}
+                      />
+                    )}
+
+                    <View style={$cardContent}>
+                      <Text
+                        size="sm"
+                        weight="bold"
+                        style={[
+                          $musicLabel,
+                          { color: colors.text }
+                        ]}
+                      >
+                        {genre.label}
+                      </Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
+                        <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
+                          ✓
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                )}
-              </Pressable>
+                </Pressable>
+              </View>
             )
           })}
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
@@ -174,8 +177,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'flex-start',
-  marginBottom: 32,
+  marginBottom: 24,
   paddingHorizontal: 4,
 }
 
@@ -199,51 +201,34 @@ const $subtitle: ViewStyle = {
   maxWidth: 320,
 }
 
-const $optionsContainer: ViewStyle = {
+const $scrollContainer: ViewStyle = {
   flex: 1,
-  paddingHorizontal: 4,
-}
-
-const $musicGrid: ViewStyle = {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
 }
 
 const $musicCard: ViewStyle = {
-  width: '30%',
-  padding: 16,
-  borderRadius: 16,
-  alignItems: 'center',
-  marginBottom: 16,
-  minHeight: 120,
-  justifyContent: 'center',
+  marginBottom: 12,
+  borderRadius: 12,
+  paddingVertical: 24,
+  paddingHorizontal: 10,
   position: 'relative',
 }
 
-const $optionEmoji: ViewStyle = {
-  marginBottom: 8,
+const $cardRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
 }
 
-const $optionIcon: ViewStyle = {
-  marginBottom: 8,
+const $cardContent: ViewStyle = {
+  flex: 1,
 }
 
 const $musicLabel: ViewStyle = {
-  textAlign: 'center',
   marginBottom: 4,
   lineHeight: 18,
 }
 
-const $musicDescription: ViewStyle = {
-  textAlign: 'center',
-  lineHeight: 16,
-}
-
 const $selectedIndicator: ViewStyle = {
-  position: 'absolute',
-  top: 8,
-  right: 8,
   width: 24,
   height: 24,
   borderRadius: 12,
@@ -252,7 +237,8 @@ const $selectedIndicator: ViewStyle = {
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 20,
+  paddingTop: 16,
+  paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }

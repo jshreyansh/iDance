@@ -101,7 +101,7 @@ export const obstacleOptions: OnboardingOption[] = [
   },
   {
     id: 'feel_shy',
-    label: 'I feel shy / awkward',
+    label: 'I feel shy or awkward',
     icon: 'sentiment-dissatisfied',
     description: 'Self-consciousness holds me back',
     color: '#EC4899'

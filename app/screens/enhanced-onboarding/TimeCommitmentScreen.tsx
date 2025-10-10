@@ -80,66 +80,69 @@ export function TimeCommitmentScreen({
       </Animated.View>
 
       {/* Time Commitment Options */}
-      <Animated.View style={[optionsStyle, $optionsContainer]}>
-        <View style={$timeGrid}>
+      <View style={[$scrollContainer]}>
+        <Animated.View style={[optionsStyle]}>
           {timeCommitmentOptions.map((time) => {
             const isSelected = onboardingData.timeCommitment === time.id
             return (
-              <Pressable
+              <View
                 key={time.id}
-                onPress={() => handleTimeCommitmentSelect(time.id)}
-                style={({ pressed }) => [
-                  $timeCard,
+                style={[
                   {
-                    backgroundColor: colors.palette.neutral100,
-                    borderColor: isSelected 
-                      ? colors.tint 
-                      : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                    opacity: 1,
                   }
                 ]}
               >
-                {time.emoji && (
-                  <Text size="xl" style={$optionEmoji}>{time.emoji}</Text>
-                )}
-                {time.icon && (
-                  <MaterialIcons 
-                    name={time.icon as any} 
-                    size={22} 
-                    color={colors.textDim}
-                    style={$optionIcon}
-                  />
-                )}
-                <Text 
-                  size="sm" 
-                  weight="bold"
-                  style={[
-                    $timeLabel, 
-                    { color: colors.text }
+                <Pressable
+                  onPress={() => handleTimeCommitmentSelect(time.id)}
+                  style={({ pressed }) => [
+                    $timeCard,
+                    {
+                      backgroundColor: colors.palette.neutral100,
+                      borderColor: isSelected
+                        ? colors.tint
+                        : colors.border,
+                      borderWidth: 1,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                    }
                   ]}
                 >
-                  {time.label}
-                </Text>
-                <Text 
-                  size="xs" 
-                  style={[
-                    $timeDescription, 
-                    { color: colors.textDim, textAlign: 'center' }
-                  ]}
-                >
-                  {time.description}
-                </Text>
-                {isSelected && (
-                  <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
-                    <MaterialIcons name="check" size={20} color="white" />
+                  <View style={$cardRow}>
+                    {time.icon && (
+                      <MaterialIcons
+                        name={time.icon as any}
+                        size={24}
+                        color={colors.palette.neutral900}
+                      />
+                    )}
+
+                    <View style={$cardContent}>
+                      <Text
+                        size="sm"
+                        weight="bold"
+                        style={[
+                          $timeLabel,
+                          { color: colors.text }
+                        ]}
+                      >
+                        {time.label}
+                      </Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
+                        <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
+                          ✓
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                )}
-              </Pressable>
+                </Pressable>
+              </View>
             )
           })}
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
@@ -178,8 +181,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'flex-start',
-  marginBottom: 32,
+  marginBottom: 24,
   paddingHorizontal: 4,
 }
 
@@ -203,59 +205,44 @@ const $subtitle: ViewStyle = {
   maxWidth: 320,
 }
 
-const $optionsContainer: ViewStyle = {
+const $scrollContainer: ViewStyle = {
   flex: 1,
-  paddingHorizontal: 4,
-}
-
-const $timeGrid: ViewStyle = {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
 }
 
 const $timeCard: ViewStyle = {
-  width: '48%',
-  padding: 20,
-  borderRadius: 16,
-  alignItems: 'center',
-  marginBottom: 16,
-  minHeight: 160,
-  justifyContent: 'center',
+  marginBottom: 12,
+  borderRadius: 12,
+  paddingVertical: 24,
+  paddingHorizontal: 10,
   position: 'relative',
 }
 
-const $optionEmoji: ViewStyle = {
-  marginBottom: 12,
+const $cardRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
 }
 
-const $optionIcon: ViewStyle = {
-  marginBottom: 12,
+const $cardContent: ViewStyle = {
+  flex: 1,
 }
 
 const $timeLabel: ViewStyle = {
-  textAlign: 'center',
-  marginBottom: 8,
-  lineHeight: 24,
-}
-
-const $timeDescription: ViewStyle = {
-  lineHeight: 20,
+  marginBottom: 4,
+  lineHeight: 18,
 }
 
 const $selectedIndicator: ViewStyle = {
-  position: 'absolute',
-  top: 12,
-  right: 12,
-  width: 28,
-  height: 28,
-  borderRadius: 14,
+  width: 24,
+  height: 24,
+  borderRadius: 12,
   alignItems: 'center',
   justifyContent: 'center',
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 20,
+  paddingTop: 16,
+  paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }

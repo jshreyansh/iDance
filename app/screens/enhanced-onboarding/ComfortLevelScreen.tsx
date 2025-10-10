@@ -80,61 +80,67 @@ export function ComfortLevelScreen({
       </Animated.View>
 
       {/* Comfort Level Options */}
-      <Animated.View style={[optionsStyle, $optionsContainer]}>
-        <View style={$levelGrid}>
+      <View style={[$scrollContainer]}>
+        <Animated.View style={[optionsStyle]}>
           {comfortLevelOptions.map((option) => {
             const isSelected = onboardingData.comfortLevel === option.id
             return (
-              <Pressable
+              <View
                 key={option.id}
-                onPress={() => handleComfortLevelSelect(option.id as ComfortLevelType)}
-                style={({ pressed }) => [
-                  $levelCard,
+                style={[
                   {
-                    backgroundColor: colors.palette.neutral100,
-                    borderColor: isSelected 
-                      ? colors.tint 
-                      : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                    opacity: 1,
                   }
                 ]}
               >
-                <MaterialIcons 
-                  name={option.icon as any} 
-                  size={22} 
-                  color={colors.textDim}
-                  style={$optionIcon}
-                />
-                <Text 
-                  size="sm" 
-                  weight="bold"
-                  style={[
-                    $levelLabel, 
-                    { color: colors.text }
+                <Pressable
+                  onPress={() => handleComfortLevelSelect(option.id as ComfortLevelType)}
+                  style={({ pressed }) => [
+                    $levelCard,
+                    {
+                      backgroundColor: colors.palette.neutral100,
+                      borderColor: isSelected
+                        ? colors.tint
+                        : colors.border,
+                      borderWidth: 1,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                    }
                   ]}
                 >
-                  {option.label}
-                </Text>
-                <Text 
-                  size="xs" 
-                  style={[
-                    $levelDescription, 
-                    { color: colors.textDim, textAlign: 'center' }
-                  ]}
-                >
-                  {option.description}
-                </Text>
-                {isSelected && (
-                  <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
-                    <MaterialIcons name="check" size={20} color="white" />
+                  <View style={$cardRow}>
+                    <MaterialIcons
+                      name={option.icon as any}
+                      size={24}
+                      color={colors.palette.neutral900}
+                    />
+
+                    <View style={$cardContent}>
+                      <Text
+                        size="sm"
+                        weight="bold"
+                        style={[
+                          $levelLabel,
+                          { color: colors.text }
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
+                        <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
+                          ✓
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                )}
-              </Pressable>
+                </Pressable>
+              </View>
             )
           })}
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
@@ -173,8 +179,7 @@ const $container: ViewStyle = {
 }
 
 const $headerContainer: ViewStyle = {
-  alignItems: 'flex-start',
-  marginBottom: 32,
+  marginBottom: 24,
   paddingHorizontal: 4,
 }
 
@@ -198,55 +203,44 @@ const $subtitle: TextStyle = {
   maxWidth: 320,
 }
 
-const $optionsContainer: ViewStyle = {
+const $scrollContainer: ViewStyle = {
   flex: 1,
-  paddingHorizontal: 4,
-}
-
-const $levelGrid: ViewStyle = {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
 }
 
 const $levelCard: ViewStyle = {
-  width: '48%',
-  padding: 20,
-  borderRadius: 16,
-  alignItems: 'center',
-  marginBottom: 16,
-  minHeight: 160,
-  justifyContent: 'center',
+  marginBottom: 12,
+  borderRadius: 12,
+  paddingVertical: 24,
+  paddingHorizontal: 10,
   position: 'relative',
 }
 
-const $optionIcon: ViewStyle = {
-  marginBottom: 12,
+const $cardRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
 }
 
-const $levelLabel: TextStyle = {
-  textAlign: 'center',
-  marginBottom: 8,
-  lineHeight: 24,
+const $cardContent: ViewStyle = {
+  flex: 1,
 }
 
-const $levelDescription: TextStyle = {
-  lineHeight: 20,
+const $levelLabel: ViewStyle = {
+  marginBottom: 4,
+  lineHeight: 18,
 }
 
 const $selectedIndicator: ViewStyle = {
-  position: 'absolute',
-  top: 12,
-  right: 12,
-  width: 28,
-  height: 28,
-  borderRadius: 14,
+  width: 24,
+  height: 24,
+  borderRadius: 12,
   alignItems: 'center',
   justifyContent: 'center',
 }
 
 const $bottomContainer: ViewStyle = {
-  paddingTop: 20,
+  paddingTop: 16,
+  paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
 }

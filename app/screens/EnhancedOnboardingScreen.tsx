@@ -81,22 +81,20 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
       case 2:
         return <ObstacleIdentificationScreen {...commonProps} />
       case 3:
-        return <NameInputScreen {...commonProps} />
-      case 4:
         return <ComfortLevelScreen {...commonProps} />
-      case 5:
+      case 4:
         return <MusicGenreScreen {...commonProps} />
-      case 6:
+      case 5:
         return <TimeCommitmentScreen {...commonProps} />
-      case 7:
+      case 6:
         return <DynamicValuePropositionScreen {...commonProps} />
-      case 8:
+      case 7:
         return <MotivationLayerScreen {...commonProps} />
-      case 9:
+      case 8:
         return <CommitmentScreen {...commonProps} />
-      case 10:
+      case 9:
         return <LoadingScreen {...commonProps} />
-      case 11:
+      case 10:
         return <Day1PlanScreen {...commonProps} />
       default:
         return <EnhancedWelcomeScreen {...commonProps} />
