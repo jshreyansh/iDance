@@ -119,6 +119,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
             progress={getProgress()}
             currentStep={currentStep + 1} // Convert 0-based to 1-based for display
             totalSteps={totalSteps - 1} // Total steps excluding welcome (11 steps: 1-11)
+            onBack={handlePrevious}
           />
         </View>
       )}

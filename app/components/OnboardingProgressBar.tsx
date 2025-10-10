@@ -1,5 +1,5 @@
 import React from 'react'
-import { View, ViewStyle } from 'react-native'
+import { View, ViewStyle, Pressable } from 'react-native'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
@@ -10,13 +10,15 @@ interface OnboardingProgressBarProps {
   currentStep: number
   totalSteps: number
   style?: ViewStyle
+  onBack?: () => void
 }
 
-export function OnboardingProgressBar({ 
-  progress, 
-  currentStep, 
-  totalSteps, 
-  style 
+export function OnboardingProgressBar({
+  progress,
+  currentStep,
+  totalSteps,
+  style,
+  onBack
 }: OnboardingProgressBarProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   const progressWidth = useSharedValue(progress)
@@ -34,32 +36,24 @@ export function OnboardingProgressBar({
 
   return (
     <View style={[$container, style]}>
-      {/* Step indicator */}
-      <View style={$stepIndicator}>
-        <Text 
-          size="sm" 
-          weight="medium" 
-          style={{ color: colors.textDim }}
-        >
-          {currentStep}/{totalSteps}
-        </Text>
-        <Text 
-          size="xs" 
-          style={{ color: colors.textDim }}
-        >
-          {Math.round(progress)}% complete
-        </Text>
-      </View>
+      {/* Back button and progress bar */}
+      <View style={$headerRow}>
+        {onBack && (
+          <Pressable onPress={onBack} style={$backButton}>
+            <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+          </Pressable>
+        )}
 
-      {/* Progress bar */}
-      <View style={[$progressTrack, { backgroundColor: colors.palette.neutral300 }]}>
-        <Animated.View 
-          style={[
-            $progressFill, 
-            { backgroundColor: colors.tint }, 
-            animatedStyle
-          ]} 
-        />
+        {/* Progress bar */}
+        <View style={[$progressTrack, { backgroundColor: colors.palette.neutral300 }]}>
+          <Animated.View
+            style={[
+              $progressFill,
+              { backgroundColor: colors.tint },
+              animatedStyle
+            ]}
+          />
+        </View>
       </View>
 
       {/* AI tuning hint */}
@@ -83,6 +77,17 @@ const $container: ViewStyle = {
   paddingHorizontal: 16,
 }
 
+const $headerRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
+  paddingRight: 15,
+}
+
+const $backButton: ViewStyle = {
+  padding: 4,
+}
+
 const $stepIndicator: ViewStyle = {
   flexDirection: 'row',
   justifyContent: 'space-between',
@@ -91,6 +96,7 @@ const $stepIndicator: ViewStyle = {
 }
 
 const $progressTrack: ViewStyle = {
+  flex: 1,
   height: 4,
   borderRadius: 2,
   overflow: 'hidden',

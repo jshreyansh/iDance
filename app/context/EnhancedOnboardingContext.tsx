@@ -168,7 +168,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     // Calculate progress excluding welcome screen (step 0)
     // Progress is shown from step 1 to step 11 (10 steps total)
     if (currentStep === 0) return 0 // Welcome screen
-    return Math.round(((currentStep - 1) / (totalSteps - 2)) * 100)
+    return Math.round((currentStep / (totalSteps - 1)) * 100)
   }, [currentStep, totalSteps])
 
   const canProceed = useCallback(() => {
