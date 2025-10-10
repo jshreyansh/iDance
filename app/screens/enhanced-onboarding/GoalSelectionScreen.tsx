@@ -219,7 +219,7 @@ const $question: ViewStyle = {
 }
 
 const $subtitle: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   lineHeight: 20,
   paddingHorizontal: 12,
 }

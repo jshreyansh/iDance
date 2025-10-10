@@ -198,7 +198,7 @@ const $title: TextStyle = {
 }
 
 const $subtitle: TextStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   lineHeight: 22,
   maxWidth: 320,
 }

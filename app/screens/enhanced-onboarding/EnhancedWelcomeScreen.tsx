@@ -259,7 +259,7 @@ const $title: TextStyle = {
 }
 
 const $subtitle: TextStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   marginBottom: 32,
   letterSpacing: -0.3,
 }

@@ -196,7 +196,7 @@ const $title: ViewStyle = {
 }
 
 const $subtitle: ViewStyle = {
-  textAlign: 'center',
+  textAlign: 'left',
   lineHeight: 22,
   maxWidth: 320,
 }
