@@ -74,12 +74,6 @@ export function GoalSelectionScreen({
         >
           What do you want to achieve with DanSync?
         </Text>
-        {/* <Text 
-          size="xs" 
-          style={[$subtitle, { color: colors.textDim }]}
-        >
-          Choose all that feel true. This helps us design your dance path.
-        </Text> */}
       </Animated.View>
 
       {/* Goals Grid */}
@@ -107,8 +101,8 @@ export function GoalSelectionScreen({
                     $goalCard,
                     {
                       backgroundColor: colors.palette.neutral100,
-                      borderColor: isSelected 
-                        ? colors.tint 
+                      borderColor: isSelected
+                        ? colors.tint
                         : colors.border,
                       borderWidth: isSelected ? 2 : 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -125,9 +119,9 @@ export function GoalSelectionScreen({
                         <Text size="lg" style={$emoji}>{goal.emoji}</Text>
                       )}
                       {goal.icon && (
-                        <MaterialIcons 
-                          name={goal.icon as any} 
-                          size={24} 
+                        <MaterialIcons
+                          name={goal.icon as any}
+                          size={24}
                           color={colors.textDim}
                         />
                       )}
