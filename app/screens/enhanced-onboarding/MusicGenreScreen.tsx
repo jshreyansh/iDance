@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { View, ViewStyle, Pressable } from 'react-native'
+import { View, ViewStyle, ScrollView, Pressable } from 'react-native'
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -53,6 +53,8 @@ export function MusicGenreScreen({
     buttonOpacity.value = withDelay(600, withSpring(1, { duration: 800 }))
   }, [])
 
+  const selectedCount = onboardingData.musicPreferences.length
+
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
       {/* Header */}
@@ -77,71 +79,89 @@ export function MusicGenreScreen({
 
       {/* Music Genre Options */}
       <View style={[$scrollContainer]}>
-        <Animated.View style={[optionsStyle]}>
-          {musicGenreOptions.map((genre) => {
-            const isSelected = onboardingData.musicPreferences.includes(genre.id as MusicGenreType)
-            return (
-              <View
-                key={genre.id}
-                style={[
-                  {
-                    opacity: 1,
-                  }
-                ]}
-              >
-                <Pressable
-                  onPress={() => toggleMusicGenre(genre.id as MusicGenreType)}
-                  style={({ pressed }) => [
-                    $musicCard,
+        <ScrollView
+          contentContainerStyle={$musicContainer}
+          showsVerticalScrollIndicator={false}
+          bounces={true}
+        >
+          <Animated.View style={[optionsStyle]}>
+            {musicGenreOptions.map((genre) => {
+              const isSelected = onboardingData.musicPreferences.includes(genre.id as MusicGenreType)
+              return (
+                <View
+                  key={genre.id}
+                  style={[
                     {
-                      backgroundColor: colors.palette.neutral100,
-                      borderColor: isSelected
-                        ? colors.tint
-                        : colors.border,
-                      borderWidth: 1,
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                      opacity: 1,
                     }
                   ]}
                 >
-                  <View style={$cardRow}>
-                    {genre.icon && (
-                      <MaterialIcons
-                        name={genre.icon as any}
-                        size={24}
-                        color={colors.palette.neutral900}
-                      />
-                    )}
+                  <Pressable
+                    onPress={() => toggleMusicGenre(genre.id as MusicGenreType)}
+                    style={({ pressed }) => [
+                      $musicCard,
+                      {
+                        backgroundColor: colors.palette.neutral100,
+                        borderColor: isSelected
+                          ? colors.tint
+                          : colors.border,
+                        borderWidth: 1,
+                        transform: [{ scale: pressed ? 0.98 : 1 }],
+                      }
+                    ]}
+                  >
+                    <View style={$cardRow}>
+                      {genre.icon && (
+                        <MaterialIcons
+                          name={genre.icon as any}
+                          size={24}
+                          color={colors.palette.neutral900}
+                        />
+                      )}
 
-                    <View style={$cardContent}>
-                      <Text
-                        size="sm"
-                        weight="bold"
-                        style={[
-                          $musicLabel,
-                          { color: colors.text }
-                        ]}
-                      >
-                        {genre.label}
-                      </Text>
-                    </View>
-
-                    {isSelected && (
-                      <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
-                        <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
-                          ✓
+                      <View style={$cardContent}>
+                        <Text
+                          size="sm"
+                          weight="bold"
+                          style={[
+                            $musicLabel,
+                            { color: colors.text }
+                          ]}
+                        >
+                          {genre.label}
                         </Text>
                       </View>
-                    )}
-                  </View>
-                </Pressable>
-              </View>
-            )
-          })}
-        </Animated.View>
+
+                      {isSelected && (
+                        <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
+                          <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
+                            ✓
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </Pressable>
+                </View>
+              )
+            })}
+          </Animated.View>
+        </ScrollView>
       </View>
 
-      {/* Continue Button */}
+      {/* Selection Counter & Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
+        {selectedCount > 0 && (
+          <View style={[$selectionCounter, { backgroundColor: `${colors.tint}15` }]}>
+            <Text
+              size="xs"
+              weight="medium"
+              style={[{ color: colors.tint }]}
+            >
+              {selectedCount} genre{selectedCount !== 1 ? 's' : ''} selected
+            </Text>
+          </View>
+        )}
+
         <Button
           text="Continue"
           preset="filled"
@@ -149,7 +169,7 @@ export function MusicGenreScreen({
           disabled={!canProceed}
           style={[
             $continueButton,
-            { 
+            {
               backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
               opacity: canProceed ? 1 : 0.6,
               shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
@@ -159,7 +179,7 @@ export function MusicGenreScreen({
               elevation: canProceed ? 6 : 0,
             }
           ]}
-          textStyle={{ 
+          textStyle={{
             color: canProceed ? colors.palette.neutral100 : colors.textDim,
             fontSize: 16,
             fontWeight: 'bold'
@@ -205,6 +225,10 @@ const $scrollContainer: ViewStyle = {
   flex: 1,
 }
 
+const $musicContainer: ViewStyle = {
+  paddingBottom: 20,
+}
+
 const $musicCard: ViewStyle = {
   marginBottom: 12,
   borderRadius: 12,
@@ -241,6 +265,14 @@ const $bottomContainer: ViewStyle = {
   paddingBottom: 24,
   borderTopWidth: 1,
   borderTopColor: 'rgba(0,0,0,0.08)',
+}
+
+const $selectionCounter: ViewStyle = {
+  alignItems: 'center',
+  paddingVertical: 8,
+  paddingHorizontal: 20,
+  borderRadius: 12,
+  marginBottom: 16,
 }
 
 const $continueButton: ViewStyle = {
