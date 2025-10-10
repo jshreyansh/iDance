@@ -76,29 +76,6 @@ export function EnhancedWelcomeScreen({
 
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
-      {/* Background Gradient Effect - Coming from left and right */}
-      <Svg 
-        height="100%" 
-        width="100%" 
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-      >
-        <Defs>
-          <LinearGradient id="welcomeGradient" x1="50%" y1="10%" x2="90%" y2="90%">
-            <Stop offset="0%" stopColor={colors.background} stopOpacity="1" />
-            <Stop offset="15%" stopColor={colors.background} stopOpacity="0.2" />
-            <Stop offset="50%" stopColor={colors.tint} stopOpacity="0.4" />
-            <Stop offset="100%" stopColor={colors.tint} stopOpacity="0.5" />
-          </LinearGradient>
-        </Defs>
-        <Rect 
-          x="0"
-          y="0"
-          width="100%" 
-          height="100%" 
-          fill="url(#welcomeGradient)" 
-        />
-      </Svg>
-
       <View style={$contentContainer}>
         {/* Logo/Brand Section */}
         {/* <View style={$logoContainer}>
@@ -114,15 +91,15 @@ export function EnhancedWelcomeScreen({
         <View style={$textContainer}>
           {/* Title */}
           <Animated.View style={titleStyle}>
-            <Text 
-              size="xxl" 
-              weight="bold" 
+            <Text
+              size="xxl"
+              weight="bold"
               style={[$title, { color: colors.text }]}
             >
               Welcome to DanSync
             </Text>
-            {/* <Text 
-              size="lg" 
+            {/* <Text
+              size="lg"
               weight="medium"
               style={[$subtitle, { color: colors.tint }]}
             >
@@ -132,14 +109,16 @@ export function EnhancedWelcomeScreen({
 
           {/* Tagline */}
           <Animated.View style={taglineStyle}>
-            <Text 
-              size="lg" 
-              style={[$tagline, { color: colors.tint , marginTop:10  }]}
+            <Text
+              size="md"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[$tagline, { color: colors.tint, marginTop: 8 }]}
             >
-               A Space for Every Dancer
+              A space for every dancer
             </Text>
-            {/* <Text 
-              size="md" 
+            {/* <Text
+              size="md"
               style={[$tagline, { color: colors.textDim, marginTop: spacing.xs }]}
             >
               Let's tune your journey so you can groove, sweat, or shine on stage — your way.
@@ -165,15 +144,15 @@ export function EnhancedWelcomeScreen({
                   }
                 ]}
               >
-                <View style={[$featureItem, { borderColor: colors.border }]}>
-                  <MaterialIcons 
-                    name={feature.icon as any} 
-                    size={24} 
-                    color={colors.tint} 
+                <View style={[$featureItem, { borderLeftColor: colors.tint }]}>
+                  <MaterialIcons
+                    name={feature.icon as any}
+                    size={32}
+                    color={colors.tint}
                     style={$featureIcon}
                   />
-                  <Text 
-                    size="xs" 
+                  <Text
+                    size="sm"
                     weight="medium"
                     style={[{ color: colors.text }, $featureText]}
                   >
@@ -196,10 +175,10 @@ export function EnhancedWelcomeScreen({
               { 
                 backgroundColor: colors.palette.neutral900,
                 shadowColor: colors.palette.neutral900,
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.3,
-                shadowRadius: 16,
-                elevation: 8,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 12,
+                elevation: 4,
               }
             ]}
             textStyle={[
@@ -211,25 +190,18 @@ export function EnhancedWelcomeScreen({
             ]}
           />
           
-          {/* Secondary CTA with Glass Effect */}
+          {/* Secondary CTA */}
           <TouchableOpacity
             onPress={onSkip}
             style={$secondaryButtonContainer}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
           >
-            <BlurView
-              intensity={20}
-              tint="light"
-              style={[$secondaryButton, { borderColor: colors.text }]}
+            <Text
+              size="sm"
+              style={[{ color: colors.text, textAlign: 'center' }]}
             >
-              <Text 
-                size="md" 
-                weight="medium"
-                style={[{ color: colors.text }]}
-              >
-                Sign in, I already have an account
-              </Text>
-            </BlurView>
+              Already have an account? <Text weight="bold" style={{ color: colors.text }}>Sign In</Text>
+            </Text>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -238,10 +210,10 @@ export function EnhancedWelcomeScreen({
 }
 
 const features = [
-  { id: '1', icon: 'track-changes', text: 'Learn any choreography 10× faster with AI guidance' },
-  { id: '2', icon: 'music-note', text: 'Train inside your personal AI dance studio' },
-  { id: '3', icon: 'fitness-center', text: 'Connect and grow with dancers worldwide'},
-  { id: '4', icon: 'auto-awesome', text: 'Earn doing what you love through dance' },
+  { id: '1', icon: 'track-changes', text: 'Learn any dance 10X faster.' },
+  { id: '2', icon: 'trending-up', text: 'Get inspired by trending dances.' },
+  { id: '3', icon: 'people', text: 'Connect and grow with dancers worldwide.'},
+  { id: '4', icon: 'auto-awesome', text: 'Earn doing what you love through dance.' },
 ]
 
 const $container: ViewStyle = {
@@ -306,12 +278,9 @@ const $featuresContainer: ViewStyle = {
 const $featureItem: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
-  paddingVertical: 14,
-  paddingHorizontal: 20,
+  paddingVertical: 12,
+  paddingHorizontal: 24,
   marginBottom: 12,
-  borderRadius: 12,
-  borderWidth: 1,
-  borderStyle: 'dashed',
 }
 
 const $featureIcon: ViewStyle = {
@@ -333,22 +302,5 @@ const $primaryButton: ViewStyle = {
 }
 
 const $secondaryButtonContainer: ViewStyle = {
-  borderRadius: 16,
-  overflow: 'hidden',
-}
-
-const $secondaryButton: ViewStyle = {
-  minHeight: 56,
-  borderRadius: 16,
-  borderWidth: 0,
-  justifyContent: 'center',
-  alignItems: 'center',
-  paddingHorizontal: 24,
-  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  backdropFilter: 'blur(10px)',
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.1,
-  shadowRadius: 8,
-  elevation: 4,
+  marginBottom: 24
 }
