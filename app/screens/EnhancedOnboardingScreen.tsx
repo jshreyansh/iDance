@@ -112,7 +112,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
       style={[$container, { backgroundColor: colors.background }]}
       safeAreaEdges={["top"]}
     >
-      {/* Progress Bar with Skip Button - Hide on specific screens */}
+      {/* Progress Bar - Hide on specific screens */}
       {!hideProgressBar && (
         <View style={$progressContainer}>
           <OnboardingProgressBar
@@ -120,26 +120,6 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
             currentStep={currentStep + 1} // Convert 0-based to 1-based for display
             totalSteps={totalSteps - 1} // Total steps excluding welcome (11 steps: 1-11)
           />
-          <View style={$skipButtonContainer}>
-            <Pressable
-              onPress={handleSkipToLogin}
-              style={({ pressed }) => [
-                $centralSkipButton,
-                {
-                  backgroundColor: pressed ? `${colors.textDim}15` : 'transparent',
-                  borderColor: colors.textDim,
-                }
-              ]}
-            >
-              <Text 
-                size="xs" 
-                weight="medium"
-                style={[{ color: colors.textDim }]}
-              >
-                Skip Setup
-              </Text>
-            </Pressable>
-          </View>
         </View>
       )}
 

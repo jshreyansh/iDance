@@ -104,28 +104,39 @@ export function GoalSelectionScreen({
                       borderColor: isSelected
                         ? colors.tint
                         : colors.border,
-                      borderWidth: isSelected ? 2 : 1,
+                      borderWidth: 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
                     }
                   ]}
                 >
-                  {/* Emoji & Selection Indicator */}
-                  <View style={$cardHeader}>
-                    <View style={[
-                      $emojiContainer,
-                      { backgroundColor: colors.palette.neutral200 }
-                    ]}>
-                      {goal.emoji && (
-                        <Text size="lg" style={$emoji}>{goal.emoji}</Text>
-                      )}
-                      {goal.icon && (
-                        <MaterialIcons
-                          name={goal.icon as any}
-                          size={24}
-                          color={colors.textDim}
-                        />
-                      )}
+                  <View style={$cardRow}>
+                    {/* Icon */}
+                    {goal.emoji && (
+                      <Text size="lg" style={$emoji}>{goal.emoji}</Text>
+                    )}
+                    {goal.icon && (
+                      <MaterialIcons
+                        name={goal.icon as any}
+                        size={24}
+                        color={colors.palette.neutral900}
+                      />
+                    )}
+
+                    {/* Content */}
+                    <View style={$cardContent}>
+                      <Text
+                        size="sm"
+                        weight="bold"
+                        style={[
+                          $goalTitle,
+                          { color: colors.text }
+                        ]}
+                      >
+                        {goal.label}
+                      </Text>
                     </View>
+
+                    {/* Selection Indicator */}
                     {isSelected && (
                       <View style={[$selectedIndicator, { backgroundColor: colors.tint }]}>
                         <Text size="xs" weight="bold" style={{ color: colors.palette.neutral100 }}>
@@ -133,29 +144,6 @@ export function GoalSelectionScreen({
                         </Text>
                       </View>
                     )}
-                  </View>
-
-                  {/* Content */}
-                  <View style={$cardContent}>
-                    <Text 
-                      size="sm" 
-                      weight="bold" 
-                      style={[
-                        $goalTitle, 
-                        { color: colors.text }
-                      ]}
-                    >
-                      {goal.label}
-                    </Text>
-                    <Text 
-                      size="xs" 
-                      style={[
-                        $goalDescription, 
-                        { color: colors.textDim }
-                      ]}
-                    >
-                      {goal.description}
-                    </Text>
                   </View>
                 </Pressable>
               </View>
@@ -247,8 +235,15 @@ const $goalsContainer: ViewStyle = {
 const $goalCard: ViewStyle = {
   marginBottom: 12,
   borderRadius: 12,
-  padding: 14,
+  paddingVertical: 24,
+  paddingHorizontal: 10,
   position: 'relative',
+}
+
+const $cardRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
 }
 
 const $cardHeader: ViewStyle = {
@@ -279,7 +274,7 @@ const $selectedIndicator: ViewStyle = {
 }
 
 const $cardContent: ViewStyle = {
-  // No additional styles needed
+  flex: 1,
 }
 
 const $goalTitle: ViewStyle = {
