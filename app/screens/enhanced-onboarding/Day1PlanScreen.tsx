@@ -76,10 +76,6 @@ export function Day1PlanScreen({
   }, [generatePersonalizedPlan])
 
   const getGreeting = () => {
-    const name = onboardingData.name
-    if (name) {
-      return `Hi ${name} 👋, here's your Day 1`
-    }
     return "Here's your Day 1 plan 👋"
   }
 

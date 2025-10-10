@@ -123,10 +123,6 @@ export function LoadingScreen({
   }, [])
 
   const getPersonalizedTitle = () => {
-    const name = onboardingData.name
-    if (name) {
-      return `Building your personalized dance path, ${name}…`
-    }
     return "Building your personalized dance path…"
   }
 

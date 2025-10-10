@@ -81,11 +81,7 @@ export function DynamicValuePropositionScreen({
   }, [onboardingData, generateValueProps])
 
   const getPersonalizedGreeting = () => {
-    const name = onboardingData.name
-    if (name) {
-      return `Got it, ${name}! Here's what DanSync will help you with…`
-    }
-    return "Got it! Here's what DanSync will help you with…"
+    return "Here's what DanSync will help you with…"
   }
 
   return (
@@ -225,6 +221,7 @@ const $backgroundAccent: ViewStyle = {
   right: -100,
   height: 300,
   borderRadius: 200,
+  zIndex: -1,
 }
 
 const $contentContainer: ViewStyle = {

@@ -111,12 +111,7 @@ export function CommitmentScreen({
   }
 
   const getPersonalizedCommitment = () => {
-    const name = onboardingData.name
     const timeCommitment = onboardingData.timeCommitment?.replace('_plus', '+') || '5 minutes'
-    
-    if (name) {
-      return `I, ${name}, commit to giving myself at least ${timeCommitment} today to dance, groove, and grow.`
-    }
     return `I commit to giving myself at least ${timeCommitment} today to dance, groove, and grow.`
   }
 
