@@ -2,6 +2,7 @@ import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo,
 import { useMMKVString, useMMKVObject } from "react-native-mmkv"
 import { removeUserData } from '@/infra/storage/tokenStorage'
 import { authEventEmitter } from '@/infra/api/api'
+import { resetAutoNavigationFlag } from '@/screens/FeedScreen'
 
 // Enhanced user interface matching backend
 export interface User {
@@ -50,6 +51,7 @@ export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ childre
     setIsGoogleUser("false")
     setUser(undefined)
     removeUserData()
+    resetAutoNavigationFlag() // Reset flag so user gets auto-navigation on next login
     // Note: Navigation will be handled automatically by the Stack Navigator
     // based on the isAuthenticated value changing to false
   }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])

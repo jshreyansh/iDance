@@ -30,6 +30,32 @@ export const testGoogleConfig = async () => {
   }
 }
 
+// 🔥 NEW: Apple Sign-In API endpoint
+export const appleLogin = async (payload: { 
+  idToken: string; 
+  nonce?: string; 
+  user?: { name?: { firstName?: string; lastName?: string } } 
+}) => {
+  try {
+    const response = await api.post('/auth/apple', payload)
+    return response.data // Return the data directly
+  } catch (error) {
+    console.error('Apple login API error:', error)
+    throw error
+  }
+}
+
+// 🔥 NEW: Test Apple configuration endpoint
+export const testAppleConfig = async () => {
+  try {
+    const response = await api.get('/auth/apple/test')
+    return response.data
+  } catch (error) {
+    console.error('Apple config test error:', error)
+    throw error
+  }
+}
+
 export const getUserInfo = async (token: string) => {
   return api.get('/user/me', {
     headers: {

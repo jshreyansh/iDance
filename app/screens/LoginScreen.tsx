@@ -21,6 +21,8 @@ import { useResponsive } from "@/utils/useResponsive"
 import { useLogo } from "@/utils/useLogo"
 import { MaterialIcons } from '@expo/vector-icons'
 import { runGoogleAuthTests } from "@/utils/testGoogleConfig"
+import { AppleSignInButton } from "@/components/AppleSignInButton"
+import { completeAppleSignIn } from "@/services/auth/appleAuth"
 
 interface LoginScreenProps extends AppStackScreenProps<"Login"> {}
 
@@ -38,6 +40,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
   const { resetOnboarding, isComplete: onboardingComplete, currentStep, totalSteps, onboardingData } = useEnhancedOnboarding()
+  const [appleLoading, setAppleLoading] = useState(false)
 
   const {
     themed,
@@ -138,6 +141,35 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
     }
   }
 
+  const onApplePress = async () => {
+    try {
+      setAppleLoading(true)
+      console.log('🍎 Starting Apple Sign-In...')
+      
+      const result = await completeAppleSignIn()
+      
+      if (result) {
+        console.log('🍎 Apple Sign-In successful!', result.user)
+        
+        // Save tokens and user data
+        await saveToken(result.access_token)
+        await saveUserData(result.user)
+        
+        // Update auth context
+        setAuthToken(result.access_token)
+        
+        // Navigation handled by AuthContext automatically
+      } else {
+        console.log('🍎 Apple Sign-In was canceled or failed')
+      }
+    } catch (error: any) {
+      console.error('🍎 Apple Sign-In error:', error)
+      Alert.alert('Apple Sign-In Error', error.message || 'Failed to sign in with Apple. Please try again.')
+    } finally {
+      setAppleLoading(false)
+    }
+  }
+
   const onDebugPress = async () => {
     try {
       console.log('🔍 Running Google Auth Debug Tests...')
@@ -222,6 +254,15 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             preset="default"
             disabled={googleLoading}
             onPress={onGooglePress}
+          />
+
+          <AppleSignInButton
+            testID="apple-signin-button"
+            text="Continue with Apple"
+            loading={appleLoading}
+            disabled={googleLoading || appleLoading}
+            onPress={onApplePress}
+            style={themed($appleButton)}
           />
 
           
@@ -486,6 +527,10 @@ const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.text,
   fontWeight: '600',
+})
+
+const $appleButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.xxs,
 })
 
 const $debugButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({

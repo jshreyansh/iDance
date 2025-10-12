@@ -10,6 +10,7 @@ import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { registerUser } from "@/infra/api/endpoints/auth.api"
 import { useNavigation } from '@react-navigation/native'
+import type { AppStackScreenProps } from "@/navigators/AppNavigator"
 import { saveToken, saveUserData, removeToken, removeUserData } from '@/infra/storage/tokenStorage'
 import { useAuth } from "@/context/AuthContext"
 import { getUserInfo } from "@/infra/api/endpoints/auth.api"
@@ -18,8 +19,12 @@ import { useGoogleAuth } from "@/utils/useGoogleAuth"
 import { useResponsive } from "@/utils/useResponsive"
 import { useLogo } from "@/utils/useLogo"
 import { MaterialIcons } from '@expo/vector-icons'
+import { AppleSignInButton } from "@/components/AppleSignInButton"
+import { completeAppleSignIn } from "@/services/auth/appleAuth"
 
-export const SignUpScreen: FC = () => {
+interface SignUpScreenProps extends AppStackScreenProps<"SignUp"> {}
+
+export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
   const passwordInput = useRef<TextInput>(null)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -30,9 +35,9 @@ export const SignUpScreen: FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
-  const navigation = useNavigation()
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
+  const [appleLoading, setAppleLoading] = useState(false)
 
   const {
     themed,
@@ -143,6 +148,35 @@ export const SignUpScreen: FC = () => {
     }
   }
 
+  const onApplePress = async () => {
+    try {
+      setAppleLoading(true)
+      console.log('🍎 Starting Apple Sign-In...')
+      
+      const result = await completeAppleSignIn()
+      
+      if (result) {
+        console.log('🍎 Apple Sign-In successful!', result.user)
+        
+        // Save tokens and user data
+        await saveToken(result.access_token)
+        await saveUserData(result.user)
+        
+        // Update auth context
+        setAuthToken(result.access_token)
+        
+        // Navigation handled by AuthContext automatically
+      } else {
+        console.log('🍎 Apple Sign-In was canceled or failed')
+      }
+    } catch (error: any) {
+      console.error('🍎 Apple Sign-In error:', error)
+      Alert.alert('Apple Sign-In Error', error.message || 'Failed to sign in with Apple. Please try again.')
+    } finally {
+      setAppleLoading(false)
+    }
+  }
+
   return (
     <Screen
       preset="auto"
@@ -187,6 +221,15 @@ export const SignUpScreen: FC = () => {
             preset="default"
             disabled={googleLoading}
             onPress={onGooglePress}
+          />
+
+          <AppleSignInButton
+            testID="apple-signin-button"
+            text="Continue with Apple"
+            loading={appleLoading}
+            disabled={googleLoading || appleLoading}
+            onPress={onApplePress}
+            style={themed($appleButton)}
           />
 
           <View style={themed($dividerContainer)}>
@@ -425,6 +468,10 @@ const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.text,
   fontWeight: '600',
+})
+
+const $appleButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.xxs,
 })
 
 const $loginContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({

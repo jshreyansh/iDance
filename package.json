@@ -35,12 +35,13 @@
     "build:android:prod": "eas build --profile production --platform android --local"
   },
   "dependencies": {
-    "@daily-co/react-native-daily-js": "^0.81.0",
+    "@daily-co/react-native-daily-js": "0.79.0",
     "@daily-co/react-native-webrtc": "118.0.3-daily.4",
     "@expo-google-fonts/space-grotesk": "^0.4.0",
     "@expo/metro-runtime": "~5.0.5",
     "@expo/vector-icons": "^14.1.0",
     "@gorhom/bottom-sheet": "^5.1.6",
+    "@invertase/react-native-apple-authentication": "^2.4.1",
     "@react-native-async-storage/async-storage": "2.1.2",
     "@react-native-community/datetimepicker": "8.4.1",
     "@react-native-community/slider": "4.5.6",
@@ -139,5 +140,8 @@
         "@shopify/flash-list"
       ]
     }
+  },
+  "overrides": {
+    "@daily-co/react-native-webrtc": "118.0.3-daily.4"
   }
 }

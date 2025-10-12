@@ -6,12 +6,23 @@ import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
+import { useNavigation } from '@react-navigation/native'
+
+// Module-level flag to track if we've auto-navigated in this app session
+// This persists across component mounts/unmounts
+let hasAutoNavigatedToReels = false
+
+// Export function to reset the flag (called on logout)
+export const resetAutoNavigationFlag = () => {
+  hasAutoNavigatedToReels = false
+}
 
 export const FeedScreen = () => {
   const { theme } = useAppTheme()
   const { width } = useWindowDimensions()
   const isDesktop = width >= 1024
   const scrollY = useRef(new Animated.Value(0)).current
+  const navigation = useNavigation()
   
   // Track visible video IDs for optimization (current + next 3 videos)
   const [visibleVideoIds, setVisibleVideoIds] = useState<Set<string>>(new Set())
@@ -27,6 +38,22 @@ export const FeedScreen = () => {
     loadMorePosts,
     refresh,
   } = useFeedPagination({ limit: 8 })
+
+  // Auto-navigate to VideoReelScreen on native platforms when feed is loaded (only once per app session)
+  useEffect(() => {
+    if (Platform.OS !== 'web' && !hasAutoNavigatedToReels && feed.length > 0 && !initialLoading) {
+      hasAutoNavigatedToReels = true
+      const firstVideo = feed.find(item => item.videoURL || item.processedVideoURL)
+      if (firstVideo) {
+        // Small delay for smooth transition
+        setTimeout(() => {
+          ;(navigation as any).navigate('VideoReel', { 
+            initialPostId: firstVideo._id 
+          })
+        }, 300)
+      }
+    }
+  }, [feed, initialLoading, navigation])
 
   // Load initial posts on mount
   useEffect(() => {
@@ -112,8 +139,13 @@ export const FeedScreen = () => {
   if (initialLoading) {
     return (
       <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
           <ActivityIndicator size="large" color={theme.colors.tint} />
+          {Platform.OS !== 'web' && (
+            <Text style={{ color: theme.colors.text, fontSize: 16, marginTop: 12 }}>
+              Loading your dance feed...
+            </Text>
+          )}
         </View>
       </Screen>
     )
