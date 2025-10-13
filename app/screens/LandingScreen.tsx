@@ -421,7 +421,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             <View style={themed($mobileYoutubeVideoContainer)}>
               <YouTubeVideo
                 videoId="oyxYeYb-sQM"
-                title="Dansync Platform Tour"
+                title="Dansync Platform"
                 width="100%"
                 height={300}
                 showTitle={false}
