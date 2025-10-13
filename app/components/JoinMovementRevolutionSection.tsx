@@ -42,7 +42,7 @@ const defaultFeatures: FeatureData[] = [
 export const JoinMovementRevolutionSection: React.FC<JoinMovementRevolutionSectionProps> = ({
   pillText = "JOIN THE MOVEMENT REVOLUTION",
   title = "Ready to Transform Your Movement?",
-  description = "Join thousands of dancers around the world who are already using Dansync to learn choreography faster, master steps with precision, and showcase their progress",
+  description = "Join thousands of dancers around the world who are already using Dance Buddy to learn choreography faster, master steps with precision, and showcase their progress",
   statistics = defaultStatistics,
   features = defaultFeatures,
   style,

@@ -69,7 +69,7 @@ const defaultSteps: StepData[] = [
 ]
 
 export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
-  title = "How Dansync Works",
+  title = "How Dance Buddy Works",
   description = "Learning dance shouldn’t feel like reading a manual — we keep it playful, easy, and exciting!",
   steps = defaultSteps,
   style

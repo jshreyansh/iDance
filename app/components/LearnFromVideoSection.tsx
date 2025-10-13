@@ -58,6 +58,9 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  
+  // Dynamic "dancers practicing" count
+  const [liveCount] = useState(() => Math.floor(Math.random() * 1000))
 
   // Analysis loading messages
   const analysisMessages = [
@@ -463,9 +466,15 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             {/* Main Hero Title */}
             <Text style={[
               themed($heroMainTitle),
+              isDesktop ? { fontSize: 28, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
+            ]}>
+              Learn Dance From any video with your
+            </Text>
+            <Text style={[
+              themed($heroMainTitle),
               isDesktop ? { fontSize: 48, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
             ]}>
-              A Space for Every Dancer
+              AI Dance Teacher
             </Text>
             
             {/* Hero Subtitle */}
@@ -473,7 +482,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               themed($heroSubtitle),
               isDesktop ? { fontSize: 24, lineHeight: 32 } : { fontSize: 20, lineHeight: 28 }
             ]}>
-              for dancers to Practice , Learn , Earn and Connect with other dancers
+              Use Magic Tools with Side by side recording and feedback to nail any choreography
             </Text>
             
 
@@ -507,17 +516,17 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
                     ]} 
                   />
                   <Text style={[themed($liveCountText), { color: theme.colors.background }]}>
-                    137 dancers practicing right now • Join and jam
+                    {liveCount} Dancers live right now • Join and jam
                   </Text>
                 </View>
               </View>
 
               {/* Concise Feature Summary */}
-              <View style={themed($featureSummary)}>
+              {/* <View style={themed($featureSummary)}>
                 <Text style={[themed($featureSummaryText), { color:  "#DCDCDC" }]}>
                   Master any dance choreography or move with AI-powered step-by-step breakdowns and guidance
                 </Text>
-              </View>
+              </View> */}
             </View>
           </View>
 

@@ -10,7 +10,7 @@ const palette = {
   neutral100: "#000000",
 
   primary600: "#F4E0D9",
-  primary500: "#FF385C",
+  primary500: "#E10D2D",
   primary400: "#DDA28E",
   primary300: "#D28468",
   primary200: "#C76542",

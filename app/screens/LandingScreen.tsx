@@ -161,7 +161,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         
         {/* Commented out video backgrounds for reference */}
         
-        <Video
+        {/* <Video
           source={{ uri: BACKGROUND_VIDEO_URL }}
           style={themed($backgroundVideo)}
           resizeMode={ResizeMode.CONTAIN}
@@ -169,7 +169,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           isLooping
           isMuted
           shouldCorrectPitch={true}
-        />
+        /> */}
         
         <Video
           source={{ uri: OVERLAY_VIDEO_URL }}
@@ -213,7 +213,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               />
               
               
-              <Text text="Dansync" preset="subheading" style={themed($logoText)} />
+              <Text text="Dance Buddy" preset="subheading" style={themed($logoText)} />
             </Animated.View>
               <View style={themed($headerButtons)}>
                 <Animated.View style={{
@@ -259,7 +259,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 style={themed($logoImage)}
                 resizeMode="contain"
               />
-              <Text text="Dansync" preset="heading" style={themed($logoText)} />
+              <Text text="Dance Buddy" preset="heading" style={themed($logoText)} />
             </Animated.View>
             <View style={themed($headerButtons)}>
               <Animated.View style={{
@@ -327,7 +327,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 themed($heroHeading),
                 isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' ,marginBottom: 20}
               ]}
-              text="See How Dansync Works"
+              text="See How Dance Buddy Works"
               preset="heading"
             />
             <Text 
@@ -399,7 +399,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               <View style={themed($youtubeVideoContainer)}>
                 <YouTubeVideo
                   videoId="oyxYeYb-sQM"
-                  title="Dansync Platform Tour"
+                  title="Dance Buddy Platform Tour"
                   width="100%"
                   height={560}
                   showTitle={false}
@@ -421,7 +421,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
             <View style={themed($mobileYoutubeVideoContainer)}>
               <YouTubeVideo
                 videoId="oyxYeYb-sQM"
-                title="Dansync Platform"
+                title="Dance Buddy Platform"
                 width="100%"
                 height={300}
                 showTitle={false}
@@ -536,7 +536,7 @@ const $overlayVideo: ThemedStyle<ViewStyle> = () => ({
   left: 0,
   right: 0,
   bottom: 0,
-  opacity: 0.1, // 30% opacity
+  opacity: 1, // 30% opacity
 })
 
 const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({

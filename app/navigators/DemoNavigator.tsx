@@ -160,7 +160,7 @@ function DemoNavigatorContent() {
                 style={themed($sidebarLogo)}
                 resizeMode="contain"
               />
-              <Text style={themed($sidebarTitle)}>Dansync</Text>
+              <Text style={themed($sidebarTitle)}>Dance Buddy</Text>
             </View>
             
             <View style={themed($sidebarContent)}>

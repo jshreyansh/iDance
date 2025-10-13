@@ -89,10 +89,10 @@ const defaultUniversalIntelligenceFeatures: UniversalFeatureData[] = [
 
 export const PerfectForEveryMovementSection: React.FC<PerfectForEveryMovementSectionProps> = ({
   title = "Perfect for Every Movement",
-  subtitle = "Whether you're a dancer perfecting choreography, an athlete refining technique, or someone exploring wellness through movement, Dansync adapts to your unique journey.",
+  subtitle = "Whether you're a dancer perfecting choreography, an athlete refining technique, or someone exploring wellness through movement, Dance Buddy adapts to your unique journey.",
   featureCards = defaultFeatureCards,
   universalIntelligenceTitle = "Universal Movement Intelligence",
-  universalIntelligenceDescription = "Our AI doesn't just recognize exercises or dance moves—it understands movement itself. This means Dansync works across all types of physical activities, adapting to your unique style and goals.",
+  universalIntelligenceDescription = "Our AI doesn't just recognize exercises or dance moves—it understands movement itself. This means Dance Buddy works across all types of physical activities, adapting to your unique style and goals.",
   universalIntelligenceFeatures = defaultUniversalIntelligenceFeatures,
   style,
 }) => {
