@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react'
-import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal } from 'react-native'
+import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator } from 'react-native'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
@@ -18,6 +18,7 @@ import { BlurView } from 'expo-blur'
 import { ReportContentModal } from '@/components/ReportContentModal'
 import { ContentActionsModal } from '@/components/ContentActionsModal'
 import { BlockUserModal } from '@/components/BlockUserModal'
+import { StepsListModal } from '@/components/StepsListModal'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -114,6 +115,11 @@ export const VideoReelScreen = () => {
   const [isLooping, setIsLooping] = useState(false)
   const [loopStartTime, setLoopStartTime] = useState(0)
   const [loopEndTime, setLoopEndTime] = useState(0)
+
+  // Steps/Breakdown data state
+  const [breakdownData, setBreakdownData] = useState<any>(null)
+  const [showStepsList, setShowStepsList] = useState(false)
+  const [loadingBreakdown, setLoadingBreakdown] = useState(false)
 
   // Report functionality state
   const [showReportModal, setShowReportModal] = useState(false)
@@ -234,6 +240,10 @@ export const VideoReelScreen = () => {
         setLoopEndTime(0)
         setIsMirrored(false)
         setShowSpeedModal(false)
+        // Reset breakdown data when switching videos
+        setBreakdownData(null)
+        setShowStepsList(false)
+        setLoadingBreakdown(false)
       }
     }
   })
@@ -322,6 +332,11 @@ export const VideoReelScreen = () => {
       if (loopEndTime === 0 && videoDuration > 0) {
         setLoopStartTime(0)
         setLoopEndTime(videoDuration)
+      }
+      // Seek to loop start position when enabling loop (only if trim mode is active with a custom range)
+      const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
+      if (currentVideoRef && showTrimMode && loopStartTime > 0) {
+        seekToTimestamp(loopStartTime, 0, { current: currentVideoRef })
       }
     }
   }
@@ -464,6 +479,15 @@ export const VideoReelScreen = () => {
                 setIsWarmupActive(false)
               }
             }, 5000)
+            
+            // Set default practice mode settings when enabling
+            setPlaybackSpeed(0.75)
+            setShowTrimMode(true)
+            // Initialize trim range if not already set
+            if (loopEndTime === 0 && videoDuration > 0) {
+              setLoopStartTime(0)
+              setLoopEndTime(videoDuration)
+            }
           } else {
             // Turning practice off: cancel any warmup
             if (warmupAbortRef.current) {
@@ -521,6 +545,8 @@ export const VideoReelScreen = () => {
       videoRefs={videoRefs}
       navigation={navigation}
       likeCount={likeCountMap[item.id] ?? 0}
+      breakdownData={breakdownData}
+      loadingBreakdown={loadingBreakdown}
       onLike={async () => {
         if (likeBusy[item.id]) return
         setLikeBusy(prev => ({ ...prev, [item.id]: true }))
@@ -543,23 +569,15 @@ export const VideoReelScreen = () => {
         setLikeBusy(prev => ({ ...prev, [item.id]: false }))
       }}
       onBreakdown={() => {
-        // Show modal + call breakdown API similar to FeedCard
-        ;(async () => {
-          setScreenLoading(true)
-          setAnalysisProgress(0)
-          setAnalysisMessageIndex(0)
-          const progressInterval = setInterval(() => {
-            setAnalysisProgress(prev => {
-              const inc = Math.random() * 8 + 3
-              const next = Math.min(prev + inc, 85)
-              if (next >= 85) clearInterval(progressInterval)
-              return next
-            })
-          }, 1200)
+        // If breakdown already loaded, show steps list
+        if (breakdownData) {
+          setShowStepsList(true)
+          return
+        }
 
-          const msgInterval = setInterval(() => {
-            setAnalysisMessageIndex(prev => (prev + 1) % analysisMessages.length)
-          }, 2000)
+        // Otherwise, fetch breakdown data and stay in VideoReelScreen (no full-screen loader)
+        ;(async () => {
+          setLoadingBreakdown(true)
 
           try {
             const token = await getToken()
@@ -569,26 +587,22 @@ export const VideoReelScreen = () => {
               target_difficulty: 'beginner',
               mode: 'manual'
             })
-            clearInterval(progressInterval)
-            clearInterval(msgInterval)
             if (response.data?.success) {
-              setAnalysisProgress(100)
-              setAnalysisMessageIndex(analysisMessages.length - 1)
-              setTimeout(() => {
-                setScreenLoading(false)
-                ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
-              }, 800)
+              setLoadingBreakdown(false)
+              setBreakdownData(response.data)
+              // Auto-open steps list after loading
+              setShowStepsList(true)
             } else {
-              setScreenLoading(false)
+              setLoadingBreakdown(false)
             }
           } catch (e) {
-            setScreenLoading(false)
+            setLoadingBreakdown(false)
           }
         })()
       }}
       theme={theme}
     />
-  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
+  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown])
 
   // Generate random "tried this" count for current video
   const triedThisCount = useMemo(() => {
@@ -621,7 +635,7 @@ export const VideoReelScreen = () => {
               fontWeight: '600',
               letterSpacing: 0.3,
             }}>
-              {triedThisCount} Dancers tried this
+              {triedThisCount} trying this now
             </Text>
           </BlurView>
         </View>
@@ -665,21 +679,29 @@ export const VideoReelScreen = () => {
         initialNumToRender={2}
         initialScrollIndex={currentIndex}
       />
-      {screenLoading && (
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 50 }}>
-          <View style={{ backgroundColor: theme.colors.background, borderRadius: 16, padding: 32, alignItems: 'center', minWidth: 280, maxWidth: 320 }}>
-            <Text style={{ color: theme.colors.text, fontSize: 20, fontWeight: 'bold', marginTop: 0, marginBottom: 8, textAlign: 'center' }}>Analyzing Dance Moves</Text>
-            <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center', marginBottom: 24, lineHeight: 20 }}>{analysisMessages[analysisMessageIndex]}</Text>
-            <View style={{ width: '100%', marginBottom: 16 }}>
-              <View style={{ width: '100%', height: 8, backgroundColor: theme.colors.border, borderRadius: 4, overflow: 'hidden' }}>
-                <View style={{ height: '100%', backgroundColor: theme.colors.tint, width: `${analysisProgress}%`, borderRadius: 4 }} />
-              </View>
-              <Text style={{ color: theme.colors.textDim, fontSize: 12, textAlign: 'center', marginTop: 8 }}>{Math.round(analysisProgress)}% Complete</Text>
-            </View>
-          </View>
-        </View>
-      )}
       
+      {/* Steps List Modal */}
+      <StepsListModal
+        visible={showStepsList}
+        onClose={() => setShowStepsList(false)}
+        steps={breakdownData?.steps || []}
+        onSelectStep={(step) => {
+          // Auto-configure trim and loop for selected step
+          const startTime = step.start_time ?? 0
+          const endTime = step.end_time ?? 0
+          
+          setLoopStartTime(startTime)
+          setLoopEndTime(endTime)
+          setShowTrimMode(true)
+          setIsLooping(true)
+          // Seek to step start
+          const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
+          if (currentVideoRef && startTime > 0) {
+            seekToTimestamp(startTime, 0, { current: currentVideoRef })
+          }
+        }}
+      />
+
       {/* Recording Overlay - shown instead of navigating to DanceRecord screen */}
       <RecordingOverlay
         visible={showRecordingOverlay}
@@ -707,7 +729,7 @@ export const VideoReelScreen = () => {
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
 
@@ -994,10 +1016,11 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
           </TouchableOpacity>
           
-          {/* See Steps button */}
+          {/* See Steps / Steps List button */}
           <TouchableOpacity 
             onPress={onBreakdown as any}
             activeOpacity={0.8}
+            disabled={loadingBreakdown}
             style={{
               width: 56,
               alignItems: 'center',
@@ -1005,13 +1028,38 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               paddingVertical: 10,
               paddingHorizontal: 6,
               borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
+              backgroundColor: loadingBreakdown ? theme.colors.tint : (breakdownData ? theme.colors.tint : 'rgba(0,0,0,0.6)'),
             }}
           >
-            <MaterialIcons name="auto-stories" size={20} color="rgba(255,255,255,0.8)" />
-            <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 9, fontWeight: '600', marginTop: 2 }}>
-              Steps
-            </Text>
+            {loadingBreakdown ? (
+              <>
+                <ActivityIndicator size="small" color="white" />
+                <Text style={{ 
+                  color: "white", 
+                  fontSize: 9, 
+                  fontWeight: '600', 
+                  marginTop: 2 
+                }}>
+                  Loading
+                </Text>
+              </>
+            ) : (
+              <>
+                <MaterialIcons 
+                  name={breakdownData ? "format-list-numbered" : "auto-stories"} 
+                  size={20} 
+                  color={breakdownData ? "white" : "rgba(255,255,255,0.8)"} 
+                />
+                <Text style={{ 
+                  color: breakdownData ? "white" : "rgba(255,255,255,0.8)", 
+                  fontSize: 9, 
+                  fontWeight: '600', 
+                  marginTop: 2 
+                }}>
+                  {breakdownData ? 'List' : 'Steps'}
+                </Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
       )}
@@ -1070,23 +1118,33 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 justifyContent: 'space-between',
                 marginBottom: 16
               }}>
-                <TouchableOpacity 
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 24,
-                    backgroundColor: isLooping ? theme.colors.tint : 'rgba(0,0,0,0.6)',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                  onPress={toggleLoop}
-                >
-                  <MaterialIcons 
-                    name="repeat" 
-                    size={24} 
-                    color={isLooping ? 'white' : 'rgba(255,255,255,0.7)'} 
-                  />
-                </TouchableOpacity>
+                <View style={{ alignItems: 'center' }}>
+                  <TouchableOpacity 
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 24,
+                      backgroundColor: isLooping ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                    onPress={toggleLoop}
+                  >
+                    <MaterialIcons 
+                      name="repeat" 
+                      size={24} 
+                      color={isLooping ? 'white' : 'rgba(255,255,255,0.7)'} 
+                    />
+                  </TouchableOpacity>
+                  <Text style={{ 
+                    color: isLooping ? theme.colors.tint : 'rgba(255,255,255,0.7)', 
+                    fontSize: 10, 
+                    fontWeight: '600',
+                    marginTop: 4
+                  }}>
+                    Loop
+                  </Text>
+                </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>
@@ -1348,7 +1406,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             }} />
           )}
           <MaterialIcons name="videocam" size={20} color='white' />
-          <Text style={{ color: 'white', fontWeight: '800' }}>Dance</Text>
+          <Text style={{ color: 'white', fontWeight: '800' }}>
+            {practiceOn && showTrimMode ? 'Record & Compare' : 'Dance'}
+          </Text>
         </TouchableOpacity>
       </View>
 

@@ -38,6 +38,7 @@ export type DemoTabParamList = {
   DemoPodcastList: undefined
   Record: undefined
   DanceLibrary: undefined
+  Upload: undefined
 }
 
 /**
@@ -403,27 +404,23 @@ function DemoNavigatorContent() {
           }}
         />
 
-        {/* <Tab.Screen
-          name="DemoCommunity"
-          component={DemoCommunityScreen}
+        {/* Center Upload Button */}
+        <Tab.Screen
+          name="Upload"
+          component={View}
+          listeners={() => ({
+            tabPress: (e) => {
+              e.preventDefault()
+              ;(navigation as any).navigate('AdminPost')
+            },
+          })}
           options={{
-            tabBarLabel: 'Challenge',
+            tabBarLabel: 'Add',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="emoji-people" color={focused ? colors.tint : colors.tintInactive} size={20} />
+              <MaterialIcons name="add" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={25} />
             ),
           }}
-        /> */}
-
-        {/* <Tab.Screen
-          name="Record"
-          component={RecordScreen}
-          options={{
-            tabBarLabel: 'AI Coach',
-            tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="psychology" color={focused ? colors.tint : colors.tintInactive} size={20} />
-            ),
-          }}
-        /> */}
+        />
 
         <Tab.Screen
           name="DemoPodcastList"

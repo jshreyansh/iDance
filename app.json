@@ -26,9 +26,9 @@
   },
   "ios": {
     "icon": "./assets/images/app-icon-ios.png",
-    "supportsTablet": true,
+    "supportsTablet": false,
     "bundleIdentifier": "com.shreyansh.imove",
-    "buildNumber": "12",
+    "buildNumber": "13",
     "privacyManifests": {
       "NSPrivacyAccessedAPITypes": [
         {

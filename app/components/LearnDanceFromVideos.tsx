@@ -9,7 +9,7 @@ import {
   Platform,
   Modal,
 } from 'react-native'
-import * as DocumentPicker from 'expo-document-picker'
+import * as ImagePicker from 'expo-image-picker'
 import { useAppTheme } from '@/theme/context'
 import { useNavigation } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
@@ -108,21 +108,33 @@ export const LearnDanceFromVideos: React.FC = () => {
     setVideoUrl(text)
   }
 
-  // Handle video file picker
+  // Handle video file picker (Gallery like AdminPost)
   const handleVideoPicker = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: 'video/*',
-        copyToCacheDirectory: true,
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync()
+      if (permissionResult.granted === false) {
+        Alert.alert('Permission Required', 'Permission to access media library is required!')
+        return
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: false,
+        quality: 1,
       })
 
       if (!result.canceled && result.assets[0]) {
-        setSelectedVideo(result.assets[0])
-        setVideoUrl('') // Clear URL when file is selected
+        const video = result.assets[0]
+        setSelectedVideo(video)
+        setVideoUrl('')
         setUploadMode('file')
-        
-        // Automatically upload the video
-        await uploadVideoToS3Flow(result.assets[0])
+
+        await uploadVideoToS3Flow({
+          uri: video.uri,
+          name: `video_${Date.now()}.mp4`,
+          type: 'video/mp4',
+          size: (video as any).fileSize || 25 * 1024 * 1024,
+        })
       }
     } catch (error) {
       console.error('Error picking video:', error)

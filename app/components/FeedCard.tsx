@@ -495,7 +495,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
         </View>
 
         {/* Actions Row with Like Button, Count, and Dance Breakdown */}
-        <View style={[styles.row, { marginTop: 2, justifyContent: 'flex-start', alignItems: 'center' }]}> 
+        <View style={[styles.row, { marginTop: 6, justifyContent: 'flex-start', alignItems: 'center' }]}> 
           <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
             <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
           </TouchableOpacity>
@@ -504,7 +504,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
           </TouchableOpacity>
           
           {/* Dance Breakdown Button */}
-          {getVideoUrl() && (
+          {/* {getVideoUrl() && (
             <TouchableOpacity 
               onPress={handleBreakdown}
               disabled={breakdownLoading}
@@ -525,7 +525,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
                 {breakdownLoading ? "Analyzing..." : "Dance Breakdown"}
               </Text>
             </TouchableOpacity>
-          )}
+          )} */}
         </View>
       </View>
 

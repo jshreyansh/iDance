@@ -15,7 +15,7 @@ import {
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { MaterialIcons } from '@expo/vector-icons'
-import * as DocumentPicker from 'expo-document-picker'
+import * as ImagePicker from 'expo-image-picker'
 
 import { useAppTheme } from '@/theme/context'
 import type { ThemedStyle } from '@/theme/types'
@@ -175,20 +175,32 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
     setVideoUrl(text)
   }
 
-  // Handle video file picker
+  // Handle video file picker (Gallery like AdminPost)
   const handleVideoPicker = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: 'video/*',
-        copyToCacheDirectory: true,
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync()
+      if (permissionResult.granted === false) {
+        Alert.alert('Permission Required', 'Permission to access media library is required!')
+        return
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: false,
+        quality: 1,
       })
 
       if (!result.canceled && result.assets[0]) {
-        setSelectedVideo(result.assets[0])
+        const video = result.assets[0]
+        setSelectedVideo(video)
         setVideoUrl('')
         setUploadMode('file')
-        
-        await uploadVideoToS3Flow(result.assets[0])
+        await uploadVideoToS3Flow({
+          uri: video.uri,
+          name: `video_${Date.now()}.mp4`,
+          type: 'video/mp4',
+          size: (video as any).fileSize || 25 * 1024 * 1024,
+        })
       }
     } catch (error) {
       console.error('Error picking video:', error)
