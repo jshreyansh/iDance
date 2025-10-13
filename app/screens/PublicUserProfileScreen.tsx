@@ -9,8 +9,9 @@ import { getToken } from '@/infra/storage/tokenStorage'
 import { AutoImage } from '@/components/AutoImage'
 import { Icon } from '@/components/Icon'
 import { MaterialIcons } from '@expo/vector-icons'
-import { VideoPlayer } from '@/components/VideoPlayer'
+import { VideoPlayer } from '@/components/VideoPlayer.native'
 import { ResizeMode } from 'expo-av'
+import { BlockUserModal } from '@/components/BlockUserModal'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
 // 3 columns like ActivitiesScreen
@@ -89,6 +90,10 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   const [modalVideoError, setModalVideoError] = useState(false)
   const [modalVideoLoading, setModalVideoLoading] = useState(true)
 
+  // Actions modal states
+  const [showActions, setShowActions] = useState(false)
+  const [showBlockModal, setShowBlockModal] = useState(false)
+
   const { userId } = route.params as { userId: string }
 
   useEffect(() => {
@@ -125,7 +130,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   }
 
   const handleMenuPress = () => {
-    // TODO: Implement menu functionality
+    setShowActions(true)
   }
 
   // Filter content by type
@@ -600,6 +605,61 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 
       {/* Tab Content - Using FlatList instead of ScrollView */}
       {renderTabContent()}
+
+      {/* Actions Sheet */}
+      {showActions && (
+        <Modal visible={showActions} transparent animationType="slide" onRequestClose={() => setShowActions(false)}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+            <View style={[{ 
+              backgroundColor: theme.colors.background, 
+              borderTopColor: theme.colors.separator,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+              paddingBottom: 28,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              borderTopWidth: 1,
+            }]}> 
+              <Text style={{ fontSize: 16, fontWeight: '600', marginBottom: 8, textAlign: 'center', color: theme.colors.text }}>
+                Choose an action
+              </Text>
+
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 14,
+                  borderBottomWidth: 1,
+                  borderColor: theme.colors.separator
+                }}
+                onPress={() => { 
+                  setShowActions(false)
+                  setTimeout(() => setShowBlockModal(true), 50)
+                }}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="block" size={22} color={theme.colors.error} />
+                <Text style={{ fontSize: 16, fontWeight: '500', color: theme.colors.error }}>Block this user</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={{ marginTop: 12, alignItems: 'center' }} 
+                onPress={() => setShowActions(false)}
+              >
+                <Text style={{ fontSize: 14, color: theme.colors.textDim }}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
+
+      {/* Block User Modal */}
+      <BlockUserModal
+        visible={showBlockModal}
+        onClose={() => setShowBlockModal(false)}
+        userName={profileData?.profile.displayName || profileData?.profile.username}
+      />
 
       {/* Web Video Modal */}
       {Platform.OS === 'web' && (

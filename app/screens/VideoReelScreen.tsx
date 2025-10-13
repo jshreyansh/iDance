@@ -15,6 +15,9 @@ import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
 import { RecordingOverlay } from '@/components/RecordingOverlay'
 import { BlurView } from 'expo-blur'
+import { ReportContentModal } from '@/components/ReportContentModal'
+import { ContentActionsModal } from '@/components/ContentActionsModal'
+import { BlockUserModal } from '@/components/BlockUserModal'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -32,11 +35,6 @@ export const VideoReelScreen = () => {
   const navigation = useNavigation()
   const route = useRoute<any>()
   const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
-
-  // Guard: only render on native
-  if (Platform.OS === 'web') {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />
-  }
 
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -116,6 +114,12 @@ export const VideoReelScreen = () => {
   const [isLooping, setIsLooping] = useState(false)
   const [loopStartTime, setLoopStartTime] = useState(0)
   const [loopEndTime, setLoopEndTime] = useState(0)
+
+  // Report functionality state
+  const [showReportModal, setShowReportModal] = useState(false)
+
+  // Get current item
+  const currentItem = items[currentIndex]
 
   useEffect(() => {
     let isMounted = true
@@ -586,9 +590,43 @@ export const VideoReelScreen = () => {
     />
   ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap])
 
+  // Generate random "tried this" count for current video
+  const triedThisCount = useMemo(() => {
+    if (items.length === 0) return 0
+    const currentItem = items[currentIndex]
+    return Math.floor(Math.random() * 1000)
+  }, [currentIndex, items])
+
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
+      
+      {/* Floating "X tried this" Indicator - only show when practice mode is OFF */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
+          <BlurView
+            intensity={30}
+            tint="light"
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(0, 0, 0, 0)',
+            }}
+          >
+            <Text style={{
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: '600',
+              letterSpacing: 0.3,
+            }}>
+              {triedThisCount} Dancers tried this
+            </Text>
+          </BlurView>
+        </View>
+      )}
+
       {/* Floating Back Button */}
       <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
         <TouchableOpacity
@@ -598,7 +636,7 @@ export const VideoReelScreen = () => {
             width: 40,
             height: 40,
             borderRadius: 20,
-            backgroundColor: 'rgba(0,0,0,0.45)',
+            backgroundColor: 'rgba(190, 190, 190, 0)',
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -690,6 +728,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
   const [draggingHandle, setDraggingHandle] = useState<'start' | 'end' | null>(null)
   const [showPlayPauseIcon, setShowPlayPauseIcon] = useState(false)
   const timelineWidth = SCREEN_WIDTH - 24 // Account for margins
+
+  const [reportVisible, setReportVisible] = useState(false)
+  const [actionsVisible, setActionsVisible] = useState(false)
+  const [blockVisible, setBlockVisible] = useState(false)
 
   const handleTap = () => {
     const now = Date.now()
@@ -857,6 +899,15 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             <Icon icon="heart" size={26} color="white" />
           </TouchableOpacity>
           <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
+
+          {/* Hamburger - opens actions */}
+          <TouchableOpacity 
+            onPress={() => setActionsVisible(true)} 
+            activeOpacity={0.8}
+            style={{ marginTop: 20 }}
+          >
+            <MaterialIcons name="more-vert" size={26} color="white" />
+          </TouchableOpacity>
         </View>
       )}
 
@@ -1369,6 +1420,30 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           </View>
         </View>
       </Modal>
+
+      {/* Actions */}
+      <ContentActionsModal
+        visible={actionsVisible}
+        onClose={() => setActionsVisible(false)}
+        onReport={() => setReportVisible(true)}
+        onBlock={() => setBlockVisible(true)}
+      />
+
+      {/* Report Content Modal (scoped to this card) */}
+      <ReportContentModal
+        visible={reportVisible}
+        onClose={() => setReportVisible(false)}
+        contentType="post"
+        contentId={item.id}
+        contentOwner={item.user?.name || ''}
+      />
+
+      {/* Block User Modal */}
+      <BlockUserModal
+        visible={blockVisible}
+        onClose={() => setBlockVisible(false)}
+        userName={item.user?.name}
+      />
     </View>
   )
 }

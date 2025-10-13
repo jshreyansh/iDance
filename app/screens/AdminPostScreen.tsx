@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native'
+import { View, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Linking } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/context'
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
@@ -51,6 +51,9 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
   const [submitProgress, setSubmitProgress] = useState(0)
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'creating_session' | 'uploading' | 'completing' | 'completed' | 'error'>('idle')
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  // Terms Acceptance State
+  const [termsAccepted, setTermsAccepted] = useState(false)
 
   const pickVideoFromGallery = async () => {
     setIsPickingVideo(true)
@@ -138,6 +141,13 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
     }
     if (!selectedVideo) {
       Alert.alert('Validation Error', 'Please select a video')
+      return false
+    }
+    if (!termsAccepted) {
+      Alert.alert(
+        'Terms Required', 
+        'Please accept the Terms of Use and Community Guidelines before posting'
+      )
       return false
     }
     return true
@@ -622,6 +632,55 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
             ))}
           </View>
         </View>
+
+        {/* Terms & Conditions Acceptance */}
+        <View style={[styles.termsSection, { 
+          backgroundColor: theme.colors.palette.neutral200,
+          borderColor: theme.colors.separator 
+        }]}>
+          <TouchableOpacity 
+            style={styles.termsCheckboxContainer}
+            onPress={() => setTermsAccepted(!termsAccepted)}
+            activeOpacity={0.7}
+          >
+            <View style={[
+              styles.checkbox, 
+              { 
+                borderColor: termsAccepted ? theme.colors.tint : theme.colors.border,
+                backgroundColor: termsAccepted ? theme.colors.tint : 'transparent'
+              }
+            ]}>
+              {termsAccepted && (
+                <MaterialIcons name="check" size={18} color={theme.colors.palette.neutral100} />
+              )}
+            </View>
+            
+            <View style={styles.termsTextContainer}>
+              <Text style={[styles.termsText, { color: theme.colors.text }]}>
+                I agree to the{' '}
+                <Text 
+                  style={[styles.termsLink, { color: theme.colors.tint }]}
+                  onPress={(e) => {
+                    e.stopPropagation()
+                    Linking.openURL('https://dansync.xyz/app/terms')
+                  }}
+                >
+                  Terms of Use
+                </Text>
+                {' '}and{' '}
+                <Text 
+                  style={[styles.termsLink, { color: theme.colors.tint }]}
+                  onPress={(e) => {
+                    e.stopPropagation()
+                    Linking.openURL('https://dansync.xyz/app/community-guidelines')
+                  }}
+                >
+                  Community Guidelines
+                </Text>
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </View>
   )
@@ -814,5 +873,37 @@ const styles = StyleSheet.create({
   },
   tagText: {
     fontSize: 14,
+  },
+  termsSection: {
+    marginTop: 8,
+    marginBottom: 24,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  termsCheckboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  termsTextContainer: {
+    flex: 1,
+  },
+  termsText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  termsLink: {
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
 })

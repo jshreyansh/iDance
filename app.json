@@ -1,5 +1,5 @@
 {
-  "name": "Dansync",
+  "name": "Dance Buddy",
   "slug": "iDance",
   "scheme": "dansync",
   "version": "1.0.0",
@@ -46,7 +46,7 @@
   "web": {
     "favicon": "./assets/images/logo.png",
     "bundler": "metro",
-    "name": "Dansync"
+    "name": "Dance Buddy"
   },
   "plugins": [
     "expo-localization",

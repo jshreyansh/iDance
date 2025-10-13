@@ -92,11 +92,18 @@ export function EnhancedWelcomeScreen({
           {/* Title */}
           <Animated.View style={titleStyle}>
             <Text
+              size="xl"
+              weight="bold"
+              style={[$title, { color: colors.text }]}
+            >
+              Welcome to
+            </Text>
+            <Text
               size="xxl"
               weight="bold"
               style={[$title, { color: colors.text }]}
             >
-              Welcome to DanSync
+              Dance Buddy
             </Text>
             {/* <Text
               size="lg"

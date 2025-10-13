@@ -11,9 +11,12 @@ import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { useNavigation } from '@react-navigation/native'
 import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
 import { VideoDimensions, getVideoContainerStyles } from '@/utils/videoHelpers'
-import { VideoPlayer } from './VideoPlayer'
+import { VideoPlayer } from './VideoPlayer.native'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { MaterialIcons } from '@expo/vector-icons'
+import { ReportContentModal } from './ReportContentModal'
+import { ContentActionsModal } from './ContentActionsModal'
+import { BlockUserModal } from './BlockUserModal'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
@@ -141,6 +144,11 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
     "Creating step-by-step guide...",
     "Finalizing breakdown..."
   ])
+  
+  // Report/Block state
+  const [showReportModal, setShowReportModal] = useState(false)
+  const [showActions, setShowActions] = useState(false)
+  const [showBlockModal, setShowBlockModal] = useState(false)
   
 
 
@@ -370,6 +378,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
               )}
             </View>
             <Text style={[styles.meta, { color: theme.colors.textDim }]}>{post.userProfile.location} • {timeAgo}</Text>
+          </TouchableOpacity>
+          
+          {/* Actions Hamburger */}
+          <TouchableOpacity 
+            onPress={() => setShowActions(true)}
+            style={styles.menuButton}
+          >
+            <MaterialIcons name="more-vert" size={24} color={theme.colors.textDim} />
           </TouchableOpacity>
         </View>
       </View>
@@ -614,7 +630,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
                   resizeMode={ResizeMode.CONTAIN}
                   onError={() => setModalVideoError(true)}
                   onLoad={() => setModalVideoLoading(false)}
-                  onDimensionsDetected={(detected) => {
+                  onDimensionsDetected={(detected: any) => {
                     console.log('Modal video dimensions detected:', detected)
                   }}
                 />
@@ -663,6 +679,30 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
         visible={showErrorModal}
         onClose={() => setShowErrorModal(false)}
         errorMessage={errorMessage}
+      />
+
+      {/* Actions Sheet */}
+      <ContentActionsModal
+        visible={showActions}
+        onClose={() => setShowActions(false)}
+        onReport={() => setShowReportModal(true)}
+        onBlock={() => setShowBlockModal(true)}
+      />
+
+      {/* Report Content Modal */}
+      <ReportContentModal
+        visible={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        contentType="post"
+        contentId={post._id}
+        contentOwner={post.userProfile.displayName}
+      />
+
+      {/* Block User Modal */}
+      <BlockUserModal
+        visible={showBlockModal}
+        onClose={() => setShowBlockModal(false)}
+        userName={post.userProfile.displayName}
       />
     </View>
   )
@@ -932,6 +972,10 @@ const styles = StyleSheet.create({
   },
   userInfo: {
     flex: 1,
+    marginLeft: 8,
+  },
+  menuButton: {
+    padding: 8,
     marginLeft: 8,
   },
   nameRow: {
