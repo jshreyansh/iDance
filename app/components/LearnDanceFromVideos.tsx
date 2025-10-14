@@ -14,7 +14,7 @@ import { useAppTheme } from '@/theme/context'
 import { useNavigation } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
 import { Button } from '@/components/Button'
-import { MaterialIcons } from '@expo/vector-icons'
+import { MaterialIcons, FontAwesome } from '@expo/vector-icons'
 import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
@@ -30,7 +30,7 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [selectedDifficulty, setSelectedDifficulty] = useState("beginner")
   const [loading, setLoading] = useState(false)
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
-  const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url')
+  const [uploadMode, setUploadMode] = useState<'url' | 'file' | 'instagram' | 'youtube'>('url')
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
@@ -39,6 +39,11 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  
+  // Modal state for URL input
+  const [showUrlModal, setShowUrlModal] = useState(false)
+  const [modalPlatform, setModalPlatform] = useState<'instagram' | 'youtube'>('youtube')
+  const [modalUrl, setModalUrl] = useState('')
 
   // Analysis loading messages
   const analysisMessages = [
@@ -106,6 +111,41 @@ export const LearnDanceFromVideos: React.FC = () => {
   // Handle video URL input
   const handleVideoUrlChange = (text: string) => {
     setVideoUrl(text)
+  }
+
+  // Handle platform selection
+  const handlePlatformSelection = (platform: 'file' | 'instagram' | 'youtube') => {
+    if (platform === 'file') {
+      handleVideoPicker()
+    } else {
+      setModalPlatform(platform)
+      setShowUrlModal(true)
+      setModalUrl('')
+    }
+  }
+
+  // Handle modal URL submission
+  const handleModalUrlSubmit = () => {
+    if (!modalUrl.trim()) {
+      Alert.alert("Error", "Please enter a video URL")
+      return
+    }
+
+    if (!validateVideoUrl(modalUrl)) {
+      Alert.alert("Invalid URL", `Please enter a valid ${modalPlatform} video URL`)
+      return
+    }
+
+    setVideoUrl(modalUrl)
+    setUploadMode(modalPlatform)
+    setShowUrlModal(false)
+    setModalUrl('')
+  }
+
+  // Handle modal close
+  const handleModalClose = () => {
+    setShowUrlModal(false)
+    setModalUrl('')
   }
 
   // Handle video file picker (Gallery like AdminPost)
@@ -231,7 +271,7 @@ export const LearnDanceFromVideos: React.FC = () => {
     let messageInterval: NodeJS.Timeout | null = null
     
     // Determine which video URL to use
-    if (uploadMode === 'url') {
+    if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
       if (!videoUrl.trim()) {
         Alert.alert("Error", "Please enter a video URL")
         return
@@ -279,9 +319,12 @@ export const LearnDanceFromVideos: React.FC = () => {
         
         // Small delay to show completion before navigation
         setTimeout(() => {
-          // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
-            breakdownData: response.data
+          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
+          ;(navigation as any).navigate('VideoReel', { 
+            breakdownData: response.data, 
+            enablePracticeMode: true,
+            analyzedVideoUrl: response.data.playable_video_url, // Use the playable video URL from API response
+            fromScreen: 'LearnDanceFromVideos'
           })
         }, 800)
       } else {
@@ -360,6 +403,66 @@ export const LearnDanceFromVideos: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* URL Input Modal */}
+      <Modal
+        visible={showUrlModal}
+        transparent={true}
+        animationType="slide"
+        statusBarTranslucent={true}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.colors.background }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+                Enter {modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} URL
+              </Text>
+              <TouchableOpacity onPress={handleModalClose} style={styles.modalCloseButton}>
+                <MaterialIcons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.modalBody}>
+              {/* <Text style={[styles.modalDescription, { color: theme.colors.textDim }]}>
+                Paste the {modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} video URL below
+              </Text>
+               */}
+              <TextField
+                placeholder={`${modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} video URL...`}
+                value={modalUrl}
+                onChangeText={setModalUrl}
+                containerStyle={styles.modalInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                autoComplete="url"
+                textContentType="URL"
+                multiline={false}
+              />
+            </View>
+            
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={[styles.modalCancelButton, { backgroundColor: theme.colors.palette.neutral300 }]}
+                onPress={handleModalClose}
+              >
+                <Text style={[styles.modalCancelText, { color: theme.colors.text }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={[styles.modalSubmitButton, { backgroundColor: theme.colors.tint }]}
+                onPress={handleModalUrlSubmit}
+              >
+                <Text style={[styles.modalSubmitText, { color: theme.colors.palette.neutral100 }]}>
+                  Add Link
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         {/* Learn Dance from Videos Section */}
@@ -368,60 +471,75 @@ export const LearnDanceFromVideos: React.FC = () => {
           
 
           {/* Main Card Container */}
-          <View style={[styles.mainCardContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
+          <View style={[styles.mainCardContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.background }]}>
             {/* Video Source Section */}
             <View style={styles.learnSectionHeader}>
             <Text style={[styles.learnSectionTitle, { color: theme.colors.text }]}>
               Learn Dance from Videos
             </Text>
-            <Text style={[styles.learnSectionSubtitle, { color: theme.colors.textDim }]}>
-              Get step-by-step breakdowns of your favorite dance videos
-            </Text>
+           
           </View>
             <View style={styles.videoSourceSection}>
-              <View style={styles.videoSourceHeader}>
+              {/* <View style={styles.videoSourceHeader}>
                 <View style={[styles.videoSourceIcon, { backgroundColor: theme.colors.tint + '20' }]}>
                   <MaterialIcons name="play-arrow" size={16} color={theme.colors.tint} />
                 </View>
-                <Text style={[styles.videoSourceTitle, { color: theme.colors.text }]}>
-                Upload a file or add video URL
+                <Text style={[styles.learnSectionSubtitle, { color: theme.colors.textDim }]}>
+                   Get step-by-step breakdowns of your favorite dance videos
                 </Text>
-              </View>
-              
-              
-              {/* Input Row */}
-              <View style={styles.inputRow}>
-                <View style={styles.urlInputContainer}>
-                  <TextField
-                    placeholder="YouTube/Instagram Link"
-                    value={videoUrl}
-                    onChangeText={handleVideoUrlChange}
-                    containerStyle={styles.urlInputField}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="url"
-                    autoComplete="url"
-                    textContentType="URL"
-                    
-                  />
-                </View>
                 
+              </View> */}
+              
+              {/* Three Tile Layout */}
+              <View style={styles.threeTileContainer}>
+                {/* Add Video Tile */}
                 <TouchableOpacity
-                  style={[styles.browseFilesButton, { backgroundColor: theme.colors.palette.neutral300 }]}
-                  onPress={handleVideoPicker}
+                  style={[styles.videoTile, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handlePlatformSelection('file')}
                   disabled={uploadingVideo}
                 >
-                  <MaterialIcons name="file-upload" size={14} color="#fff" />
-                  <Text style={[styles.browseFilesText, { color: theme.colors.text }]}>
-                    Browse Files
+                  <MaterialIcons name="video-call" size={32} color={theme.colors.text} />
+                  <Text style={[styles.tileTitle, { color: theme.colors.text }]}>
+                    Add 
+                  </Text>
+                  <Text style={[styles.tileSubtitle, { color: theme.colors.textDim }]}>
+                    from device
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Instagram Tile */}
+                <TouchableOpacity
+                  style={[styles.videoTile, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handlePlatformSelection('instagram')}
+                >
+                  <FontAwesome name="instagram" size={32} color={theme.colors.text} />
+                  <Text style={[styles.tileTitle, { color: theme.colors.text }]}>
+                    Instagram
+                  </Text>
+                  <Text style={[styles.tileSubtitle, { color: theme.colors.textDim }]}>
+                    URL
+                  </Text>
+                </TouchableOpacity>
+
+                {/* YouTube Tile */}
+                <TouchableOpacity
+                  style={[styles.videoTile, { backgroundColor: theme.colors.background }]}
+                  onPress={() => handlePlatformSelection('youtube')}
+                >
+                  <FontAwesome name="youtube-play" size={32} color={theme.colors.text} />
+                  <Text style={[styles.tileTitle, { color: theme.colors.text }]}>
+                    YouTube
+                  </Text>
+                  <Text style={[styles.tileSubtitle, { color: theme.colors.textDim }]}>
+                    URL
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              {/* File Upload Status */}
-              {uploadMode === 'file' && selectedVideo && (
+              {/* Selected Video Status */}
+              {(uploadMode === 'file' || uploadMode === 'instagram' || uploadMode === 'youtube') && (
                 <View style={styles.fileStatusContainer}>
-                  {uploadingVideo ? (
+                  {uploadMode === 'file' && uploadingVideo ? (
                     <View style={styles.uploadProgressContainer}>
                       <View style={styles.fileStatusItem}>
                         <ActivityIndicator size="small" color={theme.colors.tint} />
@@ -446,21 +564,28 @@ export const LearnDanceFromVideos: React.FC = () => {
                         </Text>
                       </View>
                     </View>
-                  ) : uploadedVideoUrl ? (
+                  ) : uploadMode === 'file' && uploadedVideoUrl ? (
                     <View style={styles.fileStatusItem}>
                       <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} />
                       <Text style={[styles.fileStatusText, { color: theme.colors.textDim }]}>
                         Video uploaded successfully!
                       </Text>
                     </View>
-                  ) : (
+                  ) : uploadMode === 'file' && selectedVideo ? (
                     <View style={styles.fileStatusItem}>
                       <MaterialIcons name="videocam" size={16} color={theme.colors.textDim} />
                       <Text style={[styles.fileStatusText, { color: theme.colors.textDim }]}>
                         {selectedVideo.name} ({calculateFileSizeMB(selectedVideo.size)} MB)
                       </Text>
                     </View>
-                  )}
+                  ) : (uploadMode === 'instagram' || uploadMode === 'youtube') && videoUrl ? (
+                    <View style={styles.fileStatusItem}>
+                      <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} />
+                      <Text style={[styles.fileStatusText, { color: theme.colors.textDim }]}>
+                        {uploadMode === 'instagram' ? 'Instagram' : 'YouTube'} URL ready for analysis
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               )}
             </View>
@@ -532,14 +657,14 @@ export const LearnDanceFromVideos: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 32,
+    paddingTop: 10,
+    paddingBottom: 20,
   },
   learnSectionContainer: {
     // Container for the entire section
   },
   learnSectionHeader: {
-    marginBottom: 16,
+    marginBottom: 4,
   },
   learnSectionTitle: {
     fontSize: 24,
@@ -554,8 +679,8 @@ const styles = StyleSheet.create({
   mainCardContainer: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 20,
-    marginBottom: 20,
+    padding: 10,
+    marginBottom: 10,
   },
   videoSourceSection: {
     marginBottom: 20,
@@ -739,5 +864,114 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 4,
+  },
+  // Three Tile Layout Styles
+  threeTileContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  videoTile: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    minHeight: 100,
+    gap: 4,
+    // Shadow and elevation for iOS and Android
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3, // Android elevation
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)', // Subtle border for better definition
+  },
+  tileTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  tileSubtitle: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalContent: {
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalBody: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    gap: 16,
+  },
+  modalDescription: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  modalInput: {
+    marginBottom: 0,
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  modalCancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalSubmitButton: {
+    flex: 2,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSubmitText: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 })

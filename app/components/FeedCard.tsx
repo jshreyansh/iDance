@@ -332,8 +332,13 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
           setScreenLoading(false)
           setBreakdownLoading(false)
           
-          // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
+          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
+          ;(navigation as any).navigate('VideoReel', { 
+            breakdownData: response.data, 
+            enablePracticeMode: true,
+            analyzedVideoUrl: getVideoUrl(),
+            fromScreen: 'Feed'
+          })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')
@@ -401,7 +406,11 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
         <View style={styles.videoPreviewContainer}>
           <TouchableOpacity onPress={() => {
             if (Platform.OS !== 'web') {
-              ;(navigation as any).push('VideoReel', { initialPostId: post._id })
+              console.log('🎬 FeedCard: Navigating to VideoReel with post', { postId: post._id, postTitle: post.highlightText })
+              ;(navigation as any).push('VideoReel', { 
+                initialPostId: post._id,
+                fromFeed: true
+              })
               return
             }
             setShowVideo(true)

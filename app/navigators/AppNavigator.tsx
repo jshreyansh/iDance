@@ -29,6 +29,7 @@ import { DanceStyleDetailScreen } from "@/screens/DanceStyleDetailScreen"
 import { VideoReelScreen } from "@/screens/VideoReelScreen"
 import { DanceRecordScreen } from "@/screens/DanceRecordScreen"
 import { AdminPostScreen } from "@/screens/AdminPostScreen"
+import { EditPostScreen } from "@/screens/EditPostScreen"
 import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
@@ -73,6 +74,7 @@ export type AppStackParamList = {
   } // <-- Reels viewer (native only)
   DanceRecord: { videoItem: { id: string; videoUrl: string; user?: { name?: string; avatar?: string }; caption?: string }; initialTimestamp?: number } // <-- Dance recording screen
   AdminPost: undefined // <-- Added AdminPost screen for admin post creation
+  EditPost: { sessionData: any } // <-- Added EditPost screen for editing existing posts
   PublicUserProfile: { userId: string } // <-- Public user profile screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
@@ -187,6 +189,16 @@ const AppStack = () => {
           <Stack.Screen 
             name="AdminPost" 
             component={AdminPostScreen}
+            options={{ 
+              presentation: 'modal',
+              headerShown: false
+            }}
+          />
+          
+          {/* Edit Post Screen */}
+          <Stack.Screen 
+            name="EditPost" 
+            component={EditPostScreen}
             options={{ 
               presentation: 'modal',
               headerShown: false

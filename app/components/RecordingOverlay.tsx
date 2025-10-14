@@ -5,8 +5,9 @@ import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
 import { Camera as VisionCamera, useCameraDevice, useCameraPermission, useCameraFormat } from 'react-native-vision-camera'
 import * as FileSystem from 'expo-file-system'
-import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore } from '@/infra/api/endpoints/video.api'
+import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
 import { BlurView } from 'expo-blur'
+import * as MediaLibrary from 'expo-media-library'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -59,7 +60,32 @@ export function RecordingOverlay({
   // Vision Camera setup
   const { hasPermission: visionCameraPermission, requestPermission: requestVisionCameraPermission } = useCameraPermission()
   const frontDevice = useCameraDevice('front')
-  const cameraFormat = useCameraFormat(frontDevice, [{ fps: 30 }])
+  const cameraFormat = useCameraFormat(frontDevice, [
+    { videoResolution: { width: 1920, height: 1080 } },  // Force Full HD 1080p
+    { fps: 30 },                                          // Smooth 30 FPS
+    { videoStabilizationMode: 'auto' },                  // Reduce shake for better quality
+  ])
+  
+  // Log camera format details for debugging
+  useEffect(() => {
+    if (cameraFormat && frontDevice) {
+      console.log('📹 Camera Format Selected:', {
+        videoWidth: cameraFormat.videoWidth,
+        videoHeight: cameraFormat.videoHeight,
+        resolution: `${cameraFormat.videoWidth}x${cameraFormat.videoHeight}`,
+        fps: cameraFormat.maxFps,
+        videoStabilizationModes: cameraFormat.videoStabilizationModes,
+        photoHeight: cameraFormat.photoHeight,
+        photoWidth: cameraFormat.photoWidth,
+      })
+      console.log('📱 Front Device:', {
+        id: frontDevice.id,
+        position: frontDevice.position,
+        hasFlash: frontDevice.hasFlash,
+        hasTorch: frontDevice.hasTorch,
+      })
+    }
+  }, [cameraFormat, frontDevice])
   
   // Refs
   const referenceVideoRef = useRef<any>(null)
@@ -1112,6 +1138,14 @@ function ReviewDrawer({
   const [scoringStep, setScoringStep] = useState('')
   const [score, setScore] = useState<any>(null)
   const [scoringError, setScoringError] = useState<string | null>(null)
+  
+  // Export states
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportProgress, setExportProgress] = useState(0)
+  const [exportStep, setExportStep] = useState('')
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [stitchedVideoUrl, setStitchedVideoUrl] = useState<string | null>(null)
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
 
   // Play both videos synchronously
   const handlePlayPause = useCallback(() => {
@@ -1326,6 +1360,226 @@ function ReviewDrawer({
       setIsScoring(false)
     }
   }, [recordedVideoUri, videoUrl, practiceMode, recordedDuration])
+  
+  // Export function - Upload, stitch, and save to gallery
+  const handleExport = useCallback(async () => {
+    try {
+      setIsExporting(true)
+      setExportProgress(0)
+      setExportError(null)
+      setStitchedVideoUrl(null)
+      setDownloadUrl(null)
+      
+      // Step 1: Read video file
+      setExportStep('Preparing video...')
+      setExportProgress(10)
+      
+      console.log('📹 Reading recorded video file for export:', recordedVideoUri)
+      const fileInfo = await FileSystem.getInfoAsync(recordedVideoUri)
+      
+      if (!fileInfo.exists) {
+        throw new Error('Recorded video file not found')
+      }
+      
+      const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
+      console.log(`📊 File size: ${fileSizeMB.toFixed(2)} MB`)
+      
+      // Step 2: Get temp upload URL
+      setExportStep('Getting upload URL...')
+      setExportProgress(20)
+      
+      console.log('🔗 Requesting temp S3 upload URL for export...')
+      const uploadResponse = await getTempVideoUploadUrl({
+        file_extension: 'mov',
+        content_type: 'video/quicktime',
+        file_size_mb: fileSizeMB,
+        original_filename: `recording_${Date.now()}.mov`
+      })
+      
+      console.log('✅ Got upload URL:', {
+        upload_url: uploadResponse.upload_url?.substring(0, 50) + '...',
+        file_url: uploadResponse.file_url
+      })
+      
+      // Step 3: Upload video file to S3
+      setExportStep('Uploading video...')
+      setExportProgress(30)
+      
+      console.log('☁️ Uploading video to S3...')
+      const uploadResult = await FileSystem.uploadAsync(
+        uploadResponse.upload_url,
+        recordedVideoUri,
+        {
+          httpMethod: 'PUT',
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+          headers: {
+            'Content-Type': 'video/quicktime',
+          },
+        }
+      )
+      
+      console.log('✅ Upload result:', {
+        status: uploadResult.status,
+        body: uploadResult.body?.substring(0, 100)
+      })
+      
+      if (uploadResult.status !== 200) {
+        throw new Error(`Upload failed with status ${uploadResult.status}`)
+      }
+      
+      console.log('✅ Video uploaded successfully to:', uploadResponse.file_url)
+      setExportProgress(50)
+      
+      // Step 4: Call stitch API
+      setExportStep('Stitching videos...')
+      setExportProgress(60)
+      
+      // Prepare stitch parameters with validation
+      const startTime = practiceMode?.isActive && practiceMode?.segmentStart !== undefined 
+        ? Number(practiceMode.segmentStart) 
+        : 0
+      const endTime = practiceMode?.isActive && practiceMode?.segmentEnd !== undefined
+        ? Number(practiceMode.segmentEnd)
+        : Number(recordedDuration)
+      const speed = practiceMode?.isActive && practiceMode?.playbackSpeed !== undefined
+        ? Number(practiceMode.playbackSpeed)
+        : 1.0
+      
+      console.log('🎬 Calling stitch API...')
+      console.log('   Reference video:', videoUrl)
+      console.log('   User video:', uploadResponse.file_url)
+      console.log('   Practice mode active:', practiceMode?.isActive)
+      console.log('   Config:', {
+        start_time: startTime,
+        end_time: endTime,
+        speed: speed,
+        duration: endTime - startTime
+      })
+      
+      // Validate parameters
+      if (endTime <= startTime) {
+        throw new Error('Invalid video segment: end time must be greater than start time')
+      }
+      
+      if (speed < 0.5 || speed > 4.0) {
+        throw new Error('Invalid speed: must be between 0.5 and 4.0')
+      }
+      
+      const duration = endTime - startTime
+      if (duration > 60) {
+        throw new Error('Video segment too long: maximum 60 seconds')
+      }
+      
+      const stitchResult = await stitchVideos(
+        {
+          url: videoUrl,
+          start_time: startTime,
+          end_time: endTime,
+          speed: speed
+        },
+        uploadResponse.file_url,
+        300000 // 5 minutes timeout
+      )
+      
+      console.log('✅ Stitch result:', stitchResult)
+      setExportProgress(90)
+      
+      // Save the URLs for download buttons
+      setStitchedVideoUrl(stitchResult.stitched_video_url)
+      setDownloadUrl(stitchResult.download_url)
+      
+      setExportProgress(100)
+      setExportStep('Ready to download!')
+      
+      // Show success alert
+      Alert.alert(
+        'Export Complete! 🎉',
+        'Your video is ready. Click the download or view buttons below to access it.',
+        [{ text: 'OK' }]
+      )
+      
+    } catch (error: any) {
+      console.error('❌ Export error:', error)
+      console.error('Error details:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status
+      })
+      
+      let errorMessage = 'Export failed'
+      
+      if (error.message) {
+        // Check for validation errors first
+        if (error.message.includes('Invalid video segment') || 
+            error.message.includes('Invalid speed') ||
+            error.message.includes('Video segment too long')) {
+          errorMessage = error.message
+        } else if (error.message.includes('timed out') || error.message.includes('timeout')) {
+          errorMessage = 'Request timed out - please try again'
+        } else if (error.message.includes('network') || error.message.includes('fetch')) {
+          errorMessage = 'Network error - check connection'
+        } else if (error.message.includes('404') || error.message.includes('not found')) {
+          errorMessage = 'Video not found - please retry'
+        } else if (error.message.includes('500') || error.message.includes('internal')) {
+          errorMessage = 'Server error - please retry'
+        } else if (error.message.includes('422') || error.response?.status === 422) {
+          errorMessage = 'Invalid request format - please retry'
+          console.error('422 Error - Request validation failed. Check console for payload details.')
+        }
+      }
+      
+      setExportError(errorMessage)
+    } finally {
+      setIsExporting(false)
+    }
+  }, [recordedVideoUri, videoUrl, practiceMode, recordedDuration])
+  
+  // Download stitched video to gallery
+  const handleDownloadToGallery = useCallback(async (url: string) => {
+    try {
+      // Request media library permissions
+      const { status } = await MediaLibrary.requestPermissionsAsync()
+      
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Required',
+          'Please grant media library permission to save videos to your gallery.',
+          [{ text: 'OK' }]
+        )
+        return
+      }
+      
+      console.log('📥 Downloading stitched video to gallery:', url)
+      
+      // Download file to local cache
+      const filename = `dance_comparison_${Date.now()}.mp4`
+      const downloadPath = FileSystem.cacheDirectory + filename
+      
+      Alert.alert('Downloading...', 'Your video is being downloaded.')
+      
+      const downloadResult = await FileSystem.downloadAsync(url, downloadPath)
+      
+      console.log('✅ Downloaded to:', downloadResult.uri)
+      
+      // Save to media library
+      const asset = await MediaLibrary.createAssetAsync(downloadResult.uri)
+      
+      console.log('✅ Saved to gallery:', asset.uri)
+      
+      Alert.alert(
+        'Success! 🎉',
+        'Video saved to your gallery successfully.',
+        [{ text: 'OK' }]
+      )
+    } catch (error: any) {
+      console.error('❌ Download error:', error)
+      Alert.alert(
+        'Download Failed',
+        'Could not save video to gallery. Please try again.',
+        [{ text: 'OK' }]
+      )
+    }
+  }, [])
 
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -1561,7 +1815,260 @@ function ReviewDrawer({
               color="white"
             />
           </TouchableOpacity>
+          
+          {/* Export Button */}
+          <TouchableOpacity
+            onPress={handleExport}
+            disabled={isExporting}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: isExporting ? 'rgba(16, 185, 129, 0.5)' : 'rgba(16, 185, 129, 0.9)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: isExporting ? 0.7 : 1,
+            }}
+          >
+            {isExporting ? (
+              <ActivityIndicator size="small" color="white" />
+            ) : (
+              <MaterialIcons name="ios-share" size={24} color="white" />
+            )}
+          </TouchableOpacity>
         </View>
+        
+        {/* Export Progress Modal (overlay on top) */}
+        {isExporting && (
+          <View style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 1000,
+          }}>
+            <View style={{
+              backgroundColor: 'rgba(0, 0, 0, 0.95)',
+              paddingHorizontal: 32,
+              paddingVertical: 24,
+              borderRadius: 16,
+              alignItems: 'center',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.2)',
+              minWidth: 200,
+            }}>
+              <ActivityIndicator size="large" color="#10b981" />
+              <Text style={{ color: 'white', fontSize: 16, fontWeight: '600', marginTop: 16 }}>
+                Exporting... {Math.round(exportProgress)}%
+              </Text>
+              <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 13, marginTop: 8, textAlign: 'center' }}>
+                {exportStep}
+              </Text>
+            </View>
+          </View>
+        )}
+        
+        {/* Export Result Modal (shows success/error after export) */}
+        <Modal
+          visible={(!!exportError && !isExporting) || (!!(stitchedVideoUrl || downloadUrl) && !isExporting)}
+          animationType="slide"
+          transparent={true}
+          onRequestClose={() => {
+            setExportError(null)
+            setStitchedVideoUrl(null)
+            setDownloadUrl(null)
+          }}
+        >
+          <View style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            justifyContent: 'flex-end',
+          }}>
+            {/* Blur Background (like ReviewDrawer) */}
+            <View style={{
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              overflow: 'hidden',
+              maxHeight: SCREEN_HEIGHT * 0.5,
+            }}>
+              {Platform.OS === 'ios' ? (
+                <BlurView
+                  tint={theme.dark ? "dark" : "light"}
+                  intensity={theme.dark ? 30 : 40}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                  }}
+                />
+              ) : (
+                <View style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: theme.dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)',
+                }} />
+              )}
+              
+              <View style={{
+                paddingTop: 20,
+                paddingBottom: 40,
+                paddingHorizontal: 20,
+              }}>
+                {/* Handle bar */}
+                <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                  <View style={{
+                    width: 40,
+                    height: 4,
+                    backgroundColor: theme.colors.border,
+                    borderRadius: 2,
+                  }} />
+                </View>
+                
+                {/* Export Error */}
+                {exportError && (
+                  <>
+                    <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                      <MaterialIcons name="error-outline" size={48} color="#FF6B6B" />
+                      <Text style={{ 
+                        color: theme.colors.text, 
+                        fontSize: 20, 
+                        fontWeight: 'bold',
+                        marginTop: 12,
+                        marginBottom: 8
+                      }}>
+                        Export Failed
+                      </Text>
+                      <Text style={{ 
+                        color: theme.colors.textDim, 
+                        fontSize: 14, 
+                        textAlign: 'center',
+                        marginBottom: 20
+                      }}>
+                        {exportError}
+                      </Text>
+                    </View>
+                    
+                    <View style={{ flexDirection: 'row', gap: 12 }}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setExportError(null)
+                        }}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 14,
+                          borderRadius: 12,
+                          backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: '#000', fontWeight: '600', fontSize: 14 }}>
+                          Close
+                        </Text>
+                      </TouchableOpacity>
+                      
+                      <TouchableOpacity
+                        onPress={() => {
+                          setExportError(null)
+                          handleExport()
+                        }}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 14,
+                          borderRadius: 12,
+                          backgroundColor: '#10b981',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: 'white', fontWeight: '600', fontSize: 14 }}>
+                          Retry
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
+                
+                {/* Export Success */}
+                {(stitchedVideoUrl || downloadUrl) && !exportError && (
+                  <>
+                    <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                      <MaterialIcons name="check-circle" size={48} color="#10b981" />
+                      <Text style={{ 
+                        color: theme.colors.text, 
+                        fontSize: 20, 
+                        fontWeight: 'bold',
+                        marginTop: 12,
+                        marginBottom: 8
+                      }}>
+                        Export Complete! 🎉
+                      </Text>
+                      <Text style={{ 
+                        color: theme.colors.textDim, 
+                        fontSize: 14, 
+                        textAlign: 'center',
+                        marginBottom: 20
+                      }}>
+                        Your side-by-side video is ready
+                      </Text>
+                    </View>
+                    
+                    <View style={{ gap: 12 }}>
+                      {/* Download Button */}
+                      <TouchableOpacity
+                        onPress={() => {
+                          const urlToDownload = downloadUrl || stitchedVideoUrl
+                          if (urlToDownload) {
+                            handleDownloadToGallery(urlToDownload)
+                          }
+                        }}
+                        style={{
+                          paddingVertical: 16,
+                          borderRadius: 12,
+                          backgroundColor: '#10b981',
+                          alignItems: 'center',
+                          flexDirection: 'row',
+                          justifyContent: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <MaterialIcons name="download" size={20} color="white" />
+                        <Text style={{ color: 'white', fontWeight: '600', fontSize: 15 }}>
+                          Download to Gallery
+                        </Text>
+                      </TouchableOpacity>
+                      
+                      {/* Close Button */}
+                      <TouchableOpacity
+                        onPress={() => {
+                          setStitchedVideoUrl(null)
+                          setDownloadUrl(null)
+                        }}
+                        style={{
+                          paddingVertical: 16,
+                          borderRadius: 12,
+                          backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: '#000', fontWeight: '600', fontSize: 15 }}>
+                          Close
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {/* Info Strip - Shows Duration / Loading / Score */}
         <View style={{

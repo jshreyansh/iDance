@@ -201,13 +201,13 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
       ]}>
         {/* Content Section */}
         <View style={themed($contentSection)}>
-          <View style={themed($logoContainer)}>
+          {/* <View style={themed($logoContainer)}>
             <Image 
               source={{ uri: logoUrl }}
               style={themed($logoImage)}
               resizeMode="contain"
             />
-          </View>
+          </View> */}
           <Text text="SignUp" preset="heading" style={themed($welcomeTitle)} />
         </View>
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
-import { View, ActivityIndicator, Animated, useWindowDimensions, Platform, Text, ViewToken } from 'react-native'
+import { View, ActivityIndicator, Animated, useWindowDimensions, Platform, Text, ViewToken, RefreshControl } from 'react-native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
 import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
@@ -8,14 +8,6 @@ import { Screen } from '@/components/Screen'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
 import { useNavigation } from '@react-navigation/native'
 
-// Module-level flag to track if we've auto-navigated in this app session
-// This persists across component mounts/unmounts
-let hasAutoNavigatedToReels = false
-
-// Export function to reset the flag (called on logout)
-export const resetAutoNavigationFlag = () => {
-  hasAutoNavigatedToReels = false
-}
 
 export const FeedScreen = () => {
   const { theme } = useAppTheme()
@@ -39,21 +31,6 @@ export const FeedScreen = () => {
     refresh,
   } = useFeedPagination({ limit: 8 })
 
-  // Auto-navigate to VideoReelScreen on native platforms when feed is loaded (only once per app session)
-  useEffect(() => {
-    if (Platform.OS !== 'web' && !hasAutoNavigatedToReels && feed.length > 0 && !initialLoading) {
-      hasAutoNavigatedToReels = true
-      const firstVideo = feed.find(item => item.videoURL || item.processedVideoURL)
-      if (firstVideo) {
-        // Small delay for smooth transition
-        setTimeout(() => {
-          ;(navigation as any).navigate('VideoReel', { 
-            initialPostId: firstVideo._id 
-          })
-        }, 300)
-      }
-    }
-  }, [feed, initialLoading, navigation])
 
   // Load initial posts on mount
   useEffect(() => {
@@ -209,9 +186,18 @@ export const FeedScreen = () => {
           // Pagination props
           onEndReached={loadMorePosts}
           onEndReachedThreshold={0.6}
-          // Pull-to-refresh
-          refreshing={refreshing}
-          onRefresh={refresh}
+          // Pull-to-refresh with enhanced visual feedback
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={theme.colors.tint}
+              colors={[theme.colors.tint]}
+              progressBackgroundColor={theme.colors.background}
+              title="Pull to refresh"
+              titleColor={theme.colors.textDim}
+            />
+          }
           // Performance optimizations
           removeClippedSubviews={true}
           maxToRenderPerBatch={4}

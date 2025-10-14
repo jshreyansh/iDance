@@ -23,7 +23,7 @@ import { Icon } from '@/components/Icon'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { TouchableOpacity } from 'react-native'
-import { VideoPlayer } from '@/components/VideoPlayer'
+import { VideoPlayer } from '@/components/VideoPlayer.native'
 import { ResizeMode } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
 
@@ -286,7 +286,7 @@ export const ActivitiesScreen = () => {
           initialPostId: activity._id,
           userContent: filteredActivities.map((item: any) => ({
             id: item._id,
-            videoUrl: item.videoUrl,
+            videoUrl: item.playableVideoUrl || item.metadata?.playableUrl || item.videoUrl || item.previewImage,
             previewImage: item.previewImage,
             title: item.activityTitle,
             subtitle: item.activitySubtitle,
@@ -306,6 +306,18 @@ export const ActivitiesScreen = () => {
   const GRID_PADDING = 10
   const NUM_COLUMNS = 3
   const CARD_WIDTH = (windowDimensions.width - (GRID_PADDING * 2) - (CARD_SPACING * (NUM_COLUMNS - 1))) / NUM_COLUMNS
+
+  // Handle edit button press
+  const handleEditPress = useCallback((item: any, event: any) => {
+    event.stopPropagation() // Prevent video press
+    
+    // Only allow editing for session activities (not breakdowns or challenges)
+    if (item.activityType === 'session') {
+      ;(navigation as any).navigate('EditPost', {
+        sessionData: item
+      })
+    }
+  }, [navigation])
 
   // Render grid card (Instagram-style)
   const renderGridCard = useCallback(({ item }: { item: any }) => {
@@ -385,6 +397,27 @@ export const ActivitiesScreen = () => {
             }}
           />
           
+          {/* Edit Button - Only for sessions */}
+          {item.activityType === 'session' && (
+            <TouchableOpacity
+              style={{
+                position: 'absolute',
+                top: 4,
+                right: 4,
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                backgroundColor: 'rgba(0,0,0,0.7)',
+                justifyContent: 'center',
+                alignItems: 'center',
+                zIndex: 10,
+              }}
+              onPress={(e) => handleEditPress(item, e)}
+            >
+              <MaterialIcons name="edit" size={16} color="#fff" />
+            </TouchableOpacity>
+          )}
+          
           {/* Stats Overlay - Only show if we have overlay text */}
           {overlayText && overlayText.length > 0 && (
             <View style={{
@@ -414,7 +447,7 @@ export const ActivitiesScreen = () => {
           {score !== null && score !== undefined && (
             <View style={{
               position: 'absolute',
-              top: 4,
+              bottom: 4,
               right: 4,
               width: 20,
               height: 20,
@@ -435,7 +468,7 @@ export const ActivitiesScreen = () => {
         </View>
       </TouchableOpacity>
     )
-  }, [handleActivityVideoPress, theme, CARD_WIDTH])
+  }, [handleActivityVideoPress, handleEditPress, theme, CARD_WIDTH])
 
   // Refresh activities for current section
   const onRefresh = useCallback(async () => {
@@ -717,11 +750,11 @@ export const ActivitiesScreen = () => {
                   }}
                   onPress={() => handleSectionChange('all')}
                 >
-                  <MaterialIcons 
+                  {/* <MaterialIcons 
                     name="list" 
                     size={24} 
                     color={selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim} 
-                  />
+                  /> */}
                   {/* <Text style={{ 
                     color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
@@ -748,11 +781,11 @@ export const ActivitiesScreen = () => {
                   }}
                   onPress={() => handleSectionChange('session')}
                 >
-                  <MaterialIcons 
+                  {/* <MaterialIcons 
                     name="emoji-people" 
                     size={24} 
                     color={selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim} 
-                  />
+                  /> */}
                   {/* <Text style={{ 
                     color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
@@ -779,11 +812,11 @@ export const ActivitiesScreen = () => {
                   }}
                   onPress={() => handleSectionChange('breakdown')}
                 >
-                  <MaterialIcons 
+                  {/* <MaterialIcons 
                     name="video-library" 
                     size={24} 
                     color={selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim} 
-                  />
+                  /> */}
                   {/* <Text style={{ 
                     color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.text, 
                     fontWeight: 'bold', 
@@ -973,7 +1006,7 @@ export const ActivitiesScreen = () => {
                     resizeMode={ResizeMode.CONTAIN}
                     onError={() => setModalVideoError(true)}
                     onLoad={() => setModalVideoLoading(false)}
-                    onDimensionsDetected={(detected) => {
+                    onDimensionsDetected={(detected: any) => {
                       console.log('Modal video dimensions detected:', detected)
                     }}
                   />

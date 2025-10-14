@@ -94,8 +94,13 @@ export const useDanceBreakdown = () => {
           setScreenLoading(false)
           setBreakdownLoading(false)
           
-          // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
+          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
+          ;(navigation as any).navigate('VideoReel', { 
+            breakdownData: response.data, 
+            enablePracticeMode: true,
+            analyzedVideoUrl: videoUrl,
+            fromScreen: 'Hook'
+          })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')

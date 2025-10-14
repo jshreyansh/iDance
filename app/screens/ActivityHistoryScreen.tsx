@@ -125,7 +125,7 @@ export const ActivityHistoryScreen = () => {
           initialPostId: activity._id,
           userContent: historyData?.activities.map((item: any) => ({
             id: item._id,
-            videoUrl: item.videoUrl,
+            videoUrl: item.playableVideoUrl || item.metadata?.playableUrl || item.videoUrl || item.previewImage,
             previewImage: item.previewImage,
             title: item.activityTitle,
             subtitle: item.activitySubtitle,

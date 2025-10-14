@@ -10,7 +10,7 @@ import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation } from '@react-navigation/native'
 import { VideoDimensions } from '@/utils/videoHelpers'
-import { VideoPlayer } from './VideoPlayer'
+import { VideoPlayer } from './VideoPlayer.native'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
@@ -234,8 +234,13 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
           setScreenLoading(false)
           setBreakdownLoading(false)
           
-          // Navigate to Learning Playground with breakdown data
-          ;(navigation as any).navigate(getLearningPlaygroundScreen, { breakdownData: response.data })
+          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
+          ;(navigation as any).navigate('VideoReel', { 
+            breakdownData: response.data, 
+            enablePracticeMode: true,
+            analyzedVideoUrl: challenge.demoVideoURL,
+            fromScreen: 'Challenge'
+          })
         }, 1000)
       } else {
         throw new Error(response.data.error_message || 'Failed to analyze dance')
@@ -649,7 +654,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
                   resizeMode={ResizeMode.CONTAIN}
                   onError={() => setModalVideoError(true)}
                   onLoad={() => setModalVideoLoading(false)}
-                  onDimensionsDetected={(detected) => {
+                  onDimensionsDetected={(detected: any) => {
                     console.log('Challenge video dimensions detected:', detected)
                   }}
                 />

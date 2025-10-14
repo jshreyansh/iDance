@@ -14,7 +14,7 @@ import {
   Animated,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { MaterialIcons } from '@expo/vector-icons'
+import { MaterialIcons, FontAwesome } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
 
 import { useAppTheme } from '@/theme/context'
@@ -51,13 +51,18 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
   const [selectedDifficulty, setSelectedDifficulty] = useState("beginner")
   const [loading, setLoading] = useState(false)
   const [selectedVideo, setSelectedVideo] = useState<any>(null)
-  const [uploadMode, setUploadMode] = useState<'url' | 'file'>('url')
+  const [uploadMode, setUploadMode] = useState<'url' | 'file' | 'instagram' | 'youtube'>('url')
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  
+  // Modal state for URL input
+  const [showUrlModal, setShowUrlModal] = useState(false)
+  const [modalPlatform, setModalPlatform] = useState<'instagram' | 'youtube'>('youtube')
+  const [modalUrl, setModalUrl] = useState('')
 
   // Analysis loading messages
   const analysisMessages = [
@@ -173,6 +178,41 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
   // Handle video URL input
   const handleVideoUrlChange = (text: string) => {
     setVideoUrl(text)
+  }
+
+  // Handle platform selection
+  const handlePlatformSelection = (platform: 'file' | 'instagram' | 'youtube') => {
+    if (platform === 'file') {
+      handleVideoPicker()
+    } else {
+      setModalPlatform(platform)
+      setShowUrlModal(true)
+      setModalUrl('')
+    }
+  }
+
+  // Handle modal URL submission
+  const handleModalUrlSubmit = () => {
+    if (!modalUrl.trim()) {
+      Alert.alert("Error", "Please enter a video URL")
+      return
+    }
+
+    if (!validateVideoUrl(modalUrl)) {
+      Alert.alert("Invalid URL", `Please enter a valid ${modalPlatform} video URL`)
+      return
+    }
+
+    setVideoUrl(modalUrl)
+    setUploadMode(modalPlatform)
+    setShowUrlModal(false)
+    setModalUrl('')
+  }
+
+  // Handle modal close
+  const handleModalClose = () => {
+    setShowUrlModal(false)
+    setModalUrl('')
   }
 
   // Handle video file picker (Gallery like AdminPost)
@@ -314,7 +354,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
     let progressInterval: NodeJS.Timeout | null = null
     let messageInterval: NodeJS.Timeout | null = null
     
-    if (uploadMode === 'url') {
+    if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
       if (!videoUrl.trim()) {
         console.log('❌ No video URL provided')
         Alert.alert("Error", "Please enter a video URL")
@@ -370,13 +410,16 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
           console.log('🎯 About to call navigation.navigate...')
           
           try {
-            ;(navigation as any).navigate(screenName, {
-              breakdownData: response.data
+            ;(navigation as any).navigate('VideoReel', {
+              breakdownData: response.data,
+              enablePracticeMode: true,
+              analyzedVideoUrl: videoUrlToAnalyze,
+              fromScreen: 'Learn'
             })
             console.log('✅ Navigation.navigate called successfully')
           } catch (navError: any) {
             console.error('❌ Navigation error:', navError)
-            Alert.alert('Navigation Error', `Failed to navigate to ${screenName}: ${navError.message}`)
+            Alert.alert('Navigation Error', `Failed to navigate to VideoReel: ${navError.message}`)
           }
         }, 800)
       } else {
@@ -443,6 +486,66 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             <Text style={[themed($screenLoadingSubtitle), { color: theme.colors.textDim }]}>
               This may take a few moments
             </Text>
+          </View>
+        </View>
+      </Modal>
+
+      {/* URL Input Modal */}
+      <Modal
+        visible={showUrlModal}
+        transparent={true}
+        animationType="slide"
+        statusBarTranslucent={true}
+      >
+        <View style={themed($modalOverlay)}>
+          <View style={[themed($modalContent), { backgroundColor: theme.colors.background }]}>
+            <View style={themed($modalHeader)}>
+              <Text style={[themed($modalTitle), { color: theme.colors.text }]}>
+                Enter {modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} URL
+              </Text>
+              <TouchableOpacity onPress={handleModalClose} style={themed($modalCloseButton)}>
+                <MaterialIcons name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={themed($modalBody)}>
+              <Text style={[themed($modalDescription), { color: theme.colors.textDim }]}>
+                Paste the {modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} video URL below
+              </Text>
+              
+              <TextField
+                placeholder={`${modalPlatform === 'instagram' ? 'Instagram' : 'YouTube'} video URL...`}
+                value={modalUrl}
+                onChangeText={setModalUrl}
+                containerStyle={themed($modalInput)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                autoComplete="url"
+                textContentType="URL"
+                multiline={false}
+              />
+            </View>
+            
+            <View style={themed($modalFooter)}>
+              <TouchableOpacity
+                style={[themed($modalCancelButton), { backgroundColor: theme.colors.palette.neutral300 }]}
+                onPress={handleModalClose}
+              >
+                <Text style={[themed($modalCancelText), { color: theme.colors.text }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={[themed($modalSubmitButton), { backgroundColor: theme.colors.tint }]}
+                onPress={handleModalUrlSubmit}
+              >
+                <Text style={[themed($modalSubmitText), { color: theme.colors.palette.neutral100 }]}>
+                  Get Dance Breakdown
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -547,45 +650,60 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
                     <MaterialIcons name="play-arrow" size={16} color={theme.colors.tint} />
                   </View>
                   <Text style={[themed($videoSourceTitle), { color: theme.colors.text }]}>
-                    Video Source
+                    Choose Video to Learn
                   </Text>
                 </View>
-                <Text style={[themed($videoSourceSubtitle), { color: theme.colors.textDim }]}>
-                  Upload a file or enter a video URL
-                </Text>
                 
-                {/* Input Row */}
-                <View style={themed($inputRow)}>
-                  <View style={themed($urlInputContainer)}>
-                    <TextField
-                      placeholder="YouTube/Instagram Link"
-                      value={videoUrl}
-                      onChangeText={handleVideoUrlChange}
-                      containerStyle={themed($urlInputField)}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      keyboardType="url"
-                      autoComplete="url"
-                      textContentType="URL"
-                    />
-                  </View>
-                  
+                {/* Three Tile Layout */}
+                <View style={themed($threeTileContainer)}>
+                  {/* Add Video Tile */}
                   <TouchableOpacity
-                    style={[themed($browseFilesButton), { backgroundColor: theme.colors.palette.neutral300 }]}
-                    onPress={handleVideoPicker}
+                    style={[themed($videoTile), { backgroundColor: theme.colors.palette.neutral800 }]}
+                    onPress={() => handlePlatformSelection('file')}
                     disabled={uploadingVideo}
                   >
-                    <MaterialIcons name="file-upload" size={14} color="#fff" />
-                    <Text style={[themed($browseFilesText), { color: theme.colors.text }]}>
-                      Browse Files
+                    <MaterialIcons name="video-call" size={32} color={theme.colors.palette.neutral100} />
+                    <Text style={[themed($tileTitle), { color: theme.colors.palette.neutral100 }]}>
+                      Add Video
+                    </Text>
+                    <Text style={[themed($tileSubtitle), { color: theme.colors.palette.neutral300 }]}>
+                      Upload from device
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* Instagram Tile */}
+                  <TouchableOpacity
+                    style={[themed($videoTile), { backgroundColor: theme.colors.palette.neutral800 }]}
+                    onPress={() => handlePlatformSelection('instagram')}
+                  >
+                    <FontAwesome name="instagram" size={32} color={theme.colors.palette.neutral100} />
+                    <Text style={[themed($tileTitle), { color: theme.colors.palette.neutral100 }]}>
+                      Instagram
+                    </Text>
+                    <Text style={[themed($tileSubtitle), { color: theme.colors.palette.neutral300 }]}>
+                      URL
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* YouTube Tile */}
+                  <TouchableOpacity
+                    style={[themed($videoTile), { backgroundColor: theme.colors.palette.neutral800 }]}
+                    onPress={() => handlePlatformSelection('youtube')}
+                  >
+                    <FontAwesome name="youtube-play" size={32} color={theme.colors.palette.neutral100} />
+                    <Text style={[themed($tileTitle), { color: theme.colors.palette.neutral100 }]}>
+                      YouTube
+                    </Text>
+                    <Text style={[themed($tileSubtitle), { color: theme.colors.palette.neutral300 }]}>
+                      URL
                     </Text>
                   </TouchableOpacity>
                 </View>
 
-                {/* File Upload Status */}
-                {uploadMode === 'file' && selectedVideo && (
+                {/* Selected Video Status */}
+                {(uploadMode === 'file' || uploadMode === 'instagram' || uploadMode === 'youtube') && (
                   <View style={themed($fileStatusContainer)}>
-                    {uploadingVideo ? (
+                    {uploadMode === 'file' && uploadingVideo ? (
                       <View style={themed($uploadProgressContainer)}>
                         <View style={themed($fileStatusItem)}>
                           <ActivityIndicator size="small" color={theme.colors.tint} />
@@ -610,21 +728,28 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
                           </Text>
                         </View>
                       </View>
-                    ) : uploadedVideoUrl ? (
+                    ) : uploadMode === 'file' && uploadedVideoUrl ? (
                       <View style={themed($fileStatusItem)}>
                         <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} />
                         <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
                           Video uploaded successfully!
                         </Text>
                       </View>
-                    ) : (
+                    ) : uploadMode === 'file' && selectedVideo ? (
                       <View style={themed($fileStatusItem)}>
                         <MaterialIcons name="videocam" size={16} color={theme.colors.textDim} />
                         <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
                           {selectedVideo.name} ({calculateFileSizeMB(selectedVideo.size)} MB)
                         </Text>
                       </View>
-                    )}
+                    ) : (uploadMode === 'instagram' || uploadMode === 'youtube') && videoUrl ? (
+                      <View style={themed($fileStatusItem)}>
+                        <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} />
+                        <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
+                          {uploadMode === 'instagram' ? 'Instagram' : 'YouTube'} URL ready for analysis
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 )}
               </View>
@@ -1136,5 +1261,126 @@ const $analysisProgressText: ThemedStyle<TextStyle> = ({ colors, spacing }) => (
   textAlign: 'center',
   marginTop: spacing.xxs,
   color: colors.text,
+})
+
+// Three Tile Layout Styles
+const $threeTileContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  gap: spacing.sm,
+  marginTop: spacing.md,
+})
+
+const $videoTile: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.lg,
+  paddingHorizontal: spacing.sm,
+  borderRadius: 12,
+  minHeight: 120,
+  gap: spacing.xs,
+})
+
+const $tileTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 14,
+  fontWeight: '600',
+  textAlign: 'center',
+  color: colors.text,
+})
+
+const $tileSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  textAlign: 'center',
+  color: colors.textDim,
+})
+
+// Modal Styles
+const $modalOverlay: ThemedStyle<ViewStyle> = () => ({
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.6)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  paddingHorizontal: 20,
+})
+
+const $modalContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  borderRadius: 16,
+  width: '100%',
+  maxWidth: 400,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 8,
+})
+
+const $modalHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  paddingHorizontal: spacing.lg,
+  paddingTop: spacing.lg,
+  paddingBottom: spacing.md,
+})
+
+const $modalTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 18,
+  fontWeight: 'bold',
+  color: colors.text,
+})
+
+const $modalCloseButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  padding: spacing.xs,
+})
+
+const $modalBody: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.lg,
+  paddingBottom: spacing.lg,
+  gap: spacing.md,
+})
+
+const $modalDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 14,
+  color: colors.textDim,
+  textAlign: 'center',
+})
+
+const $modalInput: ThemedStyle<ViewStyle> = () => ({
+  marginBottom: 0,
+})
+
+const $modalFooter: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  gap: spacing.sm,
+  paddingHorizontal: spacing.lg,
+  paddingBottom: spacing.lg,
+})
+
+const $modalCancelButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+const $modalCancelText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 16,
+  fontWeight: '600',
+  color: colors.text,
+})
+
+const $modalSubmitButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 2,
+  paddingVertical: spacing.sm,
+  borderRadius: 8,
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+const $modalSubmitText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 16,
+  fontWeight: '600',
+  color: colors.palette.neutral100,
 })
 

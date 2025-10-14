@@ -14,7 +14,7 @@ import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { VideoDimensions } from '@/utils/videoHelpers'
-import { VideoPlayer } from '@/components/VideoPlayer'
+import { VideoPlayer } from '@/components/VideoPlayer.native'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
@@ -302,9 +302,12 @@ export const ChallengeRecordScreen = () => {
         
         // Small delay to show completion before navigation
         setTimeout(() => {
-          // Navigate to LearningPlayground with the breakdown data
-          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
-            breakdownData: response.data
+          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
+          ;(navigation as any).navigate('VideoReel', { 
+            breakdownData: response.data, 
+            enablePracticeMode: true,
+            analyzedVideoUrl: challengeData.demoVideoURL,
+            fromScreen: 'ChallengeRecord'
           })
         }, 800)
       } else {
@@ -1392,7 +1395,7 @@ export const ChallengeRecordScreen = () => {
                   resizeMode={ResizeMode.CONTAIN}
                   onError={() => setModalVideoError(true)}
                   onLoad={() => setModalVideoLoading(false)}
-                  onDimensionsDetected={(detected) => {
+                  onDimensionsDetected={(detected: any) => {
                     console.log('Challenge record video dimensions detected:', detected)
                   }}
                 />

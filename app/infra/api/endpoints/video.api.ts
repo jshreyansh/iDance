@@ -1,15 +1,22 @@
 import { api } from '../api'
+import { getToken } from '@/infra/storage/tokenStorage'
 
-// Get temporary S3 upload URL (no auth required)
+// Get temporary S3 upload URL
 export const getTempVideoUploadUrl = async (data: {
   file_extension: string
   content_type: string
   file_size_mb: number
   original_filename?: string
 }) => {
+  const token = await getToken()
+  if (!token) {
+    throw new Error('Authentication token not found. Please log in again.')
+  }
+  
   const response = await api.post('/api/s3/upload/temp-video', data, {
     headers: {
       'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
     },
   })
   return response.data
@@ -48,6 +55,65 @@ export const uploadVideoToS3 = async (
     xhr.setRequestHeader('Content-Type', contentType)
     xhr.send(videoBlob)
   })
+}
+
+// Stitch reference and user videos side-by-side
+export const stitchVideos = async (
+  referenceVideo: {
+    url: string
+    start_time: number
+    end_time: number
+    speed: number
+  },
+  userVideoUrl: string,
+  timeoutMs: number = 300000 // 5 minutes default
+) => {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
+  
+  try {
+    // Get authentication token
+    const token = await getToken()
+    if (!token) {
+      throw new Error('Authentication token not found. Please log in again.')
+    }
+    
+    // Ensure all numbers are floats
+    const payload = {
+      reference_video: {
+        url: referenceVideo.url,
+        start_time: parseFloat(referenceVideo.start_time.toFixed(2)),
+        end_time: parseFloat(referenceVideo.end_time.toFixed(2)),
+        speed: parseFloat(referenceVideo.speed.toFixed(2)),
+      },
+      user_video: {
+        url: userVideoUrl,
+      },
+    }
+    
+    console.log('📤 Stitch API request payload:', JSON.stringify(payload, null, 2))
+    console.log('🔐 Authorization token present:', !!token)
+    
+    const response = await api.post('/api/video/stitch', payload, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+      signal: controller.signal,
+    })
+    
+    clearTimeout(timeoutId)
+    
+    console.log('✅ Stitch API response:', response.data)
+    return response.data
+  } catch (error: any) {
+    clearTimeout(timeoutId)
+    
+    if (error.name === 'AbortError') {
+      throw new Error('Request timed out after 5 minutes')
+    }
+    
+    throw error
+  }
 }
 
 // Get dance comparison score

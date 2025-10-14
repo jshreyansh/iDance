@@ -64,8 +64,13 @@ export const VideoReelScreen = () => {
   const userId: string | undefined = route.params?.userId
   const userName: string | undefined = route.params?.userName
   const fromScreen: string | undefined = route.params?.fromScreen
+  const routeBreakdownData: any | undefined = route.params?.breakdownData
+  const enablePracticeMode: boolean | undefined = route.params?.enablePracticeMode
+  const analyzedVideoUrl: string | undefined = route.params?.analyzedVideoUrl
+  const fromFeed: boolean | undefined = route.params?.fromFeed
 
-  // Use pagination hook with limit=5 for VideoReelScreen (only when not in user content mode)
+  // Use pagination hook with limit based on source
+  // If from feed, load more posts initially to ensure the clicked post is included
   const {
     posts: feedPosts,
     initialLoading: feedInitialLoading,
@@ -73,7 +78,7 @@ export const VideoReelScreen = () => {
     hasMore: feedHasMore,
     loadInitialPosts,
     loadMorePosts,
-  } = useFeedPagination({ limit: 5 })
+  } = useFeedPagination({ limit: fromFeed ? 20 : 5 })
 
   // Handle back navigation based on originating screen
   const handleBackNavigation = useCallback(() => {
@@ -90,7 +95,7 @@ export const VideoReelScreen = () => {
   }, [fromScreen, navigation])
 
   // Practice toggle and video controls
-  const [practiceOn, setPracticeOn] = useState(false)
+  const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
   const [showSpeedModal, setShowSpeedModal] = useState(false)
   const [isMirrored, setIsMirrored] = useState(false)
@@ -117,9 +122,18 @@ export const VideoReelScreen = () => {
   const [loopEndTime, setLoopEndTime] = useState(0)
 
   // Steps/Breakdown data state
-  const [breakdownData, setBreakdownData] = useState<any>(null)
+  const [breakdownData, setBreakdownData] = useState<any>(routeBreakdownData || null)
   const [showStepsList, setShowStepsList] = useState(false)
   const [loadingBreakdown, setLoadingBreakdown] = useState(false)
+
+  // Initialize practice mode and speed when breakdown data is provided
+  useEffect(() => {
+    if (routeBreakdownData && enablePracticeMode) {
+      setPracticeOn(true)
+      setPlaybackSpeed(0.75)
+      setShowTrimMode(true)
+    }
+  }, [routeBreakdownData, enablePracticeMode])
 
   // Report functionality state
   const [showReportModal, setShowReportModal] = useState(false)
@@ -132,8 +146,27 @@ export const VideoReelScreen = () => {
     
     const loadReels = async () => {
       try {
+        // If analyzed video URL is provided, create a single video item for breakdown mode
+        if (analyzedVideoUrl) {
+          setIsUserContentMode(true)
+          
+          const analyzedVideoItem: ReelItem = {
+            id: `analyzed-${Date.now()}`,
+            videoUrl: analyzedVideoUrl,
+            thumbnail: undefined,
+            caption: "Your Dance Breakdown",
+            user: { name: "You", avatar: undefined },
+            likes: 0,
+          }
+          
+          if (isMounted) {
+            setItems([analyzedVideoItem])
+            setLikeCountMap({ [analyzedVideoItem.id]: 0 })
+            setCurrentIndex(0) // Always show the analyzed video first
+          }
+        }
         // If userContent is provided, use it instead of fetching feed
-        if (userContent && userContent.length > 0) {
+        else if (userContent && userContent.length > 0) {
           setIsUserContentMode(true)
           
           const mapped: ReelItem[] = userContent
@@ -178,11 +211,17 @@ export const VideoReelScreen = () => {
     return () => {
       isMounted = false
     }
-  }, [initialPostId, userContent, initialIndex, userId, userName, loadInitialPosts])
+  }, [initialPostId, userContent, initialIndex, userId, userName, loadInitialPosts, analyzedVideoUrl])
 
   // Map feed posts to reel items when not in user content mode
   useEffect(() => {
     if (!isUserContentMode && feedPosts.length > 0) {
+      console.log('📹 VideoReelScreen: Mapping feed posts', { 
+        feedPostsCount: feedPosts.length, 
+        initialPostId,
+        firstPostId: feedPosts[0]?._id 
+      })
+      
       const mapped: ReelItem[] = feedPosts
         .map((p: any) => ({
           id: p._id,
@@ -200,9 +239,19 @@ export const VideoReelScreen = () => {
       setLikeCountMap(counts)
       
       // Set initial index if provided
-      if (initialPostId && items.length === 0) {
+      if (initialPostId) {
         const idx = mapped.findIndex(i => i.id === initialPostId)
-        if (idx >= 0) setCurrentIndex(idx)
+        console.log('📹 VideoReelScreen: Looking for initialPostId', { 
+          initialPostId, 
+          foundIndex: idx,
+          mappedIds: mapped.map(m => m.id)
+        })
+        if (idx >= 0) {
+          console.log('📹 VideoReelScreen: Setting currentIndex to', idx)
+          setCurrentIndex(idx)
+        } else {
+          console.warn('⚠️ VideoReelScreen: initialPostId not found in feed', initialPostId)
+        }
       }
     }
   }, [feedPosts, isUserContentMode, initialPostId])
@@ -601,8 +650,9 @@ export const VideoReelScreen = () => {
         })()
       }}
       theme={theme}
+      fromScreen={fromScreen}
     />
-  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown])
+  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen])
 
   // Generate random "tried this" count for current video
   const triedThisCount = useMemo(() => {
@@ -615,8 +665,8 @@ export const VideoReelScreen = () => {
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
       
-      {/* Floating "X tried this" Indicator - only show when practice mode is OFF */}
-      {!practiceOn && (
+      {/* Floating "X tried this" Indicator - only show when practice mode is OFF and not from LearnDanceFromVideos */}
+      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && (
         <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
           <BlurView
             intensity={30}
@@ -729,21 +779,20 @@ export const VideoReelScreen = () => {
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
-
-  // Register/unregister video ref for cleanup
+  
+  // Register this video ref in the parent's videoRefs object
   useEffect(() => {
     if (videoRef.current) {
       videoRefs.current[item.id] = videoRef.current
     }
-    
     return () => {
-      // Unregister video ref on unmount
       delete videoRefs.current[item.id]
     }
   }, [item.id])
+
 
   // Trim handles state
   const [isDragging, setIsDragging] = useState(false)
@@ -758,8 +807,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
   const handleTap = () => {
     const now = Date.now()
     if (now - lastTap.current < 250) {
-      // Double tap = like
-      onLike()
+      // Double tap = like (only if not from LearnDanceFromVideos)
+      if (fromScreen !== 'LearnDanceFromVideos') {
+        onLike()
+      }
     } else {
       // Single tap = play/pause
       onTogglePause()
@@ -917,19 +968,26 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             />
           </TouchableOpacity>
           
-          <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
-            <Icon icon="heart" size={26} color="white" />
-          </TouchableOpacity>
-          <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
+          {/* Hide like button when coming from LearnDanceFromVideos */}
+          {fromScreen !== 'LearnDanceFromVideos' && (
+            <>
+              <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
+                <Icon icon="heart" size={26} color="white" />
+              </TouchableOpacity>
+              <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
+            </>
+          )}
 
-          {/* Hamburger - opens actions */}
-          <TouchableOpacity 
-            onPress={() => setActionsVisible(true)} 
-            activeOpacity={0.8}
-            style={{ marginTop: 20 }}
-          >
-            <MaterialIcons name="more-vert" size={26} color="white" />
-          </TouchableOpacity>
+          {/* Hamburger - opens actions (hidden when coming from LearnDanceFromVideos) */}
+          {fromScreen !== 'LearnDanceFromVideos' && (
+            <TouchableOpacity 
+              onPress={() => setActionsVisible(true)} 
+              activeOpacity={0.8}
+              style={{ marginTop: 20 }}
+            >
+              <MaterialIcons name="more-vert" size={26} color="white" />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
