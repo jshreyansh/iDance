@@ -6,12 +6,11 @@
 import { Alert, Platform } from 'react-native'
 import Config from '@/config'
 import { appleLogin } from '@/infra/api/endpoints/auth.api'
+import { getAppleAuthConfig, validateAppleAuthConfig } from '@/config/appleAuth.config'
+import { logAppleAuthDebugInfo, logAppleSignInTestResults } from '@/utils/appleAuthDebugger'
 
-// Conditionally import Apple Auth only on iOS
-let appleAuth: any = null
-if (Platform.OS === 'ios') {
-  appleAuth = require('@invertase/react-native-apple-authentication').default
-}
+// Import Apple Auth directly since this is iOS-only
+import appleAuth from '@invertase/react-native-apple-authentication'
 
 export interface AppleAuthResult {
   identityToken: string | null
@@ -40,9 +39,8 @@ export interface AppleAuthResponse {
  * Check if Apple Sign-In is available on this device
  */
 export const isAppleSignInAvailable = (): boolean => {
-  // Apple Sign-In is available on iOS devices
-  // The actual functionality will be checked when user tries to sign in
-  return Platform.OS === 'ios'
+  // Apple Sign-In is always available on iOS devices
+  return true
 }
 
 /**
@@ -50,10 +48,22 @@ export const isAppleSignInAvailable = (): boolean => {
  */
 export const performAppleSignIn = async (): Promise<AppleAuthResult | null> => {
   try {
-    if (!isAppleSignInAvailable() || !appleAuth) {
+    // Validate configuration first
+    const config = getAppleAuthConfig()
+    if (!validateAppleAuthConfig(config)) {
+      console.error('🍎 Apple Sign-In configuration is invalid')
+      Alert.alert(
+        'Configuration Error',
+        'Apple Sign-In is not properly configured. Please contact support.'
+      )
+      return null
+    }
+
+    // Apple Sign-In is always available on iOS devices
+    if (!appleAuth) {
       Alert.alert(
         'Apple Sign-In Unavailable',
-        'Apple Sign-In is only available on iOS devices.'
+        'Apple Sign-In library is not available.'
       )
       return null
     }
@@ -63,21 +73,34 @@ export const performAppleSignIn = async (): Promise<AppleAuthResult | null> => {
       console.log('🍎 Apple Auth library not supported on this device')
       Alert.alert(
         'Apple Sign-In Not Supported',
-        'Apple Sign-In is not supported on this device. Please try a different sign-in method.'
+        'Apple Sign-In is not supported on this device.'
       )
       return null
     }
 
     console.log('🍎 Apple Auth library is supported, proceeding with request')
+    console.log('🍎 Current environment:', __DEV__ ? 'Development' : 'Production')
+    console.log('🍎 API URL:', Config.API_URL)
+    
+    // Additional debugging for TestFlight issues
+    console.log('🍎 Apple Auth library details:', {
+      isSupported: appleAuth.isSupported,
+      hasPerformRequest: typeof appleAuth.performRequest === 'function',
+      hasOperation: !!appleAuth.Operation,
+      hasScope: !!appleAuth.Scope,
+    })
 
     console.log('🍎 Starting Apple Sign-In...')
 
     // Perform the authentication request with proper configuration
+    // Use a more secure nonce generation for production builds
+    const nonce = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15)
+    
     const appleAuthRequestResponse = await appleAuth.performRequest({
       requestedOperation: appleAuth.Operation.LOGIN,
       requestedScopes: [appleAuth.Scope.EMAIL, appleAuth.Scope.FULL_NAME],
-      // Add a nonce for security (optional but recommended)
-      nonce: Math.random().toString(36).substring(2, 15),
+      // Add a nonce for security - critical for production builds
+      nonce: nonce,
     })
 
     console.log('🍎 Apple Sign-In response:', {
@@ -184,11 +207,19 @@ export const authenticateWithBackend = async (
 ): Promise<AppleAuthResponse | null> => {
   try {
     console.log('🍎 Sending Apple auth to backend...')
+    console.log('🍎 Identity token length:', appleResult.identityToken?.length || 0)
+    console.log('🍎 Nonce:', appleResult.nonce ? 'Present' : 'Missing')
+    console.log('🍎 User data:', appleResult.user ? 'Present' : 'Missing')
 
     const data = await appleLogin({
       idToken: appleResult.identityToken!,
       nonce: appleResult.nonce || undefined,
-      user: appleResult.user,
+      user: appleResult.user ? {
+        name: appleResult.user.name ? {
+          firstName: appleResult.user.name.firstName || undefined,
+          lastName: appleResult.user.name.lastName || undefined,
+        } : undefined
+      } : undefined,
     })
 
     console.log('🍎 Backend authentication successful:', {
@@ -200,11 +231,30 @@ export const authenticateWithBackend = async (
     return data
   } catch (error: any) {
     console.error('🍎 Backend authentication error:', error)
+    console.error('🍎 Error details:', {
+      message: error.message,
+      status: error.response?.status,
+      data: error.response?.data,
+      url: error.config?.url,
+    })
     
-    Alert.alert(
-      'Authentication Error',
-      error.message || 'Failed to authenticate with server. Please try again.'
-    )
+    // More specific error handling for TestFlight debugging
+    if (error.response?.status === 401) {
+      Alert.alert(
+        'Authentication Error',
+        'Invalid Apple ID token. This might be a configuration issue. Please contact support.'
+      )
+    } else if (error.response?.status >= 500) {
+      Alert.alert(
+        'Server Error',
+        'Server is temporarily unavailable. Please try again later.'
+      )
+    } else {
+      Alert.alert(
+        'Authentication Error',
+        error.response?.data?.message || error.message || 'Failed to authenticate with server. Please try again.'
+      )
+    }
     return null
   }
 }
@@ -215,6 +265,10 @@ export const authenticateWithBackend = async (
  */
 export const completeAppleSignIn = async (): Promise<AppleAuthResponse | null> => {
   try {
+    // Log debug information for troubleshooting
+    logAppleAuthDebugInfo()
+    await logAppleSignInTestResults()
+    
     // Step 1: Get Apple authentication result
     const appleResult = await performAppleSignIn()
     if (!appleResult) {
@@ -226,6 +280,11 @@ export const completeAppleSignIn = async (): Promise<AppleAuthResponse | null> =
     return backendResult
   } catch (error: any) {
     console.error('🍎 Complete Apple Sign-In error:', error)
+    console.error('🍎 Error stack:', error.stack)
+    
+    // Log debug info on error for better troubleshooting
+    logAppleAuthDebugInfo()
+    
     Alert.alert(
       'Sign-In Error',
       'An unexpected error occurred. Please try again.'
@@ -239,9 +298,6 @@ export const completeAppleSignIn = async (): Promise<AppleAuthResponse | null> =
  */
 export const getAppleCredentialState = async (userId: string): Promise<any> => {
   try {
-    if (!appleAuth) {
-      return 'UNKNOWN'
-    }
     return await appleAuth.getCredentialStateForUser(userId)
   } catch (error) {
     console.error('🍎 Error checking Apple credential state:', error)

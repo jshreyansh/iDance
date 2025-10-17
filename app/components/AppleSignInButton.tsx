@@ -57,10 +57,7 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
 }) => {
   const { theme } = useAppTheme()
 
-  // Don't render on Android or unsupported devices
-  if (!isAppleSignInAvailable()) {
-    return null
-  }
+  // Apple Sign-In is always available on iOS devices
 
   const isDisabled = disabled || loading
 

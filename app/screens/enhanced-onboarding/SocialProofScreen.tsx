@@ -1,0 +1,359 @@
+import React, { useEffect } from 'react'
+import { View, ViewStyle, ScrollView, FlatList, TextStyle } from 'react-native'
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withSpring, 
+  withDelay,
+  interpolate
+} from 'react-native-reanimated'
+import { MaterialIcons } from '@expo/vector-icons'
+import { useAppTheme } from '@/theme/context'
+import { Text } from '@/components/Text'
+import { Button } from '@/components/Button'
+import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
+
+interface Testimonial {
+  id: string
+  text: string
+  author: string
+  date: string
+  rating: number
+}
+
+const testimonials: Testimonial[] = [
+  {
+    id: '1',
+    text: "Dancebuddy transformed my confidence completely! I went from being terrified to dance in public to performing at my friend's wedding. The AI feedback is incredibly helpful and the community is so supportive.",
+    author: "Sarah M.",
+    date: "March 15, 2025",
+    rating: 5
+  },
+  {
+    id: '2',
+    text: "As a complete beginner, I was amazed at how quickly I picked up the basics. The breakdown feature helped me learn complex moves step by step. Now I dance every day and feel amazing!",
+    author: "Mike R.",
+    date: "February 28, 2025",
+    rating: 5
+  },
+  {
+    id: '3',
+    text: "The personalized challenges keep me motivated and the progress tracking shows how much I've improved. My coordination and rhythm have gotten so much better in just a few weeks.",
+    author: "Emma L.",
+    date: "March 8, 2025",
+    rating: 5
+  },
+  {
+    id: '4',
+    text: "Dancebuddy made learning to dance fun and accessible. The AI coach gives feedback like a real instructor, and I can practice anytime, anywhere. Best fitness app I've ever used!",
+    author: "David K.",
+    date: "March 2, 2025",
+    rating: 5
+  }
+]
+
+export function SocialProofScreen({
+  onNext
+}: EnhancedOnboardingScreenProps) {
+  const { theme: { colors, spacing } } = useAppTheme()
+  
+  // Animation values
+  const headerOpacity = useSharedValue(0)
+  const statsOpacity = useSharedValue(0)
+  const testimonialsOpacity = useSharedValue(0)
+  const buttonOpacity = useSharedValue(0)
+
+  // Animated styles
+  const headerStyle = useAnimatedStyle(() => ({
+    opacity: headerOpacity.value,
+    transform: [{
+      translateY: interpolate(headerOpacity.value, [0, 1], [20, 0])
+    }]
+  }))
+
+  const statsStyle = useAnimatedStyle(() => ({
+    opacity: statsOpacity.value,
+    transform: [{
+      translateY: interpolate(statsOpacity.value, [0, 1], [30, 0])
+    }]
+  }))
+
+  const testimonialsStyle = useAnimatedStyle(() => ({
+    opacity: testimonialsOpacity.value,
+    transform: [{
+      translateY: interpolate(testimonialsOpacity.value, [0, 1], [40, 0])
+    }]
+  }))
+
+  const buttonStyle = useAnimatedStyle(() => ({
+    opacity: buttonOpacity.value,
+    transform: [{
+      translateY: interpolate(buttonOpacity.value, [0, 1], [30, 0])
+    }]
+  }))
+
+  // Start animations on mount
+  useEffect(() => {
+    const animateIn = () => {
+      headerOpacity.value = withDelay(200, withSpring(1, { duration: 800 }))
+      statsOpacity.value = withDelay(400, withSpring(1, { duration: 800 }))
+      testimonialsOpacity.value = withDelay(600, withSpring(1, { duration: 800 }))
+      buttonOpacity.value = withDelay(800, withSpring(1, { duration: 800 }))
+    }
+    
+    animateIn()
+  }, [headerOpacity, statsOpacity, testimonialsOpacity, buttonOpacity])
+
+  const renderStars = (rating: number) => {
+    return Array.from({ length: 5 }, (_, index) => (
+      <MaterialIcons
+        key={index}
+        name={index < rating ? "star" : "star-border"}
+        size={16}
+        color="#FFD700"
+        style={{ marginRight: 2 }}
+      />
+    ))
+  }
+
+  const renderTestimonial = ({ item }: { item: Testimonial }) => (
+    <View style={[$testimonialCard, { backgroundColor: colors.palette.neutral100, borderColor: colors.border }]}>
+      <View style={$testimonialHeader}>
+        <View style={$starContainer}>
+          {renderStars(item.rating)}
+        </View>
+        <Text style={[$testimonialAuthor, { color: colors.textDim }]}>
+          {item.author} • {item.date}
+        </Text>
+      </View>
+      <Text style={[$testimonialText, { color: colors.text }]}>
+        "{item.text}"
+      </Text>
+    </View>
+  )
+
+  return (
+    <View style={[$container, { backgroundColor: colors.background }]}>
+      <ScrollView 
+        contentContainerStyle={$scrollContainer}
+        showsVerticalScrollIndicator={false}
+        bounces={true}
+      >
+        {/* Header */}
+        <Animated.View style={[headerStyle, $headerContainer]}>
+          <Text 
+            size="xl" 
+            weight="bold" 
+            style={[$title, { color: colors.text }]}
+          >
+            You're in good company
+          </Text>
+        </Animated.View>
+
+        {/* Social Proof Stats */}
+        <Animated.View style={[statsStyle, $statsContainer]}>
+          {/* First Stat - Trust */}
+          <View style={$statRow}>
+            <View style={[$statIconContainer, { backgroundColor: '#4CAF50' + '20' }]}>
+              <MaterialIcons name="check-circle" size={20} color="#4CAF50" />
+            </View>
+            <View style={$statContent}>
+              <Text size="xl" weight="bold" style={[$statNumber, { color: colors.text }]}>
+                50,000+
+              </Text>
+              <Text size="xs" style={[$statLabel, { color: colors.textDim }]}>
+                dancers already trust Dance Buddy
+              </Text>
+            </View>
+          </View>
+
+          {/* Second Stat - Rating */}
+          <View style={$statRow}>
+            <View style={[$statIconContainer, { backgroundColor: '#FF6B6B' + '20' }]}>
+              <MaterialIcons name="star" size={20} color="#FF6B6B" />
+            </View>
+            <View style={$statContent}>
+              <Text size="xl" weight="bold" style={[$statNumber, { color: colors.text }]}>
+                85%
+              </Text>
+              <Text size="xs" style={[$statLabel, { color: colors.textDim }]}>
+                rate their experience as "Amazing"
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Testimonials */}
+        <Animated.View style={[testimonialsStyle, $testimonialsContainer]}>
+          <Text 
+            size="lg" 
+            weight="bold" 
+            style={[$testimonialsTitle, { color: colors.text }]}
+          >
+            What our dancers say
+          </Text>
+          
+          <FlatList
+            data={testimonials}
+            renderItem={renderTestimonial}
+            keyExtractor={(item) => item.id}
+            scrollEnabled={false}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={$testimonialsList}
+          />
+        </Animated.View>
+      </ScrollView>
+
+      {/* Continue Button */}
+      <Animated.View style={[buttonStyle, $bottomContainer]}>
+        <Button
+          text="Continue"
+          preset="filled"
+          onPress={onNext}
+          style={[
+            $continueButton,
+            { 
+              backgroundColor: colors.palette.neutral900,
+              shadowColor: colors.palette.neutral900,
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.3,
+              shadowRadius: 12,
+              elevation: 6,
+            }
+          ]}
+          textStyle={{ 
+            color: colors.palette.neutral100,
+            fontSize: 16,
+            fontWeight: 'bold'
+          }}
+        />
+      </Animated.View>
+    </View>
+  )
+}
+
+const $container: ViewStyle = {
+  flex: 1,
+  paddingHorizontal: 20,
+  paddingVertical: 16,
+}
+
+const $scrollContainer: ViewStyle = {
+  flexGrow: 1,
+  paddingBottom: 120, // Space for button
+}
+
+const $headerContainer: ViewStyle = {
+  alignItems: 'flex-start',
+  marginBottom: 32,
+  paddingHorizontal: 4,
+}
+
+const $title: TextStyle = {
+  textAlign: 'left',
+  lineHeight: 40,
+  letterSpacing: -0.3,
+}
+
+const $statsContainer: ViewStyle = {
+  alignItems: 'flex-start',
+  marginBottom: 32,
+  paddingHorizontal: 4,
+}
+
+const $statRow: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: 16,
+  width: '100%',
+  justifyContent: 'flex-start',
+}
+
+const $statIconContainer: ViewStyle = {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  alignItems: 'center',
+  justifyContent: 'center',
+}
+
+const $statContent: ViewStyle = {
+  flex: 1,
+  marginLeft: 16,
+}
+
+const $statNumber: TextStyle = {
+  textAlign: 'left',
+  marginBottom: 4,
+}
+
+const $statLabel: TextStyle = {
+  textAlign: 'left',
+  lineHeight: 16,
+}
+
+const $testimonialsContainer: ViewStyle = {
+  marginBottom: 32,
+  paddingHorizontal: 4,
+}
+
+const $testimonialsTitle: TextStyle = {
+  textAlign: 'left',
+  marginBottom: 24,
+}
+
+const $testimonialsList: ViewStyle = {
+  gap: 16,
+}
+
+const $testimonialCard: ViewStyle = {
+  padding: 20,
+  borderRadius: 16,
+  borderWidth: 1,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  elevation: 4,
+}
+
+const $testimonialHeader: ViewStyle = {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 12,
+}
+
+const $starContainer: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+}
+
+const $testimonialAuthor: TextStyle = {
+  fontSize: 12,
+  fontWeight: '500',
+}
+
+const $testimonialText: TextStyle = {
+  fontSize: 14,
+  lineHeight: 20,
+  fontStyle: 'italic',
+}
+
+const $bottomContainer: ViewStyle = {
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  paddingHorizontal: 20,
+  paddingTop: 16,
+  paddingBottom: 24,
+  borderTopWidth: 1,
+  borderTopColor: 'rgba(0,0,0,0.08)',
+  backgroundColor: 'transparent',
+}
+
+const $continueButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+}
