@@ -72,7 +72,7 @@ export function GoalSelectionScreen({
           weight="bold" 
           style={[$question, { color: colors.text }]}
         >
-          What do you want to achieve with DanSync?
+          What do you hope to get out of Dance Buddy?
         </Text>
       </Animated.View>
 
@@ -160,7 +160,7 @@ export function GoalSelectionScreen({
 
       {/* Selection Counter & Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
-        {selectedCount > 0 && (
+        {/* {selectedCount > 0 && (
           <View style={[$selectionCounter, { backgroundColor: `${colors.tint}15` }]}>
             <Text 
               size="xs" 
@@ -170,7 +170,7 @@ export function GoalSelectionScreen({
               {selectedCount} goal{selectedCount !== 1 ? 's' : ''} selected 
             </Text>
           </View>
-        )}
+        )} */}
         
         <Button
           text="Continue"

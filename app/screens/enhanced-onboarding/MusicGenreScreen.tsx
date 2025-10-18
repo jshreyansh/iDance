@@ -67,13 +67,13 @@ export function MusicGenreScreen({
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
-          Which music do you vibe with?
+          Tell us your favourite dance styles?
         </Text>
         <Text 
           size="xxs" 
           style={[$subtitle, { color: colors.textDim }]}
         >
-          we'll curate your perfect dance playlist
+          we'll curate a personalised dance plan for you
         </Text>
       </Animated.View>
 

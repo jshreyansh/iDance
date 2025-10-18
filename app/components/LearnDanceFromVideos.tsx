@@ -19,11 +19,14 @@ import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl,
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
+import { useGuestAuth } from '@/hooks/useGuestAuth'
+import { GuestSignupModal } from './GuestSignupModal'
 
 export const LearnDanceFromVideos: React.FC = () => {
   const { theme } = useAppTheme()
   const navigation = useNavigation()
   const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
+  const { isGuest } = useGuestAuth()
   
   // State for dance learning features
   const [videoUrl, setVideoUrl] = useState("")
@@ -39,6 +42,7 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [showGuestModal, setShowGuestModal] = useState(false)
   
   // Modal state for URL input
   const [showUrlModal, setShowUrlModal] = useState(false)
@@ -113,8 +117,19 @@ export const LearnDanceFromVideos: React.FC = () => {
     setVideoUrl(text)
   }
 
+  // Handle guest navigation restrictions
+  const handleGuestRestriction = () => {
+    if (isGuest) {
+      setShowGuestModal(true)
+      return true
+    }
+    return false
+  }
+
   // Handle platform selection
   const handlePlatformSelection = (platform: 'file' | 'instagram' | 'youtube') => {
+    if (handleGuestRestriction()) return
+    
     if (platform === 'file') {
       handleVideoPicker()
     } else {
@@ -266,6 +281,8 @@ export const LearnDanceFromVideos: React.FC = () => {
 
   // Handle dance steps breakdown
   const handleDanceStepsBreakdown = async () => {
+    if (handleGuestRestriction()) return
+    
     let videoUrlToAnalyze = ''
     let progressInterval: NodeJS.Timeout | null = null
     let messageInterval: NodeJS.Timeout | null = null
@@ -473,7 +490,7 @@ export const LearnDanceFromVideos: React.FC = () => {
           {/* Main Card Container */}
           <View style={[styles.mainCardContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.background }]}>
             {/* Video Source Section */}
-            <View style={styles.learnSectionHeader}>
+          <View style={styles.learnSectionHeader}>
             <Text style={[styles.learnSectionTitle, { color: theme.colors.text }]}>
               Learn Dance from Videos
             </Text>
@@ -650,6 +667,13 @@ export const LearnDanceFromVideos: React.FC = () => {
         }}
         errorMessage={errorMessage}
       />
+
+      {/* Guest Signup Modal */}
+      <GuestSignupModal
+        visible={showGuestModal}
+        onClose={() => setShowGuestModal(false)}
+        message="Sign up or log in to learn dance from videos!"
+      />
     </>
   )
 }
@@ -657,7 +681,6 @@ export const LearnDanceFromVideos: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    paddingTop: 10,
     paddingBottom: 20,
   },
   learnSectionContainer: {

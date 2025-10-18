@@ -213,7 +213,7 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          <Button
+          {/* <Button
             testID="google-signin-button"
             text={googleLoading ? "Loading..." : "Continue with Google"}
             style={themed($googleButton)}
@@ -230,13 +230,13 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
             disabled={googleLoading || appleLoading}
             onPress={onApplePress}
             style={themed($appleButton)}
-          />
+          /> */}
 
-          <View style={themed($dividerContainer)}>
+          {/* <View style={themed($dividerContainer)}>
             <View style={themed($divider)} />
             <Text text="or sign up manually" style={themed($dividerText)} />
             <View style={themed($divider)} />
-          </View>
+          </View> */}
 
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>

@@ -36,7 +36,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
   const [isOnboardingComplete, setIsOnboardingComplete] = useMMKVBoolean('enhanced_onboarding.complete')
   const [currentStep, setCurrentStep] = useState(0)
 
-  const totalSteps = 11 // Enhanced flow with 11 screens (name input removed)
+  const totalSteps = 12 // Enhanced flow with 12 screens (added social proof screen)
 
   // Initialize data if not exists
   const data = onboardingData || defaultEnhancedOnboardingData
@@ -177,23 +177,25 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
         return true
       case 1: // Goals
         return data.goals.length > 0
-      case 2: // Obstacles
+      case 2: // Social Proof (new screen)
+        return true
+      case 3: // Obstacles
         return data.obstacles.length > 0
-      case 3: // Comfort Level
+      case 4: // Comfort Level
         return data.comfortLevel !== null
-      case 4: // Music Genre
+      case 5: // Music Genre
         return data.musicPreferences.length > 0
-      case 5: // Time Commitment
+      case 6: // Time Commitment
         return data.timeCommitment !== null
-      case 6: // Dynamic Value Proposition
+      case 7: // Dynamic Value Proposition
         return true
-      case 7: // Motivation Layer
+      case 8: // Motivation Layer
         return true
-      case 8: // Commitment Screen
+      case 9: // Commitment Screen
         return data.hasCommitted
-      case 9: // Loading
+      case 10: // Loading
         return true
-      case 10: // Day-1 Plan
+      case 11: // Day-1 Plan
         return true
       default:
         return false

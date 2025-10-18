@@ -170,6 +170,19 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
     }
   }
 
+  const handleGuestLogin = async () => {
+    try {
+      // Set guest token and navigate to feed
+      setAuthToken('guest_token')
+      // Navigation will be handled automatically by AuthContext
+      // The app will redirect to the authenticated flow (Demo/Home screen)
+    } catch (error) {
+      console.error('Guest login error:', error)
+      setErrorMessage('Failed to continue as guest. Please try again.')
+      setShowErrorModal(true)
+    }
+  }
+
   const onDebugPress = async () => {
     try {
       console.log('🔍 Running Google Auth Debug Tests...')
@@ -246,7 +259,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          <Button
+          {/* <Button
             testID="google-signin-button"
             text={googleLoading ? "Loading..." : "Continue with Google"}
             style={themed($googleButton)}
@@ -263,15 +276,15 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             disabled={googleLoading || appleLoading}
             onPress={onApplePress}
             style={themed($appleButton)}
-          />
+          /> */}
 
           
 
-          <View style={themed($dividerContainer)}>
+          {/* <View style={themed($dividerContainer)}>
             <View style={themed($divider)} />
             <Text text="or sign in manually" style={themed($dividerText)} />
             <View style={themed($divider)} />
-          </View>
+          </View> */}
 
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
@@ -327,6 +340,16 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
               onPress={() => navigation.navigate('SignUp')}
             />
           </View>
+
+          {/* Guest Access Button */}
+          <Button
+            testID="guest-login-button"
+            text="Skip and Continue as Guest"
+            style={themed($guestButton)}
+            textStyle={themed($guestButtonText)}
+            preset="default"
+            onPress={handleGuestLogin}
+          />
 
           {/* Development/Testing Section */}
           {/* {__DEV__ && (
@@ -581,6 +604,23 @@ const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   color: colors.error,
   marginTop: spacing.md,
   fontSize: 12,
+})
+
+// Guest Button Styles
+const $guestButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: 'transparent',
+  borderWidth: 1,
+  borderColor: colors.border,
+  paddingVertical: spacing.md,
+  paddingHorizontal: spacing.lg,
+  borderRadius: 8,
+  marginTop: spacing.md,
+})
+
+const $guestButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.textDim,
+  fontWeight: '500',
+  fontSize: 16,
 })
 
 // Development Section Styles

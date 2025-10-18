@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react'
 import { getFeed } from '@/infra/api/endpoints/feed.api'
 import { getToken } from '@/infra/storage/tokenStorage'
+import { GuestService } from '@/services/guestService'
 
 interface UseFeedPaginationProps {
   limit?: number
@@ -38,7 +39,15 @@ export const useFeedPagination = ({ limit = 8, initialData }: UseFeedPaginationP
         return
       }
 
-      const response = await getFeed(token, 0, limit)
+      // Use guest feed API if user is a guest
+      let response
+      if (GuestService.isGuestToken(token)) {
+        response = await GuestService.getGuestFeed()
+        // Transform guest response to match expected format
+        response = { data: response.sessions || [] }
+      } else {
+        response = await getFeed(token, 0, limit)
+      }
       
       if (response.data && Array.isArray(response.data)) {
         setPosts(response.data)
@@ -138,7 +147,15 @@ export const useFeedPagination = ({ limit = 8, initialData }: UseFeedPaginationP
         return
       }
 
-      const response = await getFeed(token, 0, limit)
+      // Use guest feed API if user is a guest
+      let response
+      if (GuestService.isGuestToken(token)) {
+        response = await GuestService.getGuestFeed()
+        // Transform guest response to match expected format
+        response = { data: response.sessions || [] }
+      } else {
+        response = await getFeed(token, 0, limit)
+      }
       
       if (response.data && Array.isArray(response.data)) {
         setPosts(response.data)

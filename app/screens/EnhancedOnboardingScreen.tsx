@@ -11,6 +11,7 @@ import { useAppTheme } from '@/theme/context'
 // Import all enhanced onboarding screens
 import { EnhancedWelcomeScreen } from './enhanced-onboarding/EnhancedWelcomeScreen'
 import { GoalSelectionScreen } from './enhanced-onboarding/GoalSelectionScreen'
+import { SocialProofScreen } from './enhanced-onboarding/SocialProofScreen'
 import { ObstacleIdentificationScreen } from './enhanced-onboarding/ObstacleIdentificationScreen'
 import { NameInputScreen } from './enhanced-onboarding/NameInputScreen'
 import { ComfortLevelScreen } from './enhanced-onboarding/ComfortLevelScreen'
@@ -46,7 +47,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
   const handleNext = () => {
     if (currentStep === totalSteps - 1) { // Final screen (Day-1 Plan at step 8)
       // Final screen (Day-1 Plan) - navigate to Login when user clicks CTA
-      navigation.navigate('Login')
+      ;(navigation as any).navigate('Login')
     } else if (currentStep === totalSteps - 2) { // Second to last step (LoadingScreen at step 7)
       // Second to last step - complete onboarding and go to final screen
       completeOnboarding()
@@ -60,7 +61,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
   }
 
   const handleSkipToLogin = () => {
-    navigation.navigate('Login')
+    ;(navigation as any).navigate('Login')
   }
 
   const renderStep = () => {
@@ -79,22 +80,24 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
       case 1:
         return <GoalSelectionScreen {...commonProps} />
       case 2:
-        return <ObstacleIdentificationScreen {...commonProps} />
+        return <SocialProofScreen {...commonProps} />
       case 3:
-        return <ComfortLevelScreen {...commonProps} />
+        return <ObstacleIdentificationScreen {...commonProps} />
       case 4:
-        return <MusicGenreScreen {...commonProps} />
+        return <ComfortLevelScreen {...commonProps} />
       case 5:
-        return <TimeCommitmentScreen {...commonProps} />
+        return <MusicGenreScreen {...commonProps} />
       case 6:
-        return <DynamicValuePropositionScreen {...commonProps} />
+        return <TimeCommitmentScreen {...commonProps} />
       case 7:
-        return <MotivationLayerScreen {...commonProps} />
+        return <DynamicValuePropositionScreen {...commonProps} />
       case 8:
-        return <CommitmentScreen {...commonProps} />
+        return <MotivationLayerScreen {...commonProps} />
       case 9:
-        return <LoadingScreen {...commonProps} />
+        return <CommitmentScreen {...commonProps} />
       case 10:
+        return <LoadingScreen {...commonProps} />
+      case 11:
         return <Day1PlanScreen {...commonProps} />
       default:
         return <EnhancedWelcomeScreen {...commonProps} />
@@ -116,7 +119,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
           <OnboardingProgressBar
             progress={getProgress()}
             currentStep={currentStep + 1} // Convert 0-based to 1-based for display
-            totalSteps={totalSteps - 1} // Total steps excluding welcome (11 steps: 1-11)
+            totalSteps={totalSteps - 1} // Total steps excluding welcome (12 steps: 1-12)
             onBack={handlePrevious}
           />
         </View>

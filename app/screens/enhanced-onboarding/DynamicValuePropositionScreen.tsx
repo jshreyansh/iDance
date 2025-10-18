@@ -81,7 +81,7 @@ export function DynamicValuePropositionScreen({
   }, [onboardingData, generateValueProps])
 
   const getPersonalizedGreeting = () => {
-    return "Here's what DanSync will help you with…"
+    return "Here's what Dance Buddy will help you with…"
   }
 
   return (

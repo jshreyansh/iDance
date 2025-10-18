@@ -71,6 +71,15 @@ const TokenValidator = ({ children }: { children: React.ReactNode }) => {
     
     const validateToken = async () => {
       if (isAuthenticated && authToken) {
+        // Skip token validation for guest users
+        if (authToken === 'guest_token') {
+          if (isMounted) {
+            console.log('✅ Guest user - skipping token validation')
+            setIsValidated(true)
+          }
+          return
+        }
+        
         try {
           // Try to fetch user data to validate token with timeout
           const timeoutPromise = new Promise((_, reject) => 

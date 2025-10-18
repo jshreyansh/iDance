@@ -6,6 +6,7 @@ import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
+import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { useNavigation } from '@react-navigation/native'
 
 
@@ -15,6 +16,9 @@ export const FeedScreen = () => {
   const isDesktop = width >= 1024
   const scrollY = useRef(new Animated.Value(0)).current
   const navigation = useNavigation()
+  
+  // Check if user is guest
+  const { isGuest } = useGuestAuth()
   
   // Track visible video IDs for optimization (current + next 3 videos)
   const [visibleVideoIds, setVisibleVideoIds] = useState<Set<string>>(new Set())
@@ -137,7 +141,7 @@ export const FeedScreen = () => {
         alignSelf: 'center',
         width: '100%',
       }}>
-        {!isDesktop && (
+        {!isDesktop && !isGuest && (
           <Animated.View style={{ 
             position: 'absolute', 
             top: 0, 
@@ -166,7 +170,7 @@ export const FeedScreen = () => {
           ListFooterComponent={renderFooter}
           ListEmptyComponent={renderEmptyState}
           contentContainerStyle={{ 
-            paddingTop: isDesktop ? 30 : headerHeight + headerMargin + 30, 
+            paddingTop: isDesktop ? 30 : (isGuest ? 80 : headerHeight + headerMargin + 30), 
             paddingBottom: 32 
           }}
           style={{ 

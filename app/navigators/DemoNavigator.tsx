@@ -26,7 +26,9 @@ import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
+import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { useLogo } from "@/utils/useLogo"
+import { GuestSignupModal } from '@/components/GuestSignupModal'
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
@@ -92,8 +94,10 @@ function DemoNavigatorContent() {
   const navigation = useNavigation()
   const { activeTab, setActiveTab } = useDesktopNavigation()
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [showGuestModal, setShowGuestModal] = useState(false)
   const tabNavigatorRef = useRef(null)
   const { user, logout } = useAuth()
+  const { isGuest } = useGuestAuth()
   const logoUrl = useLogo()
   const {
     themed,
@@ -115,6 +119,14 @@ function DemoNavigatorContent() {
 
     return unsubscribe
   }, [navigation, setActiveTab, activeTab])
+
+  // Handle guest navigation restrictions
+  const handleGuestNavigation = (e: any) => {
+    if (isGuest) {
+      e.preventDefault()
+      setShowGuestModal(true)
+    }
+  }
 
   // Platform-specific tab bar background component
   const TabBarBackground = () => {
@@ -396,6 +408,9 @@ function DemoNavigatorContent() {
         <Tab.Screen
           name="DanceLibrary"
           component={DanceLibraryScreen}
+          listeners={() => ({
+            tabPress: handleGuestNavigation,
+          })}
           options={{
             tabBarLabel: 'Library',
             tabBarIcon: ({ focused }) => (
@@ -410,8 +425,13 @@ function DemoNavigatorContent() {
           component={View}
           listeners={() => ({
             tabPress: (e) => {
-              e.preventDefault()
-              ;(navigation as any).navigate('AdminPost')
+              if (isGuest) {
+                e.preventDefault()
+                setShowGuestModal(true)
+              } else {
+                e.preventDefault()
+                ;(navigation as any).navigate('AdminPost')
+              }
             },
           })}
           options={{
@@ -425,6 +445,9 @@ function DemoNavigatorContent() {
         <Tab.Screen
           name="DemoPodcastList"
           component={DemoPodcastListScreen}
+          listeners={() => ({
+            tabPress: handleGuestNavigation,
+          })}
           options={{
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
@@ -437,6 +460,9 @@ function DemoNavigatorContent() {
         <Tab.Screen
           name="DemoDebug"
           component={ActivitiesScreen}
+          listeners={() => ({
+            tabPress: handleGuestNavigation,
+          })}
           options={{
             tabBarLabel: translate("demoNavigator:debugTab"),
             tabBarIcon: ({ focused }) => (
@@ -445,6 +471,13 @@ function DemoNavigatorContent() {
           }}
         />
       </Tab.Navigator>
+      
+      {/* Guest Signup Modal */}
+      <GuestSignupModal
+        visible={showGuestModal}
+        onClose={() => setShowGuestModal(false)}
+        message="Sign up or log in to access this feature!"
+      />
     </EpisodeProvider>
   )
 }

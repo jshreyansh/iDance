@@ -19,6 +19,8 @@ import { ReportContentModal } from '@/components/ReportContentModal'
 import { ContentActionsModal } from '@/components/ContentActionsModal'
 import { BlockUserModal } from '@/components/BlockUserModal'
 import { StepsListModal } from '@/components/StepsListModal'
+import { useGuestAuth } from '@/hooks/useGuestAuth'
+import { GuestSignupModal } from '@/components/GuestSignupModal'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -36,6 +38,7 @@ export const VideoReelScreen = () => {
   const navigation = useNavigation()
   const route = useRoute<any>()
   const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
+  const { isGuest } = useGuestAuth()
 
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -94,6 +97,15 @@ export const VideoReelScreen = () => {
     }
   }, [fromScreen, navigation])
 
+  // Handle guest navigation restrictions
+  const handleGuestRestriction = () => {
+    if (isGuest) {
+      setShowGuestModal(true)
+      return true
+    }
+    return false
+  }
+
   // Practice toggle and video controls
   const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
@@ -107,6 +119,7 @@ export const VideoReelScreen = () => {
   
   // Recording overlay state
   const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
+  const [showGuestModal, setShowGuestModal] = useState(false)
   // Practice warmup state
   const warmupAbortRef = useRef<AbortController | null>(null)
   const [isWarmupActive, setIsWarmupActive] = useState(false)
@@ -490,6 +503,9 @@ export const VideoReelScreen = () => {
       muted={muted}
       showMuteIcon={showMuteIcon}
       onShowMuteIcon={setShowMuteIcon}
+      handleGuestRestriction={handleGuestRestriction}
+      showGuestModal={showGuestModal}
+      setShowGuestModal={setShowGuestModal}
       practiceOn={practiceOn}
       onPracticeToggle={() => {
         const newPracticeMode = !practiceOn
@@ -779,7 +795,7 @@ export const VideoReelScreen = () => {
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   
@@ -1424,6 +1440,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
+            // Check guest restrictions first
+            if (handleGuestRestriction()) return
+            
             // Show recording overlay instead of navigating
             console.log('🎬 Opening recording overlay')
             setShowRecordingOverlay(true)
@@ -1561,6 +1580,13 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         visible={blockVisible}
         onClose={() => setBlockVisible(false)}
         userName={item.user?.name}
+      />
+
+      {/* Guest Signup Modal */}
+      <GuestSignupModal
+        visible={showGuestModal}
+        onClose={() => setShowGuestModal(false)}
+        message="Sign up or log in to record and practice dance!"
       />
     </View>
   )

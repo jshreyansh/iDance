@@ -15,12 +15,25 @@ import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
+import { useAuth } from '@/context/AuthContext'
 
 export function EnhancedWelcomeScreen({
   onNext,
   onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
+  const { setAuthToken } = useAuth()
+
+  const handleGuestLogin = async () => {
+    try {
+      // Set guest token and navigate to feed
+      setAuthToken('guest_token')
+      // Navigation will be handled automatically by AuthContext
+      // The app will redirect to the authenticated flow (Demo/Home screen)
+    } catch (error) {
+      console.error('Guest login error:', error)
+    }
+  }
   
   // Animation values
   const logoScale = useSharedValue(0)
@@ -210,6 +223,29 @@ export function EnhancedWelcomeScreen({
               Already have an account? <Text weight="bold" style={{ color: colors.text }}>Sign In</Text>
             </Text>
           </TouchableOpacity>
+
+          {/* Guest Access Button */}
+          <Button
+            text="Skip and Continue as Guest"
+            preset="default"
+            onPress={handleGuestLogin}
+            style={[
+              $guestButton,
+              { 
+                backgroundColor: 'transparent',
+                borderWidth: 1,
+                borderColor: colors.border,
+                marginTop: spacing.sm,
+              }
+            ]}
+            textStyle={[
+              { 
+                color: colors.textDim,
+                fontWeight: '500',
+                fontSize: 16,
+              }
+            ]}
+          />
         </Animated.View>
       </View>
     </View>
@@ -310,4 +346,10 @@ const $primaryButton: ViewStyle = {
 
 const $secondaryButtonContainer: ViewStyle = {
   marginBottom: 24
+}
+
+const $guestButton: ViewStyle = {
+  paddingVertical: 16,
+  paddingHorizontal: 24,
+  borderRadius: 12,
 }
