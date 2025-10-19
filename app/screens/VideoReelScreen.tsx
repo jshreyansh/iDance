@@ -106,6 +106,18 @@ export const VideoReelScreen = () => {
     return false
   }
 
+  // Handle back navigation for learn mode - exits learn mode and resets all settings
+  const handleBackNavigationForPracticeOn = useCallback(() => {
+    setPracticeOn(false)
+    setPlaybackSpeed(1.0)
+    setIsMirrored(false)
+    setShowTrimMode(false)
+    setIsLooping(false)
+    setLoopStartTime(0)
+    setLoopEndTime(0)
+    setShowSpeedModal(false)
+  }, [])
+
   // Practice toggle and video controls
   const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
@@ -708,26 +720,34 @@ export const VideoReelScreen = () => {
       )}
 
       {/* Floating Back Button */}
-      <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
-        <TouchableOpacity
-          onPress={handleBackNavigation}
-          activeOpacity={0.8}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: 'rgba(190, 190, 190, 0)',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <MaterialIcons 
-            name={fromScreen ? "arrow-back" : "home"} 
-            size={24} 
-            color="#fff" 
-          />
-        </TouchableOpacity>
-      </View>
+      {(fromScreen || practiceOn) && (
+        <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              if (practiceOn) {
+                handleBackNavigationForPracticeOn()
+              } else {
+                handleBackNavigation()
+              }
+            }}
+            activeOpacity={0.8}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons
+              name="arrow-back"
+              size={24}
+              color="#fff"
+            />
+          </TouchableOpacity>
+        </View>
+      )}
       <FlatList
         data={items}
         renderItem={renderItem}
@@ -906,19 +926,30 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
+      {/* Bottom spacer for tab bar - creates gap between videos like TikTok */}
+      <View style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 84,
+        backgroundColor: 'black',
+        zIndex: 0
+      }} />
+
       <Pressable
         onPress={handleTap}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       >
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 84 }}>
           <Video
             ref={videoRef}
             source={{ uri: item.videoUrl }}
-            style={{ 
-              position: 'absolute', 
-              top: 0, 
-              bottom: 0, 
-              left: 0, 
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
               right: 0,
               transform: [{ scaleX: isMirrored ? -1 : 1 }]
             }}
@@ -962,7 +993,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Right action rail (raised a bit) - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 120, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', right: 20, bottom: 180, alignItems: 'center' }}>
           {/* Sound/Mute Button */}
           <TouchableOpacity 
             onPress={onToggleMute}
@@ -1009,7 +1040,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice mode controls - shown when practice toggle is on */}
       {practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 320, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', right: 20, bottom: 380, alignItems: 'center' }}>
           {/* Sound/Mute button */}
           <TouchableOpacity 
             onPress={onToggleMute}
@@ -1140,7 +1171,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice Mode Video Controls and Progress Bar */}
       {practiceOn && videoDuration > 0 && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 60 }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 120 }}>
           {/* Video Time Display */}
           <View style={{ 
             flexDirection: 'row', 
@@ -1387,112 +1418,95 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         </View>
       )}
 
-      {/* Bottom action CTAs: Practice (toggle) and Dance */}
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {/* Practice pill + Switch component */}
-        <View style={{ 
-          flexDirection: 'row', 
-          alignItems: 'center', 
-          paddingHorizontal: 16, 
-          paddingVertical: 10, 
-          borderRadius: 14, 
-          overflow: 'hidden',
-          borderWidth: Platform.OS === 'ios' ? 0 : 1,
-          borderColor: 'rgba(255,255,255,0.1)',
-        }}>
-          {Platform.OS === 'ios' ? (
-            <BlurView
-              tint={theme.dark ? "dark" : "light"}
-              intensity={theme.dark ? 30 : 40}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-          ) : (
-            <View style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
-            }} />
-          )}
-          <MaterialIcons name="build" size={18} color='white' style={{ marginRight: 8 }} />
-          <Text style={{ color: 'white', fontWeight: '700', marginRight: 10 }}>Practice</Text>
-          <Switch
-            value={practiceOn}
-            onValueChange={onPracticeToggle}
-            inputOuterStyle={{ width: 56, height: 32, borderRadius: 16 }}
-            inputInnerStyle={{ paddingLeft: 4, paddingRight: 4 }}
-            inputDetailStyle={{ width: 24, height: 24, borderRadius: 12 }}
-          />
+      {/* Bottom action CTAs: Learn button and Dance button */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* Learn button - Primary action */}
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={onPracticeToggle}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.8)',
+            }}
+          >
+            <MaterialIcons name="build" size={20} color={theme.colors.palette.neutral100} style={{ marginRight: 8 }} />
+            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Learn</Text>
+          </TouchableOpacity>
+
+          {/* Spacer */}
+          <View style={{ width: 12 }} />
+
+          {/* Dance button - Secondary action */}
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              // Check guest restrictions first
+              if (handleGuestRestriction()) return
+
+              // Show recording overlay instead of navigating
+              console.log('🎬 Opening recording overlay')
+              setShowRecordingOverlay(true)
+            }}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              flexDirection: 'row',
+              gap: 8,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.1)',
+            }}
+          >
+            <MaterialIcons name="videocam" size={20} color='white' />
+            <Text style={{ color: 'white', fontWeight: '800' }}>Dance</Text>
+          </TouchableOpacity>
         </View>
+      )}
 
-        {/* Spacer */}
-        <View style={{ width: 12 }} />
+      {/* Dance button - shown when in practice mode */}
+      {practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94 }}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              // Check guest restrictions first
+              if (handleGuestRestriction()) return
 
-        {/* Dance primary button */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={() => {
-            // Check guest restrictions first
-            if (handleGuestRestriction()) return
-            
-            // Show recording overlay instead of navigating
-            console.log('🎬 Opening recording overlay')
-            setShowRecordingOverlay(true)
-          }}
-          style={{
-            flexGrow: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 18,
-            borderRadius: 16,
-            overflow: 'hidden',
-            flexDirection: 'row',
-            gap: 8,
-            borderWidth: Platform.OS === 'ios' ? 0 : 1,
-            borderColor: 'rgba(255,255,255,0.1)',
-          }}
-        >
-          {Platform.OS === 'ios' ? (
-            <BlurView
-              tint={theme.dark ? "dark" : "light"}
-              intensity={theme.dark ? 30 : 40}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-          ) : (
-            <View style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
-            }} />
-          )}
-          <MaterialIcons name="videocam" size={20} color='white' />
-          <Text style={{ color: 'white', fontWeight: '800' }}>
-            {practiceOn && showTrimMode ? 'Record & Compare' : 'Dance'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+              // Show recording overlay instead of navigating
+              console.log('🎬 Opening recording overlay')
+              setShowRecordingOverlay(true)
+            }}
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.8)',
+              flexDirection: 'row',
+              gap: 8,
+            }}
+          >
+            <MaterialIcons name="videocam" size={20} color={theme.colors.palette.neutral100} />
+            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>
+              {showTrimMode ? 'Record & Compare' : 'Dance'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
 
       {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 96 }}>
+        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             {item.user?.avatar ? (
               <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />

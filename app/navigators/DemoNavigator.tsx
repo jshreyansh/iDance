@@ -21,6 +21,7 @@ import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { RecordScreen } from "@/screens/RecordScreen"
 import { FeedScreen } from '@/screens/FeedScreen'
+import { VideoReelScreen } from '@/screens/VideoReelScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
@@ -249,17 +250,17 @@ function DemoNavigatorContent() {
                 ]}>AI Coach</Text>
               </TouchableOpacity> */}
               
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={[
                   themed($sidebarItem),
                   activeTab === 'DemoPodcastList' && themed($sidebarItemActive)
                 ]}
                 onPress={() => setActiveTab('DemoPodcastList')}
               >
-                <MaterialIcons 
-                  name="auto-stories" 
-                  color={activeTab === 'DemoPodcastList' ? colors.palette.neutral900 : colors.tintInactive} 
-                  size={24} 
+                <MaterialIcons
+                  name="build"
+                  color={activeTab === 'DemoPodcastList' ? colors.palette.neutral900 : colors.tintInactive}
+                  size={24}
                 />
                 <Text style={[
                   themed($sidebarItemText),
@@ -396,7 +397,7 @@ function DemoNavigatorContent() {
       >
         <Tab.Screen
           name="Home"
-          component={FeedScreen}
+          component={VideoReelScreen}
           options={{
             tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
@@ -452,7 +453,7 @@ function DemoNavigatorContent() {
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="auto-stories" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name="build" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
