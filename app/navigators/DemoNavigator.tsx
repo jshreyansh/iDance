@@ -467,7 +467,7 @@ function DemoNavigatorContent() {
           options={{
             tabBarLabel: translate("demoNavigator:debugTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="person" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name={focused ? "person" : "person-outline"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
