@@ -274,9 +274,10 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
 
           <Button
             testID="signup-button"
-            text="Create Account"
+            text={isSubmitted ? "Creating Account..." : "Create Account"}
             style={themed($primaryButton)}
             preset="reversed"
+            disabled={isSubmitted}
             onPress={signUp}
           />
 

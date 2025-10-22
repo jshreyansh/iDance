@@ -29,6 +29,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { FeedHeader } from '@/components/FeedHeader'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from '@/components/DanceBreakdownErrorModal'
+import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
 const rnrImage1 = require("@assets/images/demo/rnr-image-1.png")
 const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
@@ -576,127 +577,8 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
       </Modal>
       
       <View style={themed($container)}>
-        {/* Learn Dance from Videos Section */}
-        <View style={themed($learnSectionContainer)}>
-          {/* Section Header */}
-          <View style={themed($learnSectionHeader)}>
-            <Text preset="heading" text="Learn Dance from Videos" style={themed($learnSectionTitle)} />
-            <Text preset="formLabel" text="Get step-by-step breakdowns of your favorite dance videos" style={themed($learnSectionSubtitle)} />
-          </View>
-
-          {/* Main Card Container */}
-          <View style={themed($mainCardContainer)}>
-            {/* Video Source Section */}
-            <View style={themed($videoSourceSection)}>
-              <View style={themed($videoSourceHeader)}>
-                <View style={themed($videoSourceIcon)}>
-                  <MaterialIcons name="play-arrow" size={16} color={themed({ colors: { tint: '' } }).colors.tint} />
-                </View>
-                <Text preset="subheading" text="Video Source" style={themed($videoSourceTitle)} />
-              </View>
-              <Text preset="formLabel" text="Upload a file or enter a video URL" style={themed($videoSourceSubtitle)} />
-              
-              {/* Input Row */}
-              <View style={themed($inputRow)}>
-                <View style={themed($urlInputContainer)}>
-                  <TextField
-                    placeholder="Paste YouTube or Instagram video URL"
-                    value={videoUrl}
-                    onChangeText={handleVideoUrlChange}
-                    containerStyle={themed($urlInputField)}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="url"
-                    autoComplete="url"
-                    textContentType="URL"
-                    RightAccessory={() => (
-                      <MaterialIcons name="link" size={16} color={themed({ colors: { textDim: '' } }).colors.textDim} />
-                    )}
-                  />
-                </View>
-                
-                <TouchableOpacity
-                  style={themed($browseFilesButton)}
-                  onPress={handleVideoPicker}
-                  disabled={uploadingVideo}
-                >
-                  <MaterialIcons name="file-upload" size={16} color="#fff" />
-                  <Text text="Browse Files" style={themed($browseFilesText)} />
-                </TouchableOpacity>
-              </View>
-
-              {/* File Upload Status */}
-              {uploadMode === 'file' && selectedVideo && (
-                <View style={themed($fileStatusContainer)}>
-                  {uploadingVideo ? (
-                    <View style={themed($uploadProgressContainer)}>
-                      <View style={themed($fileStatusItem)}>
-                        <ActivityIndicator size="small" color={themed({ colors: { tint: '' } }).colors.tint} />
-                        <Text text="Uploading your video for analysis..." style={themed($fileStatusText)} />
-                      </View>
-                      <View style={themed($progressBarContainer)}>
-                        <View style={themed($progressBarBackground)}>
-                          <View 
-                            style={[
-                              themed($progressBarFill), 
-                              { width: `${uploadProgress}%` }
-                            ]} 
-                          />
-                        </View>
-                        <Text text={`${Math.round(uploadProgress)}%`} style={themed($progressText)} />
-                      </View>
-                    </View>
-                  ) : uploadedVideoUrl ? (
-                    <View style={themed($fileStatusItem)}>
-                      <MaterialIcons name="check-circle" size={16} color={themed({ colors: { tint: '' } }).colors.tint} />
-                      <Text text="Video uploaded successfully!" style={themed($fileStatusText)} />
-                    </View>
-                  ) : (
-                    <View style={themed($fileStatusItem)}>
-                      <MaterialIcons name="videocam" size={16} color={themed({ colors: { textDim: '' } }).colors.textDim} />
-                      <Text text={`${selectedVideo.name} (${calculateFileSizeMB(selectedVideo.size)} MB)`} style={themed($fileStatusText)} />
-                    </View>
-                  )}
-                </View>
-              )}
-            </View>
-
-            {/* Difficulty Selection */}
-            {/* <View style={themed($difficultySection)}>
-              <Text preset="subheading" text="Tell us your level so we can tune the studio for you." style={themed($difficultyLabel)} />
-              <View style={themed($difficultyOptions)}>
-                {difficultyOptions.map((option) => (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={themed(selectedDifficulty === option.value ? $difficultyChipSelected : $difficultyChip)}
-                    onPress={() => setSelectedDifficulty(option.value)}
-                  >
-                    <Text 
-                      text={option.label} 
-                      style={themed(selectedDifficulty === option.value ? $difficultyChipTextSelected : $difficultyChipText)} 
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View> */}
-
-            {/* CTA Button */}
-            <View style={themed($ctaContainer)}>
-              <Button 
-                text={loading ? "Analyzing..." : "Get Dance Breakdown"}
-                onPress={handleDanceStepsBreakdown}
-                disabled={loading}
-                style={themed($ctaButton)}
-                textStyle={themed($ctaButtonText)}
-                RightAccessory={loading ? () => (
-                  <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
-                ) : () => (
-                  <MaterialIcons name="arrow-forward" size={1} color="white" style={{ marginLeft: 8 }} />
-                )}
-              />
-            </View>
-          </View>
-        </View>
+        {/* Learn Dance from Videos Section - Using Component */}
+        <LearnDanceFromVideos />
 
         {/* Trendy Videos Section */}
         <View style={themed($trendyVideosSection)}>

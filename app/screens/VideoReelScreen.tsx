@@ -6,7 +6,7 @@ import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
-import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
+import { getDanceBreakdown, getSessionBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { Icon } from '@/components/Icon'
@@ -26,6 +26,7 @@ const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
 type ReelItem = {
   id: string
+  sessionId?: string  // NEW: Session ID for unified breakdown architecture
   videoUrl: string
   thumbnail?: string
   caption?: string
@@ -71,6 +72,7 @@ export const VideoReelScreen = () => {
   const enablePracticeMode: boolean | undefined = route.params?.enablePracticeMode
   const analyzedVideoUrl: string | undefined = route.params?.analyzedVideoUrl
   const fromFeed: boolean | undefined = route.params?.fromFeed
+  const routeSessionId: string | undefined = route.params?.sessionId // NEW: Session ID from navigation
 
   // Use pagination hook with limit based on source
   // If from feed, load more posts initially to ensure the clicked post is included
@@ -177,6 +179,7 @@ export const VideoReelScreen = () => {
           
           const analyzedVideoItem: ReelItem = {
             id: `analyzed-${Date.now()}`,
+            sessionId: routeSessionId, // NEW: Use sessionId from navigation if available
             videoUrl: analyzedVideoUrl,
             thumbnail: undefined,
             caption: "Your Dance Breakdown",
@@ -197,6 +200,7 @@ export const VideoReelScreen = () => {
           const mapped: ReelItem[] = userContent
             .map((p: any) => ({
               id: p.id,
+              sessionId: p.sessionId || p.id, // NEW: Extract sessionId from user content
               videoUrl: p.videoUrl,
               thumbnail: p.previewImage,
               caption: p.title,
@@ -250,6 +254,7 @@ export const VideoReelScreen = () => {
       const mapped: ReelItem[] = feedPosts
         .map((p: any) => ({
           id: p._id,
+          sessionId: p.sessionId || p._id, // NEW: Extract sessionId from feed post
           videoUrl: p.processedVideoURL || p.videoURL,
           thumbnail: p.videoThumbnailUrl,
           caption: p.highlightText,
@@ -400,16 +405,19 @@ export const VideoReelScreen = () => {
   const toggleLoop = () => {
     if (isLooping) {
       setIsLooping(false)
+      console.log('🔄 Loop disabled')
     } else {
       setIsLooping(true)
+      console.log('🔄 Loop enabled')
       // Initialize loop range if not set
       if (loopEndTime === 0 && videoDuration > 0) {
         setLoopStartTime(0)
         setLoopEndTime(videoDuration)
       }
-      // Seek to loop start position when enabling loop (only if trim mode is active with a custom range)
+      // Seek to loop start position when enabling loop (if trim mode is active)
       const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
-      if (currentVideoRef && showTrimMode && loopStartTime > 0) {
+      if (currentVideoRef && showTrimMode && loopStartTime >= 0) {
+        console.log(`⏭️ Seeking to loop start: ${loopStartTime}s`)
         seekToTimestamp(loopStartTime, 0, { current: currentVideoRef })
       }
     }
@@ -651,28 +659,53 @@ export const VideoReelScreen = () => {
           return
         }
 
-        // Otherwise, fetch breakdown data and stay in VideoReelScreen (no full-screen loader)
+        // Otherwise, fetch breakdown data using new session-based API
         ;(async () => {
           setLoadingBreakdown(true)
 
           try {
             const token = await getToken()
             if (!token) throw new Error('Please login to use this feature')
-            const response = await getDanceBreakdown(token, {
-              video_url: item.videoUrl,
-              target_difficulty: 'beginner',
-              mode: 'manual'
-            })
-            if (response.data?.success) {
-              setLoadingBreakdown(false)
-              setBreakdownData(response.data)
-              // Auto-open steps list after loading
-              setShowStepsList(true)
+            
+            // Check if we have sessionId for new architecture
+            if (item.sessionId) {
+              // NEW: Use session-based breakdown API
+              console.log(`🔄 NEW API: Fetching breakdown for session: ${item.sessionId}`)
+              console.log(`📊 Session item details:`, { id: item.id, sessionId: item.sessionId, videoUrl: item.videoUrl })
+              const response = await getSessionBreakdown(token, item.sessionId)
+              
+              if (response.data?.success) {
+                setLoadingBreakdown(false)
+                setBreakdownData(response.data)
+                // Auto-open steps list after loading
+                setShowStepsList(true)
+              } else {
+                setLoadingBreakdown(false)
+                console.error('❌ Session breakdown failed:', response.data?.error_message)
+              }
             } else {
-              setLoadingBreakdown(false)
+              // FALLBACK: Use old video URL-based API for backward compatibility
+              console.log(`🔄 OLD API FALLBACK: Using old API for video: ${item.videoUrl}`)
+              console.log(`⚠️ No sessionId found for item:`, { id: item.id, sessionId: item.sessionId, videoUrl: item.videoUrl })
+              const response = await getDanceBreakdown(token, {
+                video_url: item.videoUrl,
+                target_difficulty: 'beginner',
+                mode: 'manual'
+              })
+              
+              if (response.data?.success) {
+                setLoadingBreakdown(false)
+                setBreakdownData(response.data)
+                // Auto-open steps list after loading
+                setShowStepsList(true)
+              } else {
+                setLoadingBreakdown(false)
+                console.error('❌ Video breakdown failed:', response.data?.error_message)
+              }
             }
           } catch (e) {
             setLoadingBreakdown(false)
+            console.error('❌ Breakdown API error:', e)
           }
         })()
       }}
@@ -775,13 +808,17 @@ export const VideoReelScreen = () => {
           const startTime = step.start_time ?? 0
           const endTime = step.end_time ?? 0
           
+          console.log(`📍 Step selected: ${startTime}s - ${endTime}s (current time: ${currentTime}s)`)
+          
           setLoopStartTime(startTime)
           setLoopEndTime(endTime)
           setShowTrimMode(true)
           setIsLooping(true)
-          // Seek to step start
+          
+          // Always seek to step start, regardless of current position
           const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
-          if (currentVideoRef && startTime > 0) {
+          if (currentVideoRef && startTime >= 0) {
+            console.log(`⏭️ Seeking to step start: ${startTime}s`)
             seekToTimestamp(startTime, 0, { current: currentVideoRef })
           }
         }}
@@ -863,10 +900,22 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     // Call the parent's onVideoProgress to update currentTime
     onVideoProgress(data)
     
-    // Handle looping logic (from AppLearningPlayground)
-    if (isLooping && loopEndTime > 0 && data.currentTime >= loopEndTime) {
-      console.log(`🔄 Loop: Reached end time ${loopEndTime}s, seeking back to ${loopStartTime}s`)
-      seekToTimestamp(loopStartTime, 0, videoRef)
+    // Handle looping logic with segment boundary awareness
+    if (isLooping && loopEndTime > 0 && loopStartTime >= 0) {
+      const currentTime = data.currentTime
+      const tolerance = 0.1 // 100ms tolerance for better detection
+      
+      // Case 1: We're past the segment end → loop back to start
+      if (currentTime >= loopEndTime - tolerance) {
+        console.log(`🔄 Loop: Reached end ${loopEndTime}s, seeking back to ${loopStartTime}s`)
+        seekToTimestamp(loopStartTime, 0, videoRef)
+      }
+      // Case 2: We're before the segment start → seek forward to start
+      else if (currentTime < loopStartTime - tolerance) {
+        console.log(`⏭️ Loop: Current time ${currentTime}s is before segment start, seeking to ${loopStartTime}s`)
+        seekToTimestamp(loopStartTime, 0, videoRef)
+      }
+      // Case 3: We're within the segment → continue playing normally
     }
   }
 
@@ -1170,78 +1219,92 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice Mode Video Controls and Progress Bar */}
       {practiceOn && videoDuration > 0 && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 120 }}>
-          {/* Video Time Display - only shown when actively seeking */}
-          {isSeeking && (
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 52,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 20,
-              alignSelf: 'center'
-            }}>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(currentTime)}
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
-                /
-              </Text>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(videoDuration)}
-              </Text>
-            </View>
-          )}
-
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 150 }}>
           {/* Show normal progress bar when not in trim mode */}
           {!showTrimMode && (
-            <View style={{ height: 20, bottom: 44, justifyContent: 'center' }}>
-                  <Slider
-                    style={{ width: '100%', height: 20 }}
-                    minimumValue={0}
-                    maximumValue={videoDuration || 1}
-                    value={currentTime}
-                    onValueChange={onSeek}
-                    onSlidingStart={onSeekStart}
-                    onSlidingComplete={(value) => onSeekComplete(value, videoRef)}
-                    minimumTrackTintColor={theme.colors.tint}
-                    maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
-                    thumbTintColor="white"
-                  />
-            </View>
-          )}
+            <View style={{ position: 'relative' }}>
+              {/* Current time badge - positioned above the slider thumb */}
+              <View style={{
+                position: 'absolute',
+                left: Math.max(0, Math.min((currentTime / videoDuration) * (SCREEN_WIDTH - 48) - 30, SCREEN_WIDTH - 108)),
+                top: -32,
+                backgroundColor: 'rgba(0,0,0,0.85)',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                zIndex: 10
+              }}>
+                <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
+                  {formatTime(currentTime)}
+                </Text>
+              </View>
 
-          {/* Trim Time Display - shown when in trim mode */}
-          {showTrimMode && (
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 52,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 20,
-              alignSelf: 'center'
-            }}>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(loopStartTime)}
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
-                -
-              </Text>
-              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-                {formatTime(loopEndTime)}
-              </Text>
+              {/* Total duration badge - positioned on the right */}
+              <View style={{
+                position: 'absolute',
+                right: 0,
+                top: -32,
+                backgroundColor: 'rgba(0,0,0,0.75)',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                zIndex: 10
+              }}>
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
+                  {formatTime(videoDuration)}
+                </Text>
+              </View>
+
+              <Slider
+                style={{ width: '100%', height: 20 }}
+                minimumValue={0}
+                maximumValue={videoDuration || 1}
+                value={currentTime}
+                onValueChange={onSeek}
+                onSlidingStart={onSeekStart}
+                onSlidingComplete={(value) => onSeekComplete(value, videoRef)}
+                minimumTrackTintColor={theme.colors.tint}
+                maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
+                thumbTintColor="white"
+              />
             </View>
           )}
 
           {/* Professional Trim Handles - shown when in trim mode */}
           {showTrimMode && (
-            <View style={{ bottom: 44 }}>
+            <View style={{ position: 'relative' }}>
+              {/* Current time badge - positioned above the current time indicator */}
+              <View style={{
+                position: 'absolute',
+                left: Math.max(0, Math.min(currentPosition - 30, timelineWidth - 60)),
+                top: -32,
+                backgroundColor: 'rgba(0,0,0,0.85)',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                zIndex: 10
+              }}>
+                <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
+                  {formatTime(currentTime)}
+                </Text>
+              </View>
+
+              {/* Total duration badge - positioned on the right */}
+              <View style={{
+                position: 'absolute',
+                right: 0,
+                top: -32,
+                backgroundColor: 'rgba(0,0,0,0.75)',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                zIndex: 10
+              }}>
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
+                  {formatTime(videoDuration)}
+                </Text>
+              </View>
+
               {/* Professional Trim Timeline */}
               <View style={{ height: 40, justifyContent: 'center' }}>
                 {/* Main timeline background */}

@@ -88,10 +88,22 @@ export const getDanceBreakdown = async (
   payload: {
     video_url: string;
     mode?: string;
-    target_difficulty?: string
+    target_difficulty?: string;
+    create_session_only?: boolean; // NEW: Parameter for session-only mode
   }
 ) => {
   return api.post('/api/ai/dance-breakdown', payload, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
+  })
+}
+
+// NEW: Session-based breakdown API (unified architecture)
+export const getSessionBreakdown = async (token: string, sessionId: string) => {
+  return api.get(`/api/sessions/${sessionId}/breakdown`, {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

@@ -323,9 +323,10 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
           <Button
             testID="login-button"
-            text="Sign In"
+            text={isSubmitted ? "Signing In..." : "Sign In"}
             style={themed($primaryButton)}
             preset="reversed"
+            disabled={isSubmitted}
             onPress={login}
           />
 
