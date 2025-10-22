@@ -106,6 +106,18 @@ export const VideoReelScreen = () => {
     return false
   }
 
+  // Handle back navigation for learn mode - exits learn mode and resets all settings
+  const handleBackNavigationForPracticeOn = useCallback(() => {
+    setPracticeOn(false)
+    setPlaybackSpeed(1.0)
+    setIsMirrored(false)
+    setShowTrimMode(false)
+    setIsLooping(false)
+    setLoopStartTime(0)
+    setLoopEndTime(0)
+    setShowSpeedModal(false)
+  }, [])
+
   // Practice toggle and video controls
   const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
@@ -371,12 +383,12 @@ export const VideoReelScreen = () => {
   const toggleTrimMode = () => {
     const newTrimMode = !showTrimMode
     setShowTrimMode(newTrimMode)
-    
+
     if (newTrimMode) {
-      // Initialize trim range when entering trim mode
+      // Initialize trim range and enable looping automatically when entering trim mode
       setLoopStartTime(0)
       setLoopEndTime(videoDuration)
-      setIsLooping(false)
+      setIsLooping(true)
     } else {
       // Clear trim settings when exiting
       setIsLooping(false)
@@ -547,7 +559,6 @@ export const VideoReelScreen = () => {
             
             // Set default practice mode settings when enabling
             setPlaybackSpeed(0.75)
-            setShowTrimMode(true)
             // Initialize trim range if not already set
             if (loopEndTime === 0 && videoDuration > 0) {
               setLoopStartTime(0)
@@ -708,26 +719,34 @@ export const VideoReelScreen = () => {
       )}
 
       {/* Floating Back Button */}
-      <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
-        <TouchableOpacity
-          onPress={handleBackNavigation}
-          activeOpacity={0.8}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: 'rgba(190, 190, 190, 0)',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <MaterialIcons 
-            name={fromScreen ? "arrow-back" : "home"} 
-            size={24} 
-            color="#fff" 
-          />
-        </TouchableOpacity>
-      </View>
+      {(fromScreen || practiceOn) && (
+        <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              if (practiceOn) {
+                handleBackNavigationForPracticeOn()
+              } else {
+                handleBackNavigation()
+              }
+            }}
+            activeOpacity={0.8}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons
+              name="arrow-back"
+              size={24}
+              color="#fff"
+            />
+          </TouchableOpacity>
+        </View>
+      )}
       <FlatList
         data={items}
         renderItem={renderItem}
@@ -906,19 +925,30 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
+      {/* Bottom spacer for tab bar - creates gap between videos like TikTok */}
+      <View style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 84,
+        backgroundColor: 'black',
+        zIndex: 0
+      }} />
+
       <Pressable
         onPress={handleTap}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       >
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 84 }}>
           <Video
             ref={videoRef}
             source={{ uri: item.videoUrl }}
-            style={{ 
-              position: 'absolute', 
-              top: 0, 
-              bottom: 0, 
-              left: 0, 
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
               right: 0,
               transform: [{ scaleX: isMirrored ? -1 : 1 }]
             }}
@@ -962,7 +992,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Right action rail (raised a bit) - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 120, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', right: 20, bottom: 180, alignItems: 'center' }}>
           {/* Sound/Mute Button */}
           <TouchableOpacity 
             onPress={onToggleMute}
@@ -1009,72 +1039,72 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice mode controls - shown when practice toggle is on */}
       {practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 320, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', right: 20, bottom: 380, alignItems: 'center' }}>
           {/* Sound/Mute button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={onToggleMute}
             activeOpacity={0.8}
             style={{
               width: 56,
               height: 56,
               borderRadius: 28,
-              backgroundColor: muted ? 'rgba(0,0,0,0.6)' : theme.colors.tint,
+              backgroundColor: 'rgba(0,0,0,0.6)',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 16
             }}
           >
-            <MaterialIcons 
-              name={muted ? "volume-off" : "volume-up"} 
-              size={24} 
-              color="white" 
+            <MaterialIcons
+              name={muted ? "volume-off" : "volume-up"}
+              size={24}
+              color={muted ? 'rgba(255,255,255,0.8)' : theme.colors.tint}
             />
           </TouchableOpacity>
-          
+
           {/* Mirror button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={toggleMirror}
             activeOpacity={0.8}
             style={{
               width: 56,
               height: 56,
               borderRadius: 28,
-              backgroundColor: isMirrored ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+              backgroundColor: 'rgba(0,0,0,0.6)',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 16
             }}
           >
-            <MaterialIcons 
-              name="flip" 
-              size={24} 
-              color={isMirrored ? 'white' : 'rgba(255,255,255,0.8)'} 
+            <MaterialIcons
+              name="flip"
+              size={24}
+              color={isMirrored ? theme.colors.tint : 'rgba(255,255,255,0.8)'}
             />
           </TouchableOpacity>
 
           {/* Trim button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={toggleTrimMode}
             activeOpacity={0.8}
             style={{
               width: 56,
               height: 56,
               borderRadius: 28,
-              backgroundColor: showTrimMode ? theme.colors.tint : 'rgba(0,0,0,0.6)',
+              backgroundColor: 'rgba(0,0,0,0.6)',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 16
             }}
           >
-            <MaterialIcons 
-              name="content-cut" 
-              size={24} 
-              color={showTrimMode ? 'white' : 'rgba(255,255,255,0.8)'} 
+            <MaterialIcons
+              name="content-cut"
+              size={24}
+              color={showTrimMode ? theme.colors.tint : 'rgba(255,255,255,0.8)'}
             />
           </TouchableOpacity>
-          
+
           {/* Speed control button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={onToggleSpeedModal}
             activeOpacity={0.8}
             style={{
@@ -1087,11 +1117,11 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               marginBottom: 16
             }}
           >
-            <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
+            <Text style={{ color: playbackSpeed !== 1.0 ? theme.colors.tint : 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
           </TouchableOpacity>
-          
+
           {/* See Steps / Steps List button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={onBreakdown as any}
             activeOpacity={0.8}
             disabled={loadingBreakdown}
@@ -1102,35 +1132,35 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               paddingVertical: 10,
               paddingHorizontal: 6,
               borderRadius: 28,
-              backgroundColor: loadingBreakdown ? theme.colors.tint : (breakdownData ? theme.colors.tint : 'rgba(0,0,0,0.6)'),
+              backgroundColor: 'rgba(0,0,0,0.6)',
             }}
           >
             {loadingBreakdown ? (
               <>
-                <ActivityIndicator size="small" color="white" />
-                <Text style={{ 
-                  color: "white", 
-                  fontSize: 9, 
-                  fontWeight: '600', 
-                  marginTop: 2 
+                <ActivityIndicator size="small" color={theme.colors.tint} />
+                <Text style={{
+                  color: theme.colors.tint,
+                  fontSize: 9,
+                  fontWeight: '600',
+                  marginTop: 2
                 }}>
                   Loading
                 </Text>
               </>
             ) : (
               <>
-                <MaterialIcons 
-                  name={breakdownData ? "format-list-numbered" : "auto-stories"} 
-                  size={20} 
-                  color={breakdownData ? "white" : "rgba(255,255,255,0.8)"} 
+                <MaterialIcons
+                  name="format-list-numbered"
+                  size={20}
+                  color={breakdownData ? theme.colors.tint : "rgba(255,255,255,0.8)"}
                 />
-                <Text style={{ 
-                  color: breakdownData ? "white" : "rgba(255,255,255,0.8)", 
-                  fontSize: 9, 
-                  fontWeight: '600', 
-                  marginTop: 2 
+                <Text style={{
+                  color: breakdownData ? theme.colors.tint : "rgba(255,255,255,0.8)",
+                  fontSize: 9,
+                  fontWeight: '600',
+                  marginTop: 2
                 }}>
-                  {breakdownData ? 'List' : 'Steps'}
+                  Steps
                 </Text>
               </>
             )}
@@ -1140,29 +1170,31 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice Mode Video Controls and Progress Bar */}
       {practiceOn && videoDuration > 0 && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 60 }}>
-          {/* Video Time Display */}
-          <View style={{ 
-            flexDirection: 'row', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            marginBottom: 52,
-            backgroundColor: 'rgba(0,0,0,0.6)',
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            borderRadius: 20,
-            alignSelf: 'center'
-          }}>
-            <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-              {formatTime(currentTime)}
-            </Text>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
-              /
-            </Text>
-            <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
-              {formatTime(videoDuration)}
-            </Text>
-          </View>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 120 }}>
+          {/* Video Time Display - only shown when actively seeking */}
+          {isSeeking && (
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 52,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 20,
+              alignSelf: 'center'
+            }}>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(currentTime)}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
+                /
+              </Text>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(videoDuration)}
+              </Text>
+            </View>
+          )}
 
           {/* Show normal progress bar when not in trim mode */}
           {!showTrimMode && (
@@ -1182,63 +1214,34 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             </View>
           )}
 
+          {/* Trim Time Display - shown when in trim mode */}
+          {showTrimMode && (
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 52,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 20,
+              alignSelf: 'center'
+            }}>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(loopStartTime)}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginHorizontal: 4 }}>
+                -
+              </Text>
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>
+                {formatTime(loopEndTime)}
+              </Text>
+            </View>
+          )}
+
           {/* Professional Trim Handles - shown when in trim mode */}
           {showTrimMode && (
             <View style={{ bottom: 44 }}>
-              {/* Trim Controls Header */}
-              <View style={{ 
-                flexDirection: 'row', 
-                alignItems: 'center', 
-                justifyContent: 'space-between',
-                marginBottom: 16
-              }}>
-                <View style={{ alignItems: 'center' }}>
-                  <TouchableOpacity 
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 24,
-                      backgroundColor: isLooping ? theme.colors.tint : 'rgba(0,0,0,0.6)',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                    onPress={toggleLoop}
-                  >
-                    <MaterialIcons 
-                      name="repeat" 
-                      size={24} 
-                      color={isLooping ? 'white' : 'rgba(255,255,255,0.7)'} 
-                    />
-                  </TouchableOpacity>
-                  <Text style={{ 
-                    color: isLooping ? theme.colors.tint : 'rgba(255,255,255,0.7)', 
-                    fontSize: 10, 
-                    fontWeight: '600',
-                    marginTop: 4
-                  }}>
-                    Loop
-                  </Text>
-                </View>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>
-                    {formatTime(loopStartTime)} - {formatTime(loopEndTime)}
-                  </Text>
-                </View>
-
-                <TouchableOpacity 
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(0,0,0,0.6)',
-                  }}
-                  onPress={toggleTrimMode}
-                >
-                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>Done</Text>
-                </TouchableOpacity>
-              </View>
-
               {/* Professional Trim Timeline */}
               <View style={{ height: 40, justifyContent: 'center' }}>
                 {/* Main timeline background */}
@@ -1312,7 +1315,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                     <Text style={{
                       position: 'absolute',
                       top: -18,
-                      fontSize: 10,
+                      fontSize: 9,
                       color: 'white',
                       fontWeight: '600'
                     }}>
@@ -1357,7 +1360,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                     <Text style={{
                       position: 'absolute',
                       top: -18,
-                      fontSize: 10,
+                      fontSize: 9,
                       color: 'white',
                       fontWeight: '600'
                     }}>
@@ -1366,133 +1369,100 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   </View>
                 </PanGestureHandler>
               </View>
-
-              {/* Loop Status */}
-              {isLooping && (
-                <View style={{ 
-                  backgroundColor: 'rgba(0,0,0,0.8)', 
-                  paddingHorizontal: 12, 
-                  paddingVertical: 6, 
-                  borderRadius: 12,
-                  alignSelf: 'center',
-                  marginTop: 12
-                }}>
-                  <Text style={{ color: theme.colors.tint, fontSize: 12, fontWeight: '600' }}>
-                    🔄 Looping Trimmed Section
-                  </Text>
-                </View>
-              )}
             </View>
           )}
         </View>
       )}
 
-      {/* Bottom action CTAs: Practice (toggle) and Dance */}
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {/* Practice pill + Switch component */}
-        <View style={{ 
-          flexDirection: 'row', 
-          alignItems: 'center', 
-          paddingHorizontal: 16, 
-          paddingVertical: 10, 
-          borderRadius: 14, 
-          overflow: 'hidden',
-          borderWidth: Platform.OS === 'ios' ? 0 : 1,
-          borderColor: 'rgba(255,255,255,0.1)',
-        }}>
-          {Platform.OS === 'ios' ? (
-            <BlurView
-              tint={theme.dark ? "dark" : "light"}
-              intensity={theme.dark ? 30 : 40}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-          ) : (
-            <View style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
-            }} />
-          )}
-          <MaterialIcons name="build" size={18} color='white' style={{ marginRight: 8 }} />
-          <Text style={{ color: 'white', fontWeight: '700', marginRight: 10 }}>Practice</Text>
-          <Switch
-            value={practiceOn}
-            onValueChange={onPracticeToggle}
-            inputOuterStyle={{ width: 56, height: 32, borderRadius: 16 }}
-            inputInnerStyle={{ paddingLeft: 4, paddingRight: 4 }}
-            inputDetailStyle={{ width: 24, height: 24, borderRadius: 12 }}
-          />
+      {/* Bottom action CTAs: Learn button and Dance button */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* Learn button - Primary action */}
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={onPracticeToggle}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.8)',
+            }}
+          >
+            <MaterialIcons name="build" size={20} color={theme.colors.palette.neutral100} style={{ marginRight: 8 }} />
+            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Learn</Text>
+          </TouchableOpacity>
+
+          {/* Spacer */}
+          <View style={{ width: 12 }} />
+
+          {/* Dance button - Secondary action */}
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              // Check guest restrictions first
+              if (handleGuestRestriction()) return
+
+              // Show recording overlay instead of navigating
+              console.log('🎬 Opening recording overlay')
+              setShowRecordingOverlay(true)
+            }}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              flexDirection: 'row',
+              gap: 8,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.1)',
+            }}
+          >
+            <MaterialIcons name="videocam" size={20} color='white' />
+            <Text style={{ color: 'white', fontWeight: '800' }}>Dance</Text>
+          </TouchableOpacity>
         </View>
+      )}
 
-        {/* Spacer */}
-        <View style={{ width: 12 }} />
+      {/* Dance button - shown when in practice mode */}
+      {practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94 }}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              // Check guest restrictions first
+              if (handleGuestRestriction()) return
 
-        {/* Dance primary button */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={() => {
-            // Check guest restrictions first
-            if (handleGuestRestriction()) return
-            
-            // Show recording overlay instead of navigating
-            console.log('🎬 Opening recording overlay')
-            setShowRecordingOverlay(true)
-          }}
-          style={{
-            flexGrow: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 18,
-            borderRadius: 16,
-            overflow: 'hidden',
-            flexDirection: 'row',
-            gap: 8,
-            borderWidth: Platform.OS === 'ios' ? 0 : 1,
-            borderColor: 'rgba(255,255,255,0.1)',
-          }}
-        >
-          {Platform.OS === 'ios' ? (
-            <BlurView
-              tint={theme.dark ? "dark" : "light"}
-              intensity={theme.dark ? 30 : 40}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-          ) : (
-            <View style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: theme.dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
-            }} />
-          )}
-          <MaterialIcons name="videocam" size={20} color='white' />
-          <Text style={{ color: 'white', fontWeight: '800' }}>
-            {practiceOn && showTrimMode ? 'Record & Compare' : 'Dance'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+              // Show recording overlay instead of navigating
+              console.log('🎬 Opening recording overlay')
+              setShowRecordingOverlay(true)
+            }}
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 15,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.8)',
+              flexDirection: 'row',
+              gap: 8,
+            }}
+          >
+            <MaterialIcons name="videocam" size={20} color={theme.colors.palette.neutral100} />
+            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>
+              {showTrimMode ? 'Record & Compare' : 'Dance'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
 
       {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 96 }}>
+        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             {item.user?.avatar ? (
               <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />

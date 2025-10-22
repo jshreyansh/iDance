@@ -1310,9 +1310,6 @@ export function AppLearningPlaygroundScreen() {
             </Animated.View>
           </GestureHandlerRootView>
         </Modal>
-
-        {/* Voice AI Button */}
-        <VoiceButton position="top-right" />
       </Screen>
     )
   }
