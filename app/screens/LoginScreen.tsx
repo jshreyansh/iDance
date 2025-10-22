@@ -342,14 +342,14 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
           </View>
 
           {/* Guest Access Button */}
-          <Button
+          {/* <Button
             testID="guest-login-button"
             text="Skip and Continue as Guest"
             style={themed($guestButton)}
             textStyle={themed($guestButtonText)}
             preset="default"
             onPress={handleGuestLogin}
-          />
+          /> */}
 
           {/* Development/Testing Section */}
           {/* {__DEV__ && (

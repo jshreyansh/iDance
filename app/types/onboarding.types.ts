@@ -24,6 +24,7 @@ export type ComfortLevelType =
   | 'know_few_steps'
   | 'follow_choreos'
   | 'intermediate'
+    
 
 export type MusicGenreType = 
   | 'bollywood'

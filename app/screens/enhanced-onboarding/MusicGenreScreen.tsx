@@ -67,7 +67,7 @@ export function MusicGenreScreen({
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
-          Tell us your favourite dance styles?
+          Which all dance styles would you like to learn?
         </Text>
         <Text 
           size="xxs" 

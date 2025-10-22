@@ -161,6 +161,23 @@ export const comfortLevelOptions: OnboardingOption[] = [
     description: 'Experienced and looking to grow',
     color: '#EF4444'
   }
+  ,
+  {
+    id: 'Professional Dancer',
+    label: 'Professional Dancer',
+    icon: 'auto-awesome',
+    description: 'Experienced and looking to grow',
+    color: '#EF4444'
+  }
+  ,
+  {
+    id: 'OG',
+    label: 'OG',
+    icon: 'music-note',
+    description: 'Experienced and looking to grow',
+    color: '#EF4444'
+  }
+
 ]
 
 // Music genre options
@@ -168,42 +185,79 @@ export const musicGenreOptions: OnboardingOption[] = [
   {
     id: 'bollywood',
     label: 'Bollywood',
-    icon: 'spa',
+    icon: 'music-note',
     description: 'Vibrant Indian cinema beats',
     color: '#F59E0B'
   },
   {
+    id: 'party_hop',
+    label: 'Party Moves',
+    icon: 'music-note',
+    description: 'Urban street style rhythms',
+    color: '#EF4444'
+  },
+  {
+    id: 'trendy',
+    label: 'Trendy Steps',
+    icon: 'music-note',
+    description: 'Korean pop choreography',
+    color: '#06B6D4'
+  },
+  {
     id: 'hip_hop',
     label: 'Hip-Hop',
-    icon: 'mic',
+    icon: 'music-note',
     description: 'Urban street style rhythms',
     color: '#EF4444'
   },
   {
     id: 'house',
     label: 'House',
-    icon: 'home',
+    icon: 'music-note',
     description: 'Electronic four-on-the-floor',
     color: '#8B5CF6'
   },
   {
     id: 'afro',
     label: 'Afro',
-    icon: 'public',
+    icon: 'music-note',
     description: 'African cultural rhythms',
     color: '#10B981'
   },
+  
+  {
+    id: 'contemprory',
+    label: 'Contemprory',
+    icon: 'music-note',
+    description: 'Korean pop choreography',
+    color: '#06B6D4'
+  },
+  {
+    id: 'ballet',
+    label: 'Ballet',
+    icon: 'music-note',
+    description: 'Korean pop choreography',
+    color: '#06B6D4'
+  },
+  {
+    id: 'classical',
+    label: 'Indian Classical',
+    icon: 'music-note',
+    description: 'Korean pop choreography',
+    color: '#06B6D4'
+  },
+
   {
     id: 'latin',
     label: 'Latin',
-    icon: 'directions-run',
+    icon: 'music-note',
     description: 'Salsa, bachata, reggaeton',
     color: '#EC4899'
   },
   {
     id: 'kpop',
     label: 'K-Pop',
-    icon: 'star',
+    icon: 'music-note',
     description: 'Korean pop choreography',
     color: '#06B6D4'
   },

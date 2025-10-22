@@ -93,7 +93,7 @@ export function Day1PlanScreen({
     } else if (hasFitnessGoal && hasHouse) {
       return "Let's sweat! These high-energy moves will get your heart pumping."
     } else {
-      return "Your personalized dance journey begins with these carefully selected moves!"
+      return "Your personalized dance journey begins , Learn 3 Moves Unlock 10 Choreographies"
     }
   }
 
@@ -201,7 +201,7 @@ export function Day1PlanScreen({
             }
           ]}>
             <View style={$choreoHeader}>
-              <Text size="xl">🔒</Text>
+              
               <Text 
                 size="md" 
                 weight="bold"
@@ -345,7 +345,7 @@ export function Day1PlanScreen({
             weight="bold" 
             style={[$sectionTitle, { color: colors.text }]}
           >
-            🎁 Unlocked Content
+             Unlocked Content
           </Text>
           <View style={$unlockedGrid}>
             {personalizedPlan.unlockedContent.map((item, index) => (
