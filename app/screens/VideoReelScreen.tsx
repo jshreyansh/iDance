@@ -516,7 +516,10 @@ export const VideoReelScreen = () => {
   // Cleanup effect to pause all videos when screen loses focus or unmounts
   useFocusEffect(
     useCallback(() => {
-      // Screen is focused - videos can play normally
+      // Screen is focused - resume videos
+      console.log('🎥 VideoReelScreen gained focus - resuming videos')
+      setPausedByUser(false)
+
       return () => {
         // Screen is losing focus - pause all videos
         setPausedByUser(true)
