@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react'
-import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator } from 'react-native'
+import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator, Animated } from 'react-native'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
@@ -53,6 +53,9 @@ export const VideoReelScreen = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [firstVideoReady, setFirstVideoReady] = useState(false)
+  const loadingOpacity = useRef(new Animated.Value(1)).current
+  const contentOpacity = useRef(new Animated.Value(0)).current
   const analysisMessages = [
     'Analyzing dance moves...',
     'Breaking down choreography...',
@@ -296,6 +299,83 @@ export const VideoReelScreen = () => {
       }
     }
   }, [currentIndex, items.length, isUserContentMode, feedLoadingMore, feedHasMore, loadMorePosts])
+
+  // Reset firstVideoReady when items change
+  useEffect(() => {
+    if (items.length === 0) {
+      setFirstVideoReady(false)
+      loadingOpacity.setValue(1)
+      contentOpacity.setValue(0)
+    }
+  }, [items])
+
+  // Animate transition when first video is ready
+  useEffect(() => {
+    if (firstVideoReady) {
+      // Fade out loading overlay
+      Animated.timing(loadingOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true
+      }).start()
+
+      // Fade in content
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true
+      }).start()
+    }
+  }, [firstVideoReady])
+
+  // Preload initial videos in the background for smoother playback
+  useEffect(() => {
+    if (items.length === 0) {
+      return
+    }
+
+    const preloadInitialVideos = async () => {
+      console.log('📦 Starting background video preload...')
+
+      // Preload first 3 videos (or less if fewer items available)
+      const videosToPreload = Math.min(3, items.length)
+
+      for (let i = 0; i < videosToPreload; i++) {
+        const video = items[i]
+        if (video?.videoUrl) {
+          // Preload each video in sequence with timeout
+          try {
+            const controller = new AbortController()
+            const timeoutId = setTimeout(() => controller.abort(), 5000) // 5 second timeout per video
+
+            const response = await fetch(video.videoUrl, {
+              method: 'GET',
+              headers: {
+                'Range': 'bytes=0-1048575', // Preload first 1MB for better initial buffering
+              },
+              signal: controller.signal
+            })
+
+            clearTimeout(timeoutId)
+
+            // Actually consume the response body to trigger download and caching
+            if (response.ok) {
+              await response.blob()
+              console.log(`✅ Preloaded video ${i + 1}/${videosToPreload}`)
+            }
+          } catch (error: any) {
+            console.log(`⚠️ Failed to preload video ${i + 1}:`, error.message)
+            // Continue to next video even if one fails
+          }
+        }
+      }
+
+      console.log('✅ Background video preload complete')
+    }
+
+    // Start preloading in background without blocking UI
+    preloadInitialVideos()
+  }, [items])
 
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), [])
 
@@ -611,6 +691,11 @@ export const VideoReelScreen = () => {
         // Initialize trim range when video loads
         setLoopStartTime(0)
         setLoopEndTime(data.duration)
+        // Mark first video as ready when it loads
+        if (!firstVideoReady && index === 0) {
+          console.log('✅ First video loaded and ready')
+          setFirstVideoReady(true)
+        }
       }}
       onSeek={onSeek}
       onSeekStart={onSeekStart}
@@ -713,7 +798,7 @@ export const VideoReelScreen = () => {
       theme={theme}
       fromScreen={fromScreen}
     />
-  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen])
+  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady])
 
   // Generate random "tried this" count for current video
   const triedThisCount = useMemo(() => {
@@ -722,12 +807,15 @@ export const VideoReelScreen = () => {
     return Math.floor(Math.random() * 1000)
   }, [currentIndex, items])
 
+  // Show loading screen while fetching feed OR waiting for first video
+  const isLoading = (!isUserContentMode && feedInitialLoading) || !firstVideoReady
+
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
-      
-      {/* Floating "X tried this" Indicator - only show when practice mode is OFF and not from LearnDanceFromVideos */}
-      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && (
+
+      {/* Floating "X tried this" Indicator - only show when not loading */}
+      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && !isLoading && (
         <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
           <BlurView
             intensity={30}
@@ -752,8 +840,8 @@ export const VideoReelScreen = () => {
         </View>
       )}
 
-      {/* Floating Back Button */}
-      {(fromScreen || practiceOn) && (
+      {/* Floating Back Button - only show when not loading */}
+      {(fromScreen || practiceOn) && !isLoading && (
         <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
           <TouchableOpacity
             onPress={() => {
@@ -792,11 +880,11 @@ export const VideoReelScreen = () => {
         onViewableItemsChanged={onViewableItemsChanged.current}
         viewabilityConfig={viewConfig}
         getItemLayout={getItemLayout}
-        removeClippedSubviews
-        windowSize={3}
-        maxToRenderPerBatch={3}
-        initialNumToRender={2}
-        initialScrollIndex={currentIndex}
+        removeClippedSubviews={false}
+        windowSize={5}
+        maxToRenderPerBatch={2}
+        initialNumToRender={3}
+        initialScrollIndex={currentIndex > 0 ? currentIndex : undefined}
       />
       
       {/* Steps List Modal */}
@@ -848,6 +936,27 @@ export const VideoReelScreen = () => {
           setShowRecordingOverlay(false)
         }}
       />
+
+      {/* Loading overlay - animated fade out when ready */}
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'black',
+          justifyContent: 'center',
+          alignItems: 'center',
+          opacity: loadingOpacity
+        }}
+        pointerEvents={isLoading ? 'auto' : 'none'}
+      >
+        <ActivityIndicator size="large" color={theme.colors.tint} />
+        <Text style={{ color: 'white', marginTop: 16, fontSize: 16, fontWeight: '600' }}>
+          Loading trending moves...
+        </Text>
+      </Animated.View>
     </View>
   )
 }
