@@ -206,13 +206,6 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 }]
               }
             ]}>
-              <Image 
-                source={{ uri: 'https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png' }}
-                style={themed($logoImage)}
-                resizeMode="contain"
-              />
-              
-              
               <Text text="Dance Buddy" preset="subheading" style={themed($logoText)} />
             </Animated.View>
               <View style={themed($headerButtons)}>
@@ -254,11 +247,6 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 }]
               }
             ]}>
-              <Image 
-                source={{ uri: 'https://idanceshreyansh.s3.ap-south-1.amazonaws.com/assetstemp/logo.png' }}
-                style={themed($logoImage)}
-                resizeMode="contain"
-              />
               <Text text="Dance Buddy" preset="heading" style={themed($logoText)} />
             </Animated.View>
             <View style={themed($headerButtons)}>
@@ -383,7 +371,7 @@ const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
   opacity: 0.25,
 })
 const $header: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  backgroundColor: 'transparent',
+  backgroundColor: colors.background,
   position: 'absolute',
   top: 0,
   left: 0,
@@ -402,15 +390,15 @@ const $headerBlur: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $headerContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   justifyContent: 'space-between',
-  alignItems: 'center',
-  paddingHorizontal: Platform.OS === 'web' ? spacing.md : spacing.sm,
+  paddingHorizontal: Platform.OS === 'web' ? spacing.lg : spacing.md,
+  alignItems: 'flex-start',
   paddingTop: Platform.OS === 'web' ? spacing.sm : spacing.xs,
   minHeight: Platform.OS === 'web' ? 60 : 50,
 })
 
 const $logoSection: ThemedStyle<ViewStyle> = () => ({
   flexDirection: 'row',
-  alignItems: 'center',
+  alignItems: 'flex-start'
 })
 
 const $logoImage: ThemedStyle<ImageStyle> = () => ({

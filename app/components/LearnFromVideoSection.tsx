@@ -608,6 +608,7 @@ const $pillText: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
   fontWeight: '700',
   letterSpacing: 1,
   color: colors.tint,
+  textAlign: 'center',
 })
 
 const $heroMainTitle: ThemedStyle<TextStyle> = ({ colors, spacing, typography }) => ({
