@@ -1,18 +1,13 @@
 import { FC, useEffect, useRef } from "react"
 import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions, Image, ImageStyle, Animated } from "react-native"
-import { MaterialIcons } from '@expo/vector-icons'
 import { BlurView } from 'expo-blur'
 import { Video, ResizeMode } from 'expo-av'
 
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { HowItWorksSection } from "@/components/HowItWorksSection"
-import { AdvancedMovementIntelligence } from "@/components/AdvancedMovementIntelligence"
 import { LearnFromVideoSection } from "@/components/LearnFromVideoSection"
-import { PerfectForEveryMovementSection } from "@/components/PerfectForEveryMovementSection"
-import { JoinMovementRevolutionSection } from "@/components/JoinMovementRevolutionSection"
 import { Footer } from "@/components/Footer"
-import { YouTubeVideo } from "@/components/YouTubeVideo"
 import { useAppTheme } from "@/theme/context"
 import type { ThemedStyle } from "@/theme/types"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
@@ -143,46 +138,17 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
       {/* Full-screen Spline embedding */}
       <View style={themed($backgroundLayer)} pointerEvents="none">
         {/* Spline 3D Design */}
-        {/* <iframe 
-          src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/' 
-          frameBorder='0' 
-          width='100%' 
+        <iframe
+          src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/'
+          width='100%'
           height='100%'
           style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
             border: 'none',
             zIndex: 1,
           }}
-        /> */}
-        
-        {/* Commented out video backgrounds for reference */}
-        
-        {/* <Video
-          source={{ uri: BACKGROUND_VIDEO_URL }}
-          style={themed($backgroundVideo)}
-          resizeMode={ResizeMode.CONTAIN}
-          shouldPlay
-          isLooping
-          isMuted
-          shouldCorrectPitch={true}
-        /> */}
-        
-        <Video
-          source={{ uri: OVERLAY_VIDEO_URL }}
-          style={themed($overlayVideo)}
-          resizeMode={ResizeMode.CONTAIN}
-          shouldPlay
-          isMuted
-          shouldCorrectPitch={true}
         />
-       
-        
-        <View style={themed($backgroundOverlay)} />
       </View>
+
       {/* Header */}
       <Animated.View style={[
         themed($header),
@@ -212,7 +178,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 <Animated.View style={{
                   transform: [{ scale: scaleAnim }]
                 }}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={themed($headerButton)}
                     onPress={goToLogin}
                     activeOpacity={0.7}
@@ -223,7 +189,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 <Animated.View style={{
                   transform: [{ scale: scaleAnim }]
                 }}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={themed($headerSignUpButton)}
                     onPress={goToLogin}
                     activeOpacity={0.8}
@@ -253,7 +219,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               <Animated.View style={{
                 transform: [{ scale: scaleAnim }]
                }}>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={themed($headerSignUpButton)}
                   onPress={goToLogin}
                   activeOpacity={0.8}
@@ -264,7 +230,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
               <Animated.View style={{
                 transform: [{ scale: scaleAnim }]
               }}>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={themed($headerButton)}
                   onPress={goToSignUp}
                   activeOpacity={0.7}
@@ -272,13 +238,13 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                   <Text text="Sign Up" style={themed($headerButtonText)} />
                 </TouchableOpacity>
               </Animated.View>
-              
+
             </View>
           </View>
         )}
       </Animated.View>
 
-      <ScrollView 
+      <ScrollView
         style={themed($scrollView)}
         contentContainerStyle={themed($scrollContent)}
         showsVerticalScrollIndicator={false}
@@ -288,11 +254,12 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
 
         {/* How It Works Section */}
         <HowItWorksSection />
-
-        {/* Footer */}
-        <Footer />
-
       </ScrollView>
+
+      {/* Footer */}
+      <View style={themed($footerContainer)}>
+        <Footer />
+      </View>
     </Screen>
   )
 }
@@ -301,9 +268,15 @@ const $scrollView: ThemedStyle<ViewStyle> = () => ({
   flex: 1,
 })
 
+const $footerContainer: ThemedStyle<ViewStyle> = () => ({
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+})
+
 const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingBottom: spacing.xl,
-  paddingTop: Platform.OS === 'web' ? 120 : 80, // Platform-specific padding for header height
   minHeight: Dimensions.get('window').height, // Ensure full viewport height
 })
 
@@ -372,10 +345,6 @@ const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
 })
 const $header: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   backgroundColor: colors.background,
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
   zIndex: 100,
   paddingTop: Platform.OS === 'web' ? spacing.md : spacing.sm,
   paddingBottom: Platform.OS === 'web' ? spacing.sm : spacing.xs,
@@ -565,5 +534,3 @@ const $mobileYoutubeVideoContainer: ThemedStyle<ViewStyle> = () => ({
 const $sectionSpacing: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   height: spacing.xxl,
 })
-
- 

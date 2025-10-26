@@ -89,28 +89,32 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
         ]}>
           {/* Copyright */}
           <Text text="© 2025 Dance Buddy. All rights reserved." style={themed($copyrightText)} />
-          
-          {/* Policy Links */}
-          <View style={[
-            themed($policyLinks),
-            isDesktop ? themed($policyLinksDesktop) : themed($policyLinksMobile)
-          ]}>
-            <TouchableOpacity style={themed($policyLink)}>
-              <Text text="Privacy Policy" style={themed($policyLinkText)} />
-            </TouchableOpacity>
-            <TouchableOpacity style={themed($policyLink)}>
-              <Text text="Terms of Service" style={themed($policyLinkText)} />
-            </TouchableOpacity>
-            <TouchableOpacity style={themed($policyLink)}>
-              <Text text="Cookie Policy" style={themed($policyLinkText)} />
-            </TouchableOpacity>
-          </View>
-          
-          {/* Powered by AI */}
-          <View style={themed($poweredBySection)}>
-            <Text text="Powered by Rhythm and AI" style={themed($poweredByText)} />
-            <View style={themed($statusDot)} />
-          </View>
+
+          {/* Policy Links - Desktop only */}
+          {isDesktop && (
+            <View style={[
+              themed($policyLinks),
+              themed($policyLinksDesktop)
+            ]}>
+              <TouchableOpacity style={themed($policyLink)}>
+                <Text text="Privacy Policy" style={themed($policyLinkText)} />
+              </TouchableOpacity>
+              <TouchableOpacity style={themed($policyLink)}>
+                <Text text="Terms of Service" style={themed($policyLinkText)} />
+              </TouchableOpacity>
+              <TouchableOpacity style={themed($policyLink)}>
+                <Text text="Cookie Policy" style={themed($policyLinkText)} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Powered by AI - Desktop only */}
+          {isDesktop && (
+            <View style={themed($poweredBySection)}>
+              <Text text="Powered by Rhythm and AI" style={themed($poweredByText)} />
+              <View style={themed($statusDot)} />
+            </View>
+          )}
         </View>
       </View>
     </View>
