@@ -521,21 +521,28 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             <View style={themed($heroCTASection)}>
               {/* Get Started / Download App Button */}
               <TouchableOpacity
-                style={[themed($loginButton), { backgroundColor: theme.colors.tint }]}
+                style={[themed($getStartedButton), { backgroundColor: theme.colors.tint }]}
                 onPress={() => {
                   if (Platform.OS === 'ios') {
                     // Open App Store on iOS
                     Linking.openURL('https://apps.apple.com/us/app/dance-buddy-learn-any-dance/id6752668955')
                   } else {
                     // Navigate to login screen on web/other platforms
-                    console.log('🔘 Login button pressed!')
+                    console.log('🔘 Get Started button pressed!')
                     ;(navigation as any).navigate('Login')
                   }
                 }}
               >
-                <Text style={[themed($loginButtonText), { color: theme.colors.palette.neutral100 }]}>
-                  {Platform.OS === 'ios' ? 'Download the App Now' : 'Get Started'}
-                </Text>
+                <View style={themed($getStartedButtonContent)}>
+                  <MaterialIcons
+                    name={Platform.OS === 'ios' ? 'file-download' : 'play-arrow'}
+                    size={20}
+                    color={theme.colors.palette.neutral100}
+                  />
+                  <Text style={[themed($getStartedButtonText), { color: theme.colors.palette.neutral100 }]}>
+                    {Platform.OS === 'ios' ? 'Download the App Now' : 'Get Started'}
+                  </Text>
+                </View>
               </TouchableOpacity>
 
               {/* Live Dancers Count Badge */}
@@ -670,7 +677,7 @@ const $heroCTASection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   gap: spacing.xs,
 })
 
-const $loginButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $getStartedButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.xxl,
   paddingVertical: spacing.md,
   borderRadius: 999,
@@ -681,7 +688,13 @@ const $loginButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   justifyContent: 'center',
 })
 
-const $loginButtonText: ThemedStyle<TextStyle> = ({ typography }) => ({
+const $getStartedButtonContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+})
+
+const $getStartedButtonText: ThemedStyle<TextStyle> = ({ typography }) => ({
   fontFamily: typography.primary.normal,
   fontSize: 16,
   fontWeight: '600',
