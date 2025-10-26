@@ -12,6 +12,7 @@ import {
   Modal,
   useWindowDimensions,
   Animated,
+  Linking,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -518,17 +519,22 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
 
             {/* CTA Section */}
             <View style={themed($heroCTASection)}>
-              {/* Get Started Button */}
+              {/* Get Started / Download App Button */}
               <TouchableOpacity
                 style={[themed($loginButton), { backgroundColor: theme.colors.tint }]}
                 onPress={() => {
-                  console.log('🔘 Login button pressed!')
-                  // Navigate to login screen
-                  ;(navigation as any).navigate('Login')
+                  if (Platform.OS === 'ios') {
+                    // Open App Store on iOS
+                    Linking.openURL('https://apps.apple.com/us/app/dance-buddy-learn-any-dance/id6752668955')
+                  } else {
+                    // Navigate to login screen on web/other platforms
+                    console.log('🔘 Login button pressed!')
+                    ;(navigation as any).navigate('Login')
+                  }
                 }}
               >
                 <Text style={[themed($loginButtonText), { color: theme.colors.palette.neutral100 }]}>
-                  Get Started
+                  {Platform.OS === 'ios' ? 'Download the App Now' : 'Get Started'}
                 </Text>
               </TouchableOpacity>
 
