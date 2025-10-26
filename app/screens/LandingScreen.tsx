@@ -1,4 +1,4 @@
-import { FC, useEffect, useRef } from "react"
+import { FC, useEffect, useRef, useState } from "react"
 import { TextStyle, View, ViewStyle, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Dimensions, Image, ImageStyle, Animated } from "react-native"
 import { BlurView } from 'expo-blur'
 import { Video, ResizeMode } from 'expo-av'
@@ -35,6 +35,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
     }
   }, [navigation])
 
+  // Spline loading state
+  const [splineLoaded, setSplineLoaded] = useState(false)
+  const splineFadeAnim = useRef(new Animated.Value(0)).current
+
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current
   const slideUpAnim = useRef(new Animated.Value(30)).current
@@ -44,6 +48,16 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
   const logoFloatAnim = useRef(new Animated.Value(0)).current
   const headerFadeAnim = useRef(new Animated.Value(0)).current
   const trustPulseAnim = useRef(new Animated.Value(1)).current
+
+  // Handle Spline iframe load
+  const handleSplineLoad = () => {
+    setSplineLoaded(true)
+    Animated.timing(splineFadeAnim, {
+      toValue: 1,
+      duration: 800,
+      useNativeDriver: true,
+    }).start()
+  }
 
     useEffect(() => {
     // Track page view for analytics
@@ -138,15 +152,23 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
       {/* Full-screen Spline embedding */}
       <View style={themed($backgroundLayer)} pointerEvents="none">
         {/* Spline 3D Design */}
-        <iframe
-          src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/'
-          width='100%'
-          height='100%'
-          style={{
-            border: 'none',
-            zIndex: 1,
-          }}
-        />
+        <Animated.View style={{
+          width: '100%',
+          height: '100%',
+          opacity: splineFadeAnim
+        }}>
+          <iframe
+            src='https://my.spline.design/dancingman-0MfIWVyyYikHH0ziU5OC7aqB/'
+            width='100%'
+            height='100%'
+            loading='eager'
+            onLoad={handleSplineLoad}
+            style={{
+              border: 'none',
+              zIndex: 1,
+            }}
+          />
+        </Animated.View>
       </View>
 
       {/* Header */}
