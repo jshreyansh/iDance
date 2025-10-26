@@ -28,28 +28,18 @@ interface HowItWorksSectionProps {
 const defaultSteps: StepData[] = [
   {
     number: 1,
-    title: "Upload or Record",
-    description: "Drop in any dance video (or film yourself) and boom — you’ve got a class!",
+    title: "Magic Dance Tools",
+    description: "Break down steps, slow down the tempo, mirror your view, and loop tricky sections.",
     icon: "camera-alt",
     gradientColors: ['#F43F5E', '#E91E63'] as [string, string],
     numberColor: '#F43F5E',
     iconColor: '#F43F5E',
-    highlights: ['any camera']
-  },
-  {
-    number: 2,
-    title: "Magic Dance Tools",
-    description: "Slow it down, flip it, loop it — and watch every tricky step turn easy.",
-    icon: "visibility",
-    gradientColors: ['#6366F1', '#8B5CF6'] as [string, string],
-    numberColor: '#6366F1',
-    iconColor: '#6366F1',
     highlights: ['99% accuracy']
   },
   {
-    number: 3,
+    number: 2,
     title: "Practice & Get Feedback",
-    description: "Dance along, get scores + tips, and see exactly where to fix your moves.",
+    description: "Dance along, get scores and tips on exactly how to improve your moves.",
     icon: "chat-bubble-outline",
     gradientColors: ['#F43F5E', '#EC4899'] as [string, string],
     numberColor: '#F43F5E',
@@ -57,20 +47,20 @@ const defaultSteps: StepData[] = [
     highlights: ['immediate corrections']
   },
   {
-    number: 4,
+    number: 3,
     title: "Join the Vibe",
     description: "Take on fun challenges, share your progress, and dance with people everywhere.",
     icon: "emoji-events",
-    gradientColors: ['#6366F1', '#F43F5E'] as [string, string],
-    numberColor: '#6366F1',
-    iconColor: '#6366F1',
+    gradientColors: ['#F43F5E', '#E91E63'] as [string, string],
+    numberColor: '#F43F5E',
+    iconColor: '#F43F5E',
     highlights: ['share your progress']
   }
 ]
 
 export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
   title = "How Dance Buddy Works",
-  description = "Learning dance shouldn’t feel like reading a manual — we keep it playful, easy, and exciting!",
+  description = "",
   steps = defaultSteps,
   style
 }) => {
@@ -99,17 +89,6 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
 
   return (
     <View style={[themed($container), style]}>
-      {/* Header Section */}
-      <View style={themed($headerSection)}>
-        <View style={themed($pillContainer)}>
-          <Text style={themed($pillText)}>HOW IT WORKS</Text>
-        </View>
-        <Text style={themed($titleText)}>{title}</Text>
-        <Text style={themed($descriptionText)}>
-          {renderHighlightedText(description, ['simple, manageable steps', 'real-time feedback'])}
-        </Text>
-      </View>
-
       {/* Steps Section */}
       <View style={[
         themed($stepsContainer),
@@ -128,14 +107,6 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
               end={{ x: 1, y: 1 }}
               style={themed($stepGradient)}
             />
-            
-            {/* Step Number */}
-            <View style={[
-              themed($stepNumber),
-              { backgroundColor: step.numberColor }
-            ]}>
-              <Text style={themed($stepNumberText)}>{step.number}</Text>
-            </View>
 
             {/* Step Content */}
             <View style={themed($stepContent)}>
@@ -227,7 +198,7 @@ const $stepsDesktop: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $stepsLargeDesktop: ThemedStyle<ViewStyle> = () => ({
-  gap: 16,
+  gap: 60,
 })
 
 const $stepsMobile: ThemedStyle<ViewStyle> = () => ({
@@ -248,14 +219,14 @@ const $stepCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   minHeight: 180,
   overflow: 'visible',
   flex: 1,
-  minWidth: 220,
-  maxWidth: 260,
+  minWidth: 260,
+  maxWidth: 320,
   alignSelf: 'stretch',
 })
 
 const $stepCardMobile: ThemedStyle<ViewStyle> = () => ({
   width: '100%',
-  maxWidth: 320,
+  maxWidth: '100%',
 })
 
 const $stepGradient: ThemedStyle<ViewStyle> = () => ({
@@ -292,7 +263,7 @@ const $stepNumberText: ThemedStyle<TextStyle> = ({ colors }) => ({
 })
 
 const $stepContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  alignItems: 'flex-start',
+  alignItems: 'center',
   paddingTop: spacing.md,
 })
 
@@ -309,11 +280,13 @@ const $stepTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   color: "#ffffff",
   fontSize: 18,
   fontWeight: 'bold',
-  marginBottom: spacing.xs,
+  marginBottom: spacing.sm,
+  textAlign: 'center',
 })
 
 const $stepDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.textDim,
   fontSize: 14,
   lineHeight: 20,
+  textAlign: 'center',
 }) 

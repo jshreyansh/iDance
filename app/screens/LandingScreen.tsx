@@ -295,177 +295,11 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         contentContainerStyle={themed($scrollContent)}
         showsVerticalScrollIndicator={false}
       >
-        <LearnFromVideoSection />
-        {/* Hero Section */}
-        <View style={[
-          themed($heroSection), 
-          isDesktop ? { 
-            flexDirection: 'row', 
-            alignItems: 'center', 
-            gap: 32,
-            paddingHorizontal: 64 // Large padding for desktop
-          } : {
-            paddingHorizontal: 16, // Small padding for mobile
-            // marginBottom: 16,
-            // marginTop: 16,
-          }
-        ]}>
-          <Animated.View style={[{ 
-            flex: isDesktop ? 1 : undefined, 
-            width: isDesktop ? '50%' : '100%',
-            alignItems: isDesktop ? 'flex-start' : 'flex-start',
-            justifyContent: 'center',
-            opacity: fadeAnim,
-            transform: [
-              { translateY: slideUpAnim },
-              { scale: scaleAnim }
-            ]
-          }]}>
-            <Text
-              testID="landing-heading"
-              style={[
-                themed($heroHeading),
-                isDesktop ? { fontSize: 48, lineHeight: 56, textAlign: 'left' } : { textAlign: 'left' ,marginBottom: 20}
-              ]}
-              text="See How Dance Buddy Works"
-              preset="heading"
-            />
-            <Text 
-              text="Watch our platform tour and discover how AI transforms dance learning"
-              preset="subheading" 
-              style={[
-                themed($heroSubheading),
-                isDesktop ? { fontSize: 24, lineHeight: 32, textAlign: 'left' } : {fontSize: 24, textAlign: 'left' }
-              ]}
-            />
-            <View style={{ 
-              flexDirection: isDesktop ? 'row' : 'column', 
-              gap: 12, 
-              marginTop: isDesktop ? 24 : 16,
-              alignItems: isDesktop ? 'flex-start' : 'flex-start',
-              justifyContent: isDesktop ? 'flex-start' : 'flex-start',
-              alignSelf: 'flex-start'
-            }}>
-              <Animated.View style={{
-                transform: [{ scale: scaleAnim }]
-              }}>
-                <TouchableOpacity 
-                  style={themed($primaryCta)} 
-                  onPress={goToLogin}
-                  activeOpacity={0.8}
-                >
-                  <Text style={themed($primaryCtaText)}>Log in</Text>
-                </TouchableOpacity>
-              </Animated.View>
-              <Animated.View style={{
-                transform: [{ scale: scaleAnim }]
-              }}>
-                {/* <TouchableOpacity 
-                  style={themed($secondaryCta)} 
-                  onPress={goToLogin}
-                  activeOpacity={0.8}
-                >
-                  <Text style={themed($secondaryCtaText)}>Try a demo</Text>
-                </TouchableOpacity> */}
-              </Animated.View>
-            </View>
-
-            {/* Trust strip */}
-            <Animated.View style={[
-              themed($trustStrip),
-              isDesktop ? { alignSelf: 'flex-start', maxWidth: '100%' } : { alignSelf: 'flex-start', maxWidth: '100%' },
-              {
-                transform: [{ scale: trustPulseAnim }]
-              }
-            ]}>
-              <Text style={[
-                themed($trustText),
-                isDesktop ? { textAlign: 'left' } : { textAlign: 'left' }
-              ]}>
-                2,000+ Active Dancers • Curated Dance Library 
-              </Text>
-            </Animated.View>
-          </Animated.View>
-
-          {/* Desktop Video Demo Section */}
-          {isDesktop && (
-            <Animated.View style={[
-              themed($videoSection),
-              {
-                opacity: imageFadeAnim,
-                transform: [{ scale: imageScaleAnim }]
-              }
-            ]}>
-              <View style={themed($youtubeVideoContainer)}>
-                <YouTubeVideo
-                  videoId="oyxYeYb-sQM"
-                  title="Dance Buddy Platform Tour"
-                  width="100%"
-                  height={560}
-                  showTitle={false}
-                />
-              </View>
-            </Animated.View>
-          )}
-        </View>
-
-        {/* Mobile Video Demo - appears after hero content */}
-        {!isDesktop && (
-          <Animated.View style={[
-            themed($mobileVideoSection),
-            {
-              opacity: imageFadeAnim,
-              transform: [{ scale: imageScaleAnim }]
-            }
-          ]}>
-            <View style={themed($mobileYoutubeVideoContainer)}>
-              <YouTubeVideo
-                videoId="oyxYeYb-sQM"
-                title="Dance Buddy Platform"
-                width="100%"
-                height={300}
-                showTitle={false}
-              />
-            </View>
-          </Animated.View>
-        )}
-       
-       
-
         {/* Learn from Video Section */}
-        
-        {/* Spacing between Hero and How It Works */}
-        <View style={themed($sectionSpacing)} />
-        <View style={themed($sectionSpacing)} />
+        <LearnFromVideoSection />
 
         {/* How It Works Section */}
         <HowItWorksSection />
-
-        {/* Spacing between How It Works and Advanced Movement Intelligence */}
-        <View style={themed($sectionSpacing)} />
-        <View style={themed($sectionSpacing)} />
-
-        {/* Advanced Movement Intelligence Section */}
-        <AdvancedMovementIntelligence />
-
-        {/* Spacing between Advanced Movement Intelligence and Learn from Video */}
-       
-
-        {/* Spacing between Learn from Video and Perfect for Every Movement */}
-        <View style={themed($sectionSpacing)} />
-        <View style={themed($sectionSpacing)} />
-
-        {/* Perfect for Every Movement Section */}
-        {/* <PerfectForEveryMovementSection /> */}
-
-        {/* Spacing between Perfect for Every Movement and Join Movement Revolution */}
-        <View style={themed($sectionSpacing)} />
-
-        {/* Join Movement Revolution Section */}
-        <JoinMovementRevolutionSection />
-
-        {/* Spacing between Join Movement Revolution and Footer */}
-        <View style={themed($sectionSpacing)} />
 
         {/* Footer */}
         <Footer />
@@ -589,7 +423,7 @@ const $logoText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   marginLeft: Platform.OS === 'web' ? spacing.xxxs : 0,
   color: "#ffffff",
   fontWeight: '600',
-  fontSize: Platform.OS === 'web' ? 24 : 20,
+  fontSize: Platform.OS === 'web' ? 30 : 20,
 })
 
 const $headerButtons: ThemedStyle<ViewStyle> = () => ({

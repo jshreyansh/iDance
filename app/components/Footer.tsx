@@ -81,118 +81,6 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
 
   return (
     <View style={[themed($container), style]}>
-      {/* Main Footer Content */}
-      <View style={[
-        themed($mainContent),
-        isDesktop ? themed($mainContentDesktop) : themed($mainContentMobile)
-      ]}>
-        {/* Company Section */}
-        <View style={themed($companySection)}>
-          <View style={themed($logoSection)}>
-            <Image 
-              source={{ uri: logoUrl }}
-              style={themed($logoImage)}
-              resizeMode="contain"
-            />
-            <Text text="Dance Buddy" style={themed($logoText)} />
-          </View>
-          
-          <Text 
-            text="Transform any device into your personal movement coach with AI-powered form analysis and real-time feedback."
-            style={themed($companyDescription)}
-          />
-          
-          {/* Social Media Icons */}
-          <View style={themed($socialIcons)}>
-            {socialLinks.map((social, index) => (
-              <TouchableOpacity
-                key={index}
-                style={themed($socialButton)}
-                onPress={social.onPress}
-              >
-                {social.iconSet === "FontAwesome" ? (
-                  <FontAwesome name={social.icon as any} size={20} color="#ffffff" />
-                ) : (
-                  <MaterialIcons name={social.icon as any} size={20} color="#ffffff" />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Platform Links */}
-        <View style={themed($linksSection)}>
-          <Text text="Platform" style={themed($sectionTitle)} />
-          {platformLinks.map((link, index) => (
-            <TouchableOpacity key={index} style={themed($linkItem)} onPress={link.onPress}>
-              <Text text={link.label} style={themed($linkText)} />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Resources Links */}
-        <View style={themed($linksSection)}>
-          <Text text="Resources" style={themed($sectionTitle)} />
-          {resourceLinks.map((link, index) => (
-            <TouchableOpacity key={index} style={themed($linkItem)} onPress={link.onPress}>
-              <Text text={link.label} style={themed($linkText)} />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Contact Section */}
-        <View style={themed($linksSection)}>
-          <Text text="Contact Us" style={themed($sectionTitle)} />
-          <TouchableOpacity 
-            style={themed($linkItem)} 
-            onPress={() => Linking.openURL("tel:+918770026706")}
-          >
-            <View style={themed($contactItem)}>
-              <MaterialIcons name="phone" size={16} color={theme.colors.textDim} />
-              <Text text="+91 8770026706" style={themed($linkText)} />
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={themed($linkItem)} 
-            onPress={() => Linking.openURL("mailto:ministryofdance101@gmail.com")}
-          >
-            <View style={themed($contactItem)}>
-              <MaterialIcons name="email" size={16} color={theme.colors.textDim} />
-              <Text text="ministryofdance101@gmail.com" style={themed($linkText)} />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Newsletter Section */}
-        <View style={themed($newsletterSection)}>
-          <Text text="Stay Updated" style={themed($sectionTitle)} />
-          <Text 
-            text="Get the latest updates on new features and movement tips."
-            style={themed($newsletterDescription)}
-          />
-          
-          <View style={themed($emailForm)}>
-            <TextInput
-              style={themed($emailInput)}
-              placeholder="Enter your email"
-              placeholderTextColor={theme.colors.textDim}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <TouchableOpacity style={themed($subscribeButton)} onPress={handleSubscribe}>
-              <Text text="Subscribe" style={themed($subscribeButtonText)} />
-            </TouchableOpacity>
-          </View>
-          
-          <Text 
-            text="By subscribing, you agree to receive updates from Dance Buddy. Unsubscribe anytime."
-            style={themed($disclaimerText)}
-          />
-        </View>
-      </View>
-
       {/* Bottom Bar */}
       <View style={themed($bottomBar)}>
         <View style={[
@@ -220,7 +108,7 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
           
           {/* Powered by AI */}
           <View style={themed($poweredBySection)}>
-            <Text text="Powered by Rhythm and Ai" style={themed($poweredByText)} />
+            <Text text="Powered by Rhythm and AI" style={themed($poweredByText)} />
             <View style={themed($statusDot)} />
           </View>
         </View>

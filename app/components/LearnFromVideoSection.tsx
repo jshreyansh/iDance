@@ -494,37 +494,32 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             themed($heroContentColumn),
             isDesktop ? { flex: 1, paddingRight: 48 } : { width: '100%', marginBottom: 32 }
           ]}>
+            {/* Pill Badge */}
             <View style={themed($pillContainer)}>
-              <Text style={themed($pillText)}>LEARN FROM VIDEOS</Text>
+              <Text style={themed($pillText)}>Your Personalized Dance Coach</Text>
             </View>
-            
+
             {/* Main Hero Title */}
-            <Text style={[
-              themed($heroMainTitle),
-              isDesktop ? { fontSize: 28, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
-            ]}>
-              Learn Dance From any video with your
-            </Text>
             <Text style={[
               themed($heroMainTitle),
               isDesktop ? { fontSize: 48, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
             ]}>
-              AI Dance Teacher
+              Learn and Master any Dance Move
             </Text>
-            
+
             {/* Hero Subtitle */}
             <Text style={[
               themed($heroSubtitle),
               isDesktop ? { fontSize: 24, lineHeight: 32 } : { fontSize: 20, lineHeight: 28 }
             ]}>
-              Use Magic Tools with Side by side recording and feedback to nail any choreography
+              Upload a dance video or share a link from social media to get started with personalized dance learning.
             </Text>
-            
+
 
             {/* CTA Section */}
             <View style={themed($heroCTASection)}>
-              {/* Login Button */}
-              <TouchableOpacity 
+              {/* Get Started Button */}
+              <TouchableOpacity
                 style={[themed($loginButton), { backgroundColor: theme.colors.tint }]}
                 onPress={() => {
                   console.log('🔘 Login button pressed!')
@@ -533,228 +528,28 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
                 }}
               >
                 <Text style={[themed($loginButtonText), { color: theme.colors.palette.neutral100 }]}>
-                  Log in
+                  Get Started
                 </Text>
               </TouchableOpacity>
 
-              {/* Live Dancers Count */}
+              {/* Live Dancers Count Badge */}
               <View style={themed($liveCountContainer)}>
                 <View style={themed($liveCountBadge)}>
-                  {/* Blinking Dot Animation - More Prominent */}
-                  <Animated.View 
+                  {/* Blinking Dot Animation */}
+                  <Animated.View
                     style={[
-                      themed($blinkingDot), 
-                      { 
+                      themed($blinkingDot),
+                      {
                         backgroundColor: theme.colors.tint,
-                        opacity: dotBlinkAnim 
+                        opacity: dotBlinkAnim
                       }
-                    ]} 
+                    ]}
                   />
-                  <Text style={[themed($liveCountText), { color: theme.colors.background }]}>
+
+                  <Text style={themed($liveCountText)}>
                     {liveCount} Dancers live right now • Join and jam
                   </Text>
                 </View>
-              </View>
-
-              {/* Concise Feature Summary */}
-              {/* <View style={themed($featureSummary)}>
-                <Text style={[themed($featureSummaryText), { color:  "#DCDCDC" }]}>
-                  Master any dance choreography or move with AI-powered step-by-step breakdowns and guidance
-                </Text>
-              </View> */}
-            </View>
-          </View>
-
-          {/* Right Column - Get Dance Breakdown Card */}
-          <View style={[
-            themed($breakdownColumn),
-            isDesktop ? { flex: 1, maxWidth: 500 } : { width: '100%' }
-          ]}>
-            {/* Video Input Card */}
-            <View style={[themed($inputCard), { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-              {/* Video Source Section */}
-              <View style={themed($videoSourceSection)}>
-                <View style={themed($videoSourceHeader)}>
-                  <View style={[themed($videoSourceIcon), { backgroundColor: theme.colors.tint + '20' }]}>
-                    <MaterialIcons name="play-arrow" size={16} color={theme.colors.tint} />
-                  </View>
-                  <Text style={[themed($videoSourceTitle), { color: theme.colors.text }]}>
-                    Video Source
-                  </Text>
-                </View>
-                <Text style={[themed($videoSourceSubtitle), { color: theme.colors.textDim }]}>
-                  Upload a file or enter a video URL
-                </Text>
-                
-                {/* Input Row */}
-                <View style={themed($inputRow)}>
-                  <View style={themed($urlInputContainer)}>
-                    <TextField
-                      placeholder="YouTube/Instagram Link"
-                      value={videoUrl}
-                      onChangeText={handleVideoUrlChange}
-                      containerStyle={themed($urlInputField)}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      keyboardType="url"
-                      autoComplete="url"
-                      textContentType="URL"
-                    />
-                  </View>
-                  
-                  <TouchableOpacity
-                    style={[themed($browseFilesButton), { backgroundColor: theme.colors.palette.neutral300 }]}
-                    onPress={handleVideoPicker}
-                    disabled={uploadingVideo}
-                  >
-                    <MaterialIcons name="file-upload" size={14} color="#fff" />
-                    <Text style={[themed($browseFilesText), { color: theme.colors.text }]}>
-                      Browse Files
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* File Upload Status */}
-                {uploadMode === 'file' && selectedVideo && (
-                  <View style={themed($fileStatusContainer)}>
-                    {uploadingVideo ? (
-                      <View style={themed($uploadProgressContainer)}>
-                        <View style={themed($fileStatusItem)}>
-                          <ActivityIndicator size="small" color={theme.colors.tint} />
-                          <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
-                            Uploading your video for analysis...
-                          </Text>
-                        </View>
-                        <View style={themed($progressBarContainer)}>
-                          <View style={[themed($progressBarBackground), { backgroundColor: theme.colors.palette.neutral300 }]}>
-                            <View 
-                              style={[
-                                themed($progressBarFill), 
-                                { 
-                                  width: `${uploadProgress}%`,
-                                  backgroundColor: theme.colors.tint
-                                }
-                              ]} 
-                            />
-                          </View>
-                          <Text style={[themed($progressText), { color: theme.colors.text }]}>
-                            {Math.round(uploadProgress)}%
-                          </Text>
-                        </View>
-                      </View>
-                    ) : uploadedVideoUrl ? (
-                      <View style={themed($fileStatusItem)}>
-                        <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} />
-                        <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
-                          Video uploaded successfully!
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={themed($fileStatusItem)}>
-                        <MaterialIcons name="videocam" size={16} color={theme.colors.textDim} />
-                        <Text style={[themed($fileStatusText), { color: theme.colors.textDim }]}>
-                          {selectedVideo.name} ({calculateFileSizeMB(selectedVideo.size)} MB)
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-
-              {/* Dance Breakdown Level Section */}
-              <View style={themed($difficultySection)}>
-                <Text style={[themed($difficultyLabel), { color: theme.colors.text }]}>
-                  Dance Breakdown Level
-                </Text>
-                <View style={themed($difficultyOptions)}>
-                  {[
-                    { value: "beginner", label: "Beginner" },
-                    { value: "moderate", label: "Moderate" },
-                    { value: "pro", label: "Pro" },
-                    { value: "og", label: "OG" }
-                  ].map((option) => (
-                    <TouchableOpacity
-                      key={option.value}
-                      style={[
-                        themed($difficultyChip),
-                        selectedDifficulty === option.value
-                          ? { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }
-                          : { backgroundColor: theme.colors.background, borderColor: theme.colors.border }
-                      ]}
-                      onPress={() => setSelectedDifficulty(option.value)}
-                    >
-                      <Text 
-                        style={[
-                          themed($difficultyChipText),
-                          selectedDifficulty === option.value
-                            ? { color: theme.colors.palette.neutral100 }
-                            : { color: theme.colors.text }
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* AI Assistance Section */}
-              <View style={themed($aiAssistanceSection)}>
-                <Text style={[themed($aiAssistanceLabel), { color: theme.colors.text }]}>
-                  AI Assistance
-                </Text>
-                <View style={themed($aiAssistanceOptions)}>
-                  {[
-                    { value: "choreography", label: "Choreography Breakdown", available: true, selected: true },
-                    { value: "steps", label: "Step Details", available: false, selected: false },
-                    { value: "instructor", label: "AI Instructor", available: false, selected: false }
-                  ].map((option, index) => (
-                    <TouchableOpacity
-                      key={option.value}
-                      style={[
-                        themed($aiAssistanceChip),
-                        option.selected && option.available
-                          ? { backgroundColor: theme.colors.tint + '20', borderColor: theme.colors.tint }
-                          : { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                        !option.available && { opacity: 0.6 }
-                      ]}
-                      disabled={!option.available}
-                    >
-                      <Text 
-                        style={[
-                          themed($aiAssistanceChipText),
-                          option.selected && option.available
-                            ? { color: theme.colors.tint }
-                            : { color: theme.colors.text }
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                      {!option.available && (
-                        <MaterialIcons name="lock" size={12} color={theme.colors.textDim} style={{ marginLeft: 4 }} />
-                      )}
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* CTA Button */}
-              <View style={themed($ctaContainer)}>
-                <Button 
-                  text={loading ? "Analyzing..." : "Get Dance Breakdown"}
-                  onPress={() => {
-                    console.log('🔘 Button pressed!')
-                    handleDanceStepsBreakdown()
-                  }}
-                  disabled={loading}
-                  style={[themed($ctaButton), { backgroundColor: theme.colors.tint }]}
-                  textStyle={[themed($ctaButtonText), { color: "white" }]}
-                  RightAccessory={loading ? () => (
-                    <ActivityIndicator size="small" color="white" style={{ marginLeft: 8 }} />
-                  ) : () => (
-                    <MaterialIcons name="arrow-forward" size={16} color="white" style={{ marginLeft: 8 }} />
-                  )}
-                />
               </View>
             </View>
           </View>
@@ -775,12 +570,14 @@ const $container: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $heroContainer: ThemedStyle<ViewStyle> = () => ({
   alignItems: 'center',
+  justifyContent: 'center',
   width: '100%',
 })
 
 const $heroDesktop: ThemedStyle<ViewStyle> = () => ({
   flexDirection: 'row',
-  alignItems: 'flex-start',
+  alignItems: 'center',
+  justifyContent: 'center',
   width: '100%',
 })
 
@@ -790,7 +587,7 @@ const $heroMobile: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $heroContentColumn: ThemedStyle<ViewStyle> = () => ({
-  alignItems: 'flex-start',
+  alignItems: 'center',
 })
 
 const $breakdownColumn: ThemedStyle<ViewStyle> = () => ({
@@ -805,25 +602,30 @@ const $pillContainer: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   marginBottom: spacing.lg,
 })
 
-const $pillText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 12,
+const $pillText: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
+  fontFamily: typography.primary.normal,
+  fontSize: 24,
   fontWeight: '700',
   letterSpacing: 1,
   color: colors.tint,
 })
 
-const $heroMainTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  fontWeight: '800',
-  textAlign: 'left',
+const $heroMainTitle: ThemedStyle<TextStyle> = ({ colors, spacing, typography }) => ({
+  fontFamily: typography.primary.normal,
+  fontWeight: 'bold',
+  textAlign: 'center',
   color: "#ffffff",
   marginBottom: spacing.sm,
+  letterSpacing: 0.5,
 })
 
-const $heroSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  textAlign: 'left',
-  color: "#ffffff",
+const $heroSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing, typography }) => ({
+  fontFamily: typography.primary.normal,
+  textAlign: 'center',
+  color: "#A0A0A0",
   marginBottom: spacing.lg,
   fontWeight: '400',
+  maxWidth: 700,
 })
 
 const $heroSecondaryTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
@@ -858,29 +660,34 @@ const $heroFeatureText: ThemedStyle<TextStyle> = ({ colors }) => ({
 })
 
 const $heroCTASection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  gap: spacing.lg,
+  gap: spacing.xs,
 })
 
 const $loginButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingHorizontal: spacing.lg,
-  paddingVertical: spacing.sm,
-  borderRadius: 8,
-  alignSelf: 'flex-start',
+  paddingHorizontal: spacing.xxl,
+  paddingVertical: spacing.md,
+  borderRadius: 999,
+  alignSelf: 'center',
+  width: '100%',
+  maxWidth: 600,
+  alignItems: 'center',
+  justifyContent: 'center',
 })
 
-const $loginButtonText: ThemedStyle<TextStyle> = () => ({
+const $loginButtonText: ThemedStyle<TextStyle> = ({ typography }) => ({
+  fontFamily: typography.primary.normal,
   fontSize: 16,
   fontWeight: '600',
 })
 
 const $liveCountContainer: ThemedStyle<ViewStyle> = () => ({
-  alignSelf: 'flex-start',
+  alignSelf: 'center',
 })
 
-const $liveCountBadge: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+const $liveCountBadge: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   alignItems: 'center',
-  backgroundColor: colors.palette.neutral700 + '80',
+  backgroundColor: 'transparent',
   paddingHorizontal: spacing.md,
   paddingVertical: spacing.xs,
   borderRadius: 20,
@@ -893,9 +700,11 @@ const $blinkingDot: ThemedStyle<ViewStyle> = () => ({
   borderRadius: 6,
 })
 
-const $liveCountText: ThemedStyle<TextStyle> = () => ({
+const $liveCountText: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
+  fontFamily: typography.primary.normal,
   fontSize: 14,
   fontWeight: '500',
+  color: colors.textDim,
 })
 
 const $featureSummary: ThemedStyle<ViewStyle> = ({ spacing }) => ({
