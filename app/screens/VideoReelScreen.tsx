@@ -310,7 +310,8 @@ export const VideoReelScreen = () => {
         }
         // Reset video progress for new video
         setCurrentTime(0)
-        setVideoDuration(0)
+        // Don't reset videoDuration - keep previous value until new video loads
+        // This prevents progress bar from disappearing during video transitions
         // Reset all practice mode settings to default when switching videos
         setPlaybackSpeed(1.0)
         setShowTrimMode(false)
