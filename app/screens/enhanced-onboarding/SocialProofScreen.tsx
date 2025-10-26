@@ -24,30 +24,30 @@ interface Testimonial {
 const testimonials: Testimonial[] = [
   {
     id: '1',
-    text: "Dancebuddy transformed my confidence completely! I went from being terrified to dance in public to performing at my friend's wedding. The AI feedback is incredibly helpful and the community is so supportive.",
-    author: "Sarah M.",
-    date: "March 15, 2025",
+    text: "didn’t think i’d get back into dancing tbh. but this app lowkey got me moving again. ai feedback actually makes sense lol not like random stuff. feels nice seeing lil improvement everyday.",
+    author: "Ananya - Bengaluru",
+    date: "Sept 15, 2025",
     rating: 5
   },
   {
     id: '2',
-    text: "As a complete beginner, I was amazed at how quickly I picked up the basics. The breakdown feature helped me learn complex moves step by step. Now I dance every day and feel amazing!",
-    author: "Mike R.",
-    date: "February 28, 2025",
+    text: "used to just watch yt choreos n give up halfway 😭 this one breaks it down so clean. i loop one part till i get it n it finally clicks. mad satisfying fr",
+    author: "Mike - Seattle",
+    date: "Sept 2, 2025",
     rating: 5
   },
   {
     id: '3',
-    text: "The personalized challenges keep me motivated and the progress tracking shows how much I've improved. My coordination and rhythm have gotten so much better in just a few weeks.",
-    author: "Emma L.",
-    date: "March 8, 2025",
+    text: "ok this app actually boosted my confidence 💀 i was so awkward at first but now i record myself n dont cringe. ai caught my offbeat moments better than my friends ngl 😅",
+    author: "Neha - Mumbai",
+    date: "August 8, 2025",
     rating: 5
   },
   {
     id: '4',
-    text: "Dancebuddy made learning to dance fun and accessible. The AI coach gives feedback like a real instructor, and I can practice anytime, anywhere. Best fitness app I've ever used!",
-    author: "David K.",
-    date: "March 2, 2025",
+    text: "not even a dancer bro i just wanted to move a bit for fun. but this turned into my 10-min daily vibe. feels good sweating without realising lol",
+    author: "Kirti - Delhi",
+    date: "August 2, 2025",
     rating: 5
   }
 ]
@@ -159,7 +159,7 @@ export function SocialProofScreen({
             </View>
             <View style={$statContent}>
               <Text size="xl" weight="bold" style={[$statNumber, { color: colors.text }]}>
-                50,000+
+                11,000+
               </Text>
               <Text size="xs" style={[$statLabel, { color: colors.textDim }]}>
                 dancers already trust Dance Buddy
@@ -174,7 +174,7 @@ export function SocialProofScreen({
             </View>
             <View style={$statContent}>
               <Text size="xl" weight="bold" style={[$statNumber, { color: colors.text }]}>
-                85%
+                87%
               </Text>
               <Text size="xs" style={[$statLabel, { color: colors.textDim }]}>
                 rate their experience as "Amazing"

@@ -89,6 +89,30 @@ export function EnhancedWelcomeScreen({
 
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
+      {/* Skip Button - Top Right */}
+      <View style={$skipButtonContainer}>
+        <Button
+          text="Skip"
+          preset="default"
+          onPress={handleGuestLogin}
+          style={[
+            $skipButton,
+            { 
+              backgroundColor: 'transparent',
+              borderWidth: 1,
+              borderColor: colors.border,
+            }
+          ]}
+          textStyle={[
+            { 
+              color: colors.textDim,
+              fontWeight: '500',
+              fontSize: 14,
+            }
+          ]}
+        />
+      </View>
+      
       <View style={$contentContainer}>
         {/* Logo/Brand Section */}
         {/* <View style={$logoContainer}>
@@ -224,28 +248,6 @@ export function EnhancedWelcomeScreen({
             </Text>
           </TouchableOpacity>
 
-          {/* Guest Access Button */}
-          <Button
-            text="Skip and Continue as Guest"
-            preset="default"
-            onPress={handleGuestLogin}
-            style={[
-              $guestButton,
-              { 
-                backgroundColor: 'transparent',
-                borderWidth: 1,
-                borderColor: colors.border,
-                marginTop: spacing.sm,
-              }
-            ]}
-            textStyle={[
-              { 
-                color: colors.textDim,
-                fontWeight: '500',
-                fontSize: 16,
-              }
-            ]}
-          />
         </Animated.View>
       </View>
     </View>
@@ -348,8 +350,16 @@ const $secondaryButtonContainer: ViewStyle = {
   marginBottom: 24
 }
 
-const $guestButton: ViewStyle = {
-  paddingVertical: 16,
-  paddingHorizontal: 24,
-  borderRadius: 12,
+const $skipButtonContainer: ViewStyle = {
+  position: 'absolute',
+  top: 50,
+  right: 24,
+  zIndex: 10,
+}
+
+const $skipButton: ViewStyle = {
+  paddingVertical: 8,
+  paddingHorizontal: 16,
+  borderRadius: 8,
+  minHeight: 36,
 }

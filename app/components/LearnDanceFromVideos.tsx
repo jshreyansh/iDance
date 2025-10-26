@@ -324,10 +324,14 @@ export const LearnDanceFromVideos: React.FC = () => {
         return
       }
       
+      // Check if this is a YouTube/Instagram URL to determine API parameters
+      const isYouTubeOrInstagram = uploadMode === 'youtube' || uploadMode === 'instagram'
+      
       const response = await getDanceBreakdown(token, {
         video_url: videoUrlToAnalyze,
-        mode: "manual",
-        target_difficulty: selectedDifficulty
+        mode: isYouTubeOrInstagram ? "auto" : "manual",
+        target_difficulty: selectedDifficulty,
+        create_session_only: isYouTubeOrInstagram // NEW: Set to true for YouTube/Instagram URLs
       })
       
       if (response.data.success) {
@@ -336,13 +340,24 @@ export const LearnDanceFromVideos: React.FC = () => {
         
         // Small delay to show completion before navigation
         setTimeout(() => {
-          // Navigate to VideoReelScreen with breakdown data and practice mode enabled
-          ;(navigation as any).navigate('VideoReel', { 
-            breakdownData: response.data, 
-            enablePracticeMode: true,
-            analyzedVideoUrl: response.data.playable_video_url, // Use the playable video URL from API response
-            fromScreen: 'LearnDanceFromVideos'
-          })
+          // Navigate to VideoReelScreen with appropriate parameters based on URL type
+          if (isYouTubeOrInstagram) {
+            // NEW: For YouTube/Instagram - navigate with sessionId for new architecture
+            ;(navigation as any).navigate('VideoReel', { 
+              sessionId: response.data.session_id, // NEW: Pass sessionId instead of breakdownData
+              enablePracticeMode: true,
+              analyzedVideoUrl: response.data.playable_video_url,
+              fromScreen: 'LearnDanceFromVideos'
+            })
+          } else {
+            // OLD: For file uploads - navigate with breakdown data (backward compatibility)
+            ;(navigation as any).navigate('VideoReel', { 
+              breakdownData: response.data, 
+              enablePracticeMode: true,
+              analyzedVideoUrl: response.data.playable_video_url,
+              fromScreen: 'LearnDanceFromVideos'
+            })
+          }
         }, 800)
       } else {
         setErrorMessage(response.data.error_message || "We couldn't analyze this video")
@@ -510,7 +525,7 @@ export const LearnDanceFromVideos: React.FC = () => {
               {/* Three Tile Layout */}
               <View style={styles.threeTileContainer}>
                 {/* Add Video Tile */}
-                <TouchableOpacity
+                {/* <TouchableOpacity
                   style={[styles.videoTile, { backgroundColor: theme.colors.background }]}
                   onPress={() => handlePlatformSelection('file')}
                   disabled={uploadingVideo}
@@ -522,7 +537,7 @@ export const LearnDanceFromVideos: React.FC = () => {
                   <Text style={[styles.tileSubtitle, { color: theme.colors.textDim }]}>
                     from device
                   </Text>
-                </TouchableOpacity>
+                </TouchableOpacity> */}
 
                 {/* Instagram Tile */}
                 <TouchableOpacity

@@ -69,7 +69,7 @@ export function ComfortLevelScreen({
           weight="bold" 
           style={[$title, { color: colors.text }]}
         >
-          What's your dance level?
+          How would you describe your dance level?
         </Text>
         <Text 
           size="xxs" 

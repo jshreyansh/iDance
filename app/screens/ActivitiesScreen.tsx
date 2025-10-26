@@ -94,7 +94,7 @@ export const ActivitiesScreen = () => {
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
-  const [selectedActivityType, setSelectedActivityType] = useState<'all' | 'session' | 'breakdown' | 'challenge'>('all')
+  const [selectedActivityType, setSelectedActivityType] = useState<'all' | 'session' | 'breakdown' | 'challenge'>('session')
   const [activityCounts, setActivityCounts] = useState<any | null>(null)
   const [countsLoading, setCountsLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -246,7 +246,7 @@ export const ActivitiesScreen = () => {
   // Load activities when tab changes to Activities tab
   useEffect(() => {
     if (tab !== 1) return undefined
-    loadSectionHistory('all', 1, true)
+    loadSectionHistory('session', 1, true)
   }, [tab, loadSectionHistory])
 
   // Load more activities for current section
@@ -731,142 +731,7 @@ export const ActivitiesScreen = () => {
         ) : (
           // Activities Tab - Using FlatList directly (not in ScrollView)
           <View style={{ flex: 1 }}>
-            {/* Activity Summary - Clickable Tabs */}
-            <View style={{ paddingHorizontal: 10, paddingTop: 2 }}>
-            {activityCounts && (
-              <View style={{ 
-                flexDirection: 'row', 
-                justifyContent: 'space-between', 
-                marginBottom: 8,
-                paddingHorizontal: 8
-              }}>
-                <TouchableOpacity 
-                  style={{ 
-                    alignItems: 'center', 
-                    flex: 1,
-                    paddingVertical: 8,
-                    borderRadius: 8,
-                    backgroundColor: selectedActivityType === 'all' ? theme.colors.tint + '20' : 'transparent'
-                  }}
-                  onPress={() => handleSectionChange('all')}
-                >
-                  {/* <MaterialIcons 
-                    name="list" 
-                    size={24} 
-                    color={selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim} 
-                  /> */}
-                  {/* <Text style={{ 
-                    color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.text, 
-                    fontWeight: 'bold', 
-                    fontSize: 16, 
-                    marginTop: 4 
-                  }}>
-                    {activityCounts.all}
-                  </Text> */}
-                  <Text style={{ 
-                    color: selectedActivityType === 'all' ? theme.colors.tint : theme.colors.textDim, 
-                    fontSize: 12 
-                  }}>
-                    All
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity 
-                  style={{ 
-                    alignItems: 'center', 
-                    flex: 1,
-                    paddingVertical: 8,
-                    borderRadius: 8,
-                    backgroundColor: selectedActivityType === 'session' ? theme.colors.tint + '20' : 'transparent'
-                  }}
-                  onPress={() => handleSectionChange('session')}
-                >
-                  {/* <MaterialIcons 
-                    name="emoji-people" 
-                    size={24} 
-                    color={selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim} 
-                  /> */}
-                  {/* <Text style={{ 
-                    color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.text, 
-                    fontWeight: 'bold', 
-                    fontSize: 16, 
-                    marginTop: 4 
-                  }}>
-                    {activityCounts.activities}
-                  </Text> */}
-                  <Text style={{ 
-                    color: selectedActivityType === 'session' ? theme.colors.tint : theme.colors.textDim, 
-                    fontSize: 12 
-                  }}>
-                    Activities
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity 
-                  style={{ 
-                    alignItems: 'center', 
-                    flex: 1,
-                    paddingVertical: 8,
-                    borderRadius: 8,
-                    backgroundColor: selectedActivityType === 'breakdown' ? theme.colors.tint + '20' : 'transparent'
-                  }}
-                  onPress={() => handleSectionChange('breakdown')}
-                >
-                  {/* <MaterialIcons 
-                    name="video-library" 
-                    size={24} 
-                    color={selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim} 
-                  /> */}
-                  {/* <Text style={{ 
-                    color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.text, 
-                    fontWeight: 'bold', 
-                    fontSize: 16, 
-                    marginTop: 4 
-                  }}>
-                    {activityCounts.breakdowns}
-                  </Text> */}
-                  <Text style={{ 
-                    color: selectedActivityType === 'breakdown' ? theme.colors.tint : theme.colors.textDim, 
-                    fontSize: 12 
-                  }}>
-                    Breakdowns
-                  </Text>
-                </TouchableOpacity>
-                
-                {/* Challenge Tab - Commented out as requested */}
-                {/* <TouchableOpacity 
-                  style={{ 
-                    alignItems: 'center', 
-                    flex: 1,
-                    paddingVertical: 8,
-                    borderRadius: 8,
-                    backgroundColor: selectedActivityType === 'challenge' ? theme.colors.tint + '20' : 'transparent'
-                  }}
-                  onPress={() => handleSectionChange('challenge')}
-                >
-                  <MaterialIcons 
-                    name="emoji-events" 
-                    size={24} 
-                    color={selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.textDim} 
-                  />
-                  <Text style={{ 
-                    color: selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.text, 
-                    fontWeight: 'bold', 
-                    fontSize: 16, 
-                    marginTop: 4 
-                  }}>
-                    {activityCounts.challenges}
-                  </Text>
-                  <Text style={{ 
-                    color: selectedActivityType === 'challenge' ? theme.colors.tint : theme.colors.textDim, 
-                    fontSize: 12 
-                  }}>
-                    Challenges
-                  </Text>
-                </TouchableOpacity> */}
-              </View>
-            )}
-            </View>
+            {/* Sub-tabs removed - directly showing sessions */}
             
             {/* Header with Filter Info */}
             <View style={{ paddingHorizontal: 10 }}>

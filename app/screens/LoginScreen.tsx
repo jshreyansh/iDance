@@ -323,9 +323,10 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
           <Button
             testID="login-button"
-            text="Sign In"
+            text={isSubmitted ? "Signing In..." : "Sign In"}
             style={themed($primaryButton)}
             preset="reversed"
+            disabled={isSubmitted}
             onPress={login}
           />
 
@@ -342,14 +343,14 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
           </View>
 
           {/* Guest Access Button */}
-          <Button
+          {/* <Button
             testID="guest-login-button"
             text="Skip and Continue as Guest"
             style={themed($guestButton)}
             textStyle={themed($guestButtonText)}
             preset="default"
             onPress={handleGuestLogin}
-          />
+          /> */}
 
           {/* Development/Testing Section */}
           {/* {__DEV__ && (
