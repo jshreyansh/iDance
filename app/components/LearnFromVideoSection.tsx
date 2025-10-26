@@ -513,7 +513,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               themed($heroSubtitle),
               isDesktop ? { fontSize: 24, lineHeight: 32 } : { fontSize: 20, lineHeight: 28 }
             ]}>
-              Upload a dance video or share a link from social media to get started with personalized dance learning.
+              Think you can't dance? Just choose or upload a dance video and start learning like a pro.
             </Text>
 
 
