@@ -5,7 +5,8 @@ frontend:
       commands:
         - echo "Node version:" && node --version
         - echo "NPM version:" && npm --version
-        - npm ci --prefer-offline --no-audit
+        - rm -rf node_modules package-lock.json
+        - npm install --legacy-peer-deps
         - npm run align-deps
     build:
       commands:
@@ -13,9 +14,4 @@ frontend:
   artifacts:
     baseDirectory: dist
     files:
-      - '**/*'
-  cache:
-    paths:
-      - node_modules/**/*
-      - .expo/**/*
-      - package-lock.json 
+      - '**/*' 
