@@ -956,9 +956,6 @@ export const VideoReelScreen = () => {
         pointerEvents={isLoading ? 'auto' : 'none'}
       >
         <ActivityIndicator size="large" color={theme.colors.tint} />
-        <Text style={{ color: 'white', marginTop: 16, fontSize: 16, fontWeight: '600' }}>
-          Loading trending moves...
-        </Text>
       </Animated.View>
     </View>
   )
