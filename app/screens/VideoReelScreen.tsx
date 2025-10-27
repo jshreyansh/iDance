@@ -152,6 +152,7 @@ export const VideoReelScreen = () => {
   const [breakdownData, setBreakdownData] = useState<any>(routeBreakdownData || null)
   const [showStepsList, setShowStepsList] = useState(false)
   const [loadingBreakdown, setLoadingBreakdown] = useState(false)
+  const [selectedSteps, setSelectedSteps] = useState<number[]>([])
 
   // Initialize practice mode and speed when breakdown data is provided
   useEffect(() => {
@@ -323,6 +324,7 @@ export const VideoReelScreen = () => {
         setBreakdownData(null)
         setShowStepsList(false)
         setLoadingBreakdown(false)
+        setSelectedSteps([])
       }
     }
   })
@@ -566,7 +568,7 @@ export const VideoReelScreen = () => {
             }, 5000)
             
             // Set default practice mode settings when enabling
-            setPlaybackSpeed(0.75)
+            setPlaybackSpeed(1)
             // Initialize trim range if not already set
             if (loopEndTime === 0 && videoDuration > 0) {
               setLoopStartTime(0)
@@ -803,12 +805,60 @@ export const VideoReelScreen = () => {
         visible={showStepsList}
         onClose={() => setShowStepsList(false)}
         steps={breakdownData?.steps || []}
+        selectedSteps={selectedSteps}
+        onStepsSelect={(stepNumbers) => {
+          console.log(`📋 Steps selection changed:`, stepNumbers)
+          setSelectedSteps(stepNumbers)
+          
+          // If steps are selected, auto-configure loop for the selected range
+          if (stepNumbers.length > 0 && breakdownData?.steps) {
+            const sortedSteps = [...stepNumbers].sort((a, b) => a - b)
+            const firstStepNumber = sortedSteps[0]
+            const lastStepNumber = sortedSteps[sortedSteps.length - 1]
+            
+            // Find the actual step objects
+            const firstStep = breakdownData.steps.find((s: any) => s.step_number === firstStepNumber)
+            const lastStep = breakdownData.steps.find((s: any) => s.step_number === lastStepNumber)
+            
+            if (firstStep && lastStep) {
+              const parseTimestamp = (timestamp: string): number => {
+                const parts = timestamp.split(':')
+                if (parts.length === 2) {
+                  const mins = parseInt(parts[0])
+                  const secs = parseFloat(parts[1])
+                  return mins * 60 + secs
+                }
+                return parseFloat(timestamp)
+              }
+              
+              const startTime = firstStep.start_time ?? parseTimestamp(firstStep.start_timestamp)
+              const endTime = lastStep.end_time ?? parseTimestamp(lastStep.end_timestamp)
+              
+              console.log(`🔄 Auto-configuring loop for steps ${firstStepNumber}-${lastStepNumber}: ${startTime}s - ${endTime}s`)
+              
+              setLoopStartTime(startTime)
+              setLoopEndTime(endTime)
+              setShowTrimMode(true)
+              setIsLooping(true)
+              
+              // Seek to the start of the selected range
+              const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
+              if (currentVideoRef && startTime >= 0) {
+                console.log(`⏭️ Seeking to selected steps start: ${startTime}s`)
+                seekToTimestamp(startTime, 0, { current: currentVideoRef })
+              }
+            }
+          }
+        }}
         onSelectStep={(step) => {
-          // Auto-configure trim and loop for selected step
+          // Single step tap - play that step and select it
           const startTime = step.start_time ?? 0
           const endTime = step.end_time ?? 0
           
-          console.log(`📍 Step selected: ${startTime}s - ${endTime}s (current time: ${currentTime}s)`)
+          console.log(`📍 Step ${step.step_number} tapped: ${startTime}s - ${endTime}s`)
+          
+          // Select only this step
+          setSelectedSteps([step.step_number])
           
           setLoopStartTime(startTime)
           setLoopEndTime(endTime)

@@ -4,10 +4,11 @@
  */
 
 import React from 'react'
-import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native'
+import { TouchableOpacity, View, Text, StyleSheet, Platform } from 'react-native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { useAppTheme } from '@/theme/context'
 import { isAppleSignInAvailable } from '@/services/auth/appleAuth'
+import { LoadingSpinner } from '@/components/LoadingSpinner'
 
 export interface AppleSignInButtonProps {
   /**
@@ -102,9 +103,11 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
     >
       <View style={styles.content}>
         {loading ? (
-          <ActivityIndicator 
+          <LoadingSpinner 
             size="small" 
-            color={variant === 'primary' ? '#FFFFFF' : '#000000'} 
+            color={variant === 'primary' ? '#FFFFFF' : '#000000'}
+            showRing={false}
+            style={styles.icon}
           />
         ) : (
           <MaterialIcons 
@@ -116,7 +119,7 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
         )}
         
         <Text style={getTextStyle()}>
-          {loading ? 'Signing in...' : text}
+          {text}
         </Text>
       </View>
     </TouchableOpacity>

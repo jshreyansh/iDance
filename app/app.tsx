@@ -192,7 +192,7 @@ export function App() {
         <AuthProvider>
           <VapiProvider>
             <TokenValidator>
-              <ThemeProvider>
+              <ThemeProvider initialContext="dark">
                 <AppNavigator
                   linking={linking}
                   initialState={initialNavigationState}

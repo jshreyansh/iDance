@@ -28,6 +28,8 @@ interface StepsListModalProps {
   steps: Step[]
   onSelectStep: (step: Step) => void
   currentStepIndex?: number
+  selectedSteps?: number[] // Array of selected step numbers
+  onStepsSelect?: (stepNumbers: number[]) => void // Callback when selection changes
 }
 
 export const StepsListModal: React.FC<StepsListModalProps> = ({
@@ -36,6 +38,8 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
   steps,
   onSelectStep,
   currentStepIndex,
+  selectedSteps = [],
+  onStepsSelect,
 }) => {
   const { theme } = useAppTheme()
 
@@ -59,6 +63,42 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
     return parseFloat(timestamp)
   }
 
+  // Check if adding/removing a step would keep selection consecutive
+  const isConsecutiveSelection = (stepNumbers: number[]): boolean => {
+    if (stepNumbers.length === 0) return true
+    const sorted = [...stepNumbers].sort((a, b) => a - b)
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] !== sorted[i - 1] + 1) {
+        return false
+      }
+    }
+    return true
+  }
+
+  // Handle checkbox toggle
+  const handleStepToggle = (stepNumber: number) => {
+    if (!onStepsSelect) return
+
+    const isSelected = selectedSteps.includes(stepNumber)
+    let newSelection: number[]
+
+    if (isSelected) {
+      // Unselect the step
+      newSelection = selectedSteps.filter(s => s !== stepNumber)
+    } else {
+      // Try to add the step
+      newSelection = [...selectedSteps, stepNumber]
+    }
+
+    // Validate consecutive selection
+    if (isConsecutiveSelection(newSelection)) {
+      onStepsSelect(newSelection)
+    } else {
+      // Show a brief feedback that non-consecutive selection is not allowed
+      console.log('⚠️ Steps must be consecutive')
+    }
+  }
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -78,59 +118,87 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
             {steps?.map((step, index) => {
               const startTime = step.start_time ?? parseTimestamp(step.start_timestamp)
               const endTime = step.end_time ?? parseTimestamp(step.end_timestamp)
+              const isSelected = selectedSteps.includes(step.step_number)
+              const isCurrentlyPlaying = currentStepIndex === index
               
               return (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.stepItem,
-                    {
-                      backgroundColor: currentStepIndex === index ? theme.colors.tint : 'transparent',
-                      borderColor: theme.colors.separator,
-                    },
-                  ]}
-                  onPress={() => {
-                    // Add start_time and end_time to step if not present
-                    const stepWithTimes = {
-                      ...step,
-                      start_time: startTime,
-                      end_time: endTime,
-                    }
-                    onSelectStep(stepWithTimes)
-                    onClose()
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.stepNumber}>
-                    <Text style={[
-                      styles.stepNumberText,
-                      { color: currentStepIndex === index ? theme.colors.background : theme.colors.tint }
-                    ]}>
-                      {step.step_number}
-                    </Text>
-                  </View>
+                <View key={index} style={styles.stepItemContainer}>
+                  <TouchableOpacity
+                    style={[
+                      styles.stepItem,
+                      {
+                        backgroundColor: isCurrentlyPlaying ? theme.colors.tint : 'transparent',
+                        borderColor: isSelected ? theme.colors.tint : theme.colors.separator,
+                        borderWidth: isSelected ? 2 : 1,
+                      },
+                    ]}
+                    onPress={() => {
+                      // Add start_time and end_time to step if not present
+                      const stepWithTimes = {
+                        ...step,
+                        start_time: startTime,
+                        end_time: endTime,
+                      }
+                      onSelectStep(stepWithTimes)
+                      onClose()
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    {/* Checkbox */}
+                    <TouchableOpacity
+                      style={[
+                        styles.checkbox,
+                        {
+                          backgroundColor: isSelected ? theme.colors.tint : 'transparent',
+                          borderColor: isSelected ? theme.colors.tint : theme.colors.separator,
+                        }
+                      ]}
+                      onPress={(e) => {
+                        e.stopPropagation()
+                        handleStepToggle(step.step_number)
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      {isSelected && (
+                        <MaterialIcons
+                          name="check"
+                          size={16}
+                          color={theme.colors.background}
+                        />
+                      )}
+                    </TouchableOpacity>
 
-                  <View style={styles.stepContent}>
-                    <Text style={[
-                      styles.stepDescription,
-                      { color: currentStepIndex === index ? theme.colors.background : theme.colors.text }
-                    ]}>
-                      {step.step_name}
-                    </Text>
-                    <Text style={[
-                      styles.stepTime,
-                      { color: currentStepIndex === index ? theme.colors.background : theme.colors.textDim }
-                    ]}>
-                      {formatTime(startTime)} - {formatTime(endTime)}
-                    </Text>
-                  </View>
+                    <View style={styles.stepNumber}>
+                      <Text style={[
+                        styles.stepNumberText,
+                        { color: isCurrentlyPlaying ? theme.colors.background : theme.colors.tint }
+                      ]}>
+                        {step.step_number}
+                      </Text>
+                    </View>
 
-                  <MaterialIcons
-                    name="play-circle-outline"
-                    size={24}
-                    color={currentStepIndex === index ? theme.colors.background : theme.colors.tint}
-                  />
-                </TouchableOpacity>
+                    <View style={styles.stepContent}>
+                      <Text style={[
+                        styles.stepDescription,
+                        { color: isCurrentlyPlaying ? theme.colors.background : theme.colors.text }
+                      ]}>
+                        {step.step_name}
+                      </Text>
+                      <Text style={[
+                        styles.stepTime,
+                        { color: isCurrentlyPlaying ? theme.colors.background : theme.colors.textDim }
+                      ]}>
+                        {formatTime(startTime)} - {formatTime(endTime)}
+                      </Text>
+                    </View>
+
+                    <MaterialIcons
+                      name="play-circle-outline"
+                      size={24}
+                      color={isCurrentlyPlaying ? theme.colors.background : theme.colors.tint}
+                    />
+                  </TouchableOpacity>
+                </View>
               )
             })}
           </ScrollView>
@@ -138,7 +206,9 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
           {/* Footer */}
           <View style={[styles.footer, { borderTopColor: theme.colors.separator }]}>
             <Text style={[styles.footerText, { color: theme.colors.textDim }]}>
-              Tap any step to practice it
+              {selectedSteps.length > 0 
+                ? `${selectedSteps.length} step${selectedSteps.length > 1 ? 's' : ''} selected • Tap step to play`
+                : 'Select consecutive steps or tap any step to play'}
             </Text>
           </View>
         </View>
@@ -175,14 +245,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
   },
+  stepItemContainer: {
+    marginBottom: 12,
+  },
   stepItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 12,
-    marginBottom: 12,
     borderWidth: 1,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   stepNumber: {
     width: 32,
@@ -216,6 +297,6 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
+    textAlign: 'center',
   },
 })
-

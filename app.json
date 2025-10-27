@@ -2,7 +2,7 @@
   "name": "Dance Buddy",
   "slug": "iDance",
   "scheme": "dansync",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "orientation": "portrait",
   "userInterfaceStyle": "automatic",
   "icon": "./assets/images/app-icon-all.png",
@@ -28,7 +28,7 @@
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": false,
     "bundleIdentifier": "com.shreyansh.imove",
-    "buildNumber": "19",
+    "buildNumber": "23",
     "privacyManifests": {
       "NSPrivacyAccessedAPITypes": [
         {

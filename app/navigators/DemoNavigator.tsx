@@ -500,9 +500,9 @@ const $tabBarItem: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 })
 
 const $tabBarLabel: ThemedStyle<TextStyle> = ({ colors, typography }) => ({
-  fontSize: 12,
+  fontSize: 10,
   fontFamily: typography.primary.medium,
-  lineHeight: 12,
+  lineHeight: 10,
   color: colors.text,
 })
 

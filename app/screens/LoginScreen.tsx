@@ -23,6 +23,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { runGoogleAuthTests } from "@/utils/testGoogleConfig"
 import { AppleSignInButton } from "@/components/AppleSignInButton"
 import { completeAppleSignIn } from "@/services/auth/appleAuth"
+import { LoadingSpinner } from "@/components/LoadingSpinner"
 
 interface LoginScreenProps extends AppStackScreenProps<"Login"> {}
 
@@ -259,32 +260,35 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          {/* <Button
+          <Button
             testID="google-signin-button"
-            text={googleLoading ? "Loading..." : "Continue with Google"}
+            text="Continue with Google"
             style={themed($googleButton)}
             textStyle={themed($googleButtonText)}
             preset="default"
             disabled={googleLoading}
             onPress={onGooglePress}
+            LeftAccessory={googleLoading ? (props) => (
+              <LoadingSpinner size="small" color={colors.text} style={{ marginRight: 8 }} />
+            ) : undefined}
           />
 
           <AppleSignInButton
             testID="apple-signin-button"
-            text="Continue with Apple"
+            text="Continue with Apple" 
             loading={appleLoading}
             disabled={googleLoading || appleLoading}
             onPress={onApplePress}
             style={themed($appleButton)}
-          /> */}
+          />
 
           
 
-          {/* <View style={themed($dividerContainer)}>
+          <View style={themed($dividerContainer)}>
             <View style={themed($divider)} />
             <Text text="or sign in manually" style={themed($dividerText)} />
             <View style={themed($divider)} />
-          </View> */}
+          </View>
 
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
@@ -323,11 +327,14 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
           <Button
             testID="login-button"
-            text={isSubmitted ? "Signing In..." : "Sign In"}
+            text="Sign In"
             style={themed($primaryButton)}
             preset="reversed"
             disabled={isSubmitted}
             onPress={login}
+            LeftAccessory={isSubmitted ? (props) => (
+              <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
+            ) : undefined}
           />
 
           <View style={themed($signUpContainer)}>

@@ -114,13 +114,13 @@ export const SettingsScreen = () => {
       >
         
         {/* Theme Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+        {/* <View style={styles.section}> */}
+          {/* <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
             Appearance
-          </Text>
+          </Text> */}
           
           {/* Current Theme Display */}
-          <View style={[styles.settingCard, {
+          {/* <View style={[styles.settingCard, {
             backgroundColor: theme.colors.background,
             borderColor: theme.colors.separator,
           }]}>
@@ -138,10 +138,10 @@ export const SettingsScreen = () => {
                 {themeContext === 'dark' ? 'Dark Mode' : 'Light Mode'}
               </Text>
             </View>
-          </View>
+          </View> */}
 
           {/* Theme Toggle Button */}
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={toggleTheme}
             style={[styles.settingCard, styles.primaryButton, {
               backgroundColor: theme.colors.tint,
@@ -169,10 +169,10 @@ export const SettingsScreen = () => {
               size={20} 
               color={theme.colors.background} 
             />
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
           {/* Reset Theme Button */}
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={resetTheme}
             style={[styles.settingCard, {
               backgroundColor: theme.colors.background,
@@ -198,8 +198,8 @@ export const SettingsScreen = () => {
               size={20} 
               color={theme.colors.textDim} 
             />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity> */}
+        {/* </View> */}
 
         {/* Support Section */}
         <View style={styles.section}>
