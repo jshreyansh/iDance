@@ -40,6 +40,19 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
   
   const isDesktop = width >= 1024
   const isLargeDesktop = width >= 1440
+  const isMobile = width < 768 // Detect mobile screens (phones and small tablets)
+
+  // Detect if we should show "Download App" button (iOS mobile web only)
+  const shouldShowDownloadAppButton = (() => {
+    if (Platform.OS !== 'web') return false
+    if (!isMobile) return false // Desktop always shows "Get Started"
+
+    // Check if iOS mobile browser
+    const userAgent = typeof window !== 'undefined' ? window.navigator.userAgent : ''
+    const isIOS = /iPhone|iPad|iPod/i.test(userAgent)
+
+    return isIOS // Show download button only on iOS mobile web
+  })()
   
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current
@@ -523,11 +536,11 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               <TouchableOpacity
                 style={[themed($getStartedButton), { backgroundColor: theme.colors.tint }]}
                 onPress={() => {
-                  if (Platform.OS === 'ios') {
-                    // Open App Store on iOS
+                  if (shouldShowDownloadAppButton) {
+                    // Open App Store on iOS mobile web
                     Linking.openURL('https://apps.apple.com/us/app/dance-buddy-learn-any-dance/id6752668955')
                   } else {
-                    // Navigate to login screen on web/other platforms
+                    // Navigate to login screen on desktop and Android mobile
                     console.log('🔘 Get Started button pressed!')
                     ;(navigation as any).navigate('Login')
                   }
@@ -535,12 +548,12 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
               >
                 <View style={themed($getStartedButtonContent)}>
                   <MaterialIcons
-                    name={Platform.OS === 'ios' ? 'file-download' : 'play-arrow'}
+                    name={shouldShowDownloadAppButton ? 'file-download' : 'play-arrow'}
                     size={20}
                     color={theme.colors.palette.neutral100}
                   />
                   <Text style={[themed($getStartedButtonText), { color: theme.colors.palette.neutral100 }]}>
-                    {Platform.OS === 'ios' ? 'Download the App Now' : 'Get Started'}
+                    {shouldShowDownloadAppButton ? 'Download the App Now' : 'Get Started'}
                   </Text>
                 </View>
               </TouchableOpacity>
