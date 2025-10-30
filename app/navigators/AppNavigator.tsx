@@ -31,6 +31,7 @@ import { DanceRecordScreen } from "@/screens/DanceRecordScreen"
 import { AdminPostScreen } from "@/screens/AdminPostScreen"
 import { EditPostScreen } from "@/screens/EditPostScreen"
 import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
+import { UserSearchScreen } from "@/screens/UserSearchScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -76,6 +77,7 @@ export type AppStackParamList = {
   AdminPost: undefined // <-- Added AdminPost screen for admin post creation
   EditPost: { sessionData: any } // <-- Added EditPost screen for editing existing posts
   PublicUserProfile: { userId: string } // <-- Public user profile screen
+  UserSearch: undefined // <-- User search screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -209,6 +211,16 @@ const AppStack = () => {
           <Stack.Screen 
             name="PublicUserProfile" 
             component={PublicUserProfileScreen}
+            options={{ 
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+
+          {/* User Search Screen */}
+          <Stack.Screen 
+            name="UserSearch" 
+            component={UserSearchScreen}
             options={{ 
               presentation: 'card',
               headerShown: false

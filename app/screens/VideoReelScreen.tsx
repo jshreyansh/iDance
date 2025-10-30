@@ -205,7 +205,7 @@ export const VideoReelScreen = () => {
               videoUrl: p.videoUrl,
               thumbnail: p.previewImage,
               caption: p.title,
-              user: { name: userName, avatar: undefined },
+              user: { id: userId, name: userName, avatar: undefined },
               likes: 0, // User content doesn't have likes in this context
             }))
             .filter((i: ReelItem) => !!i.videoUrl)
@@ -259,7 +259,7 @@ export const VideoReelScreen = () => {
           videoUrl: p.processedVideoURL || p.videoURL,
           thumbnail: p.videoThumbnailUrl,
           caption: p.highlightText,
-          user: { name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
+          user: { id: p.userId || p.userProfile?.id, name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
           likes: p.likesCount,
         }))
         .filter((i: ReelItem) => !!i.videoUrl)
@@ -630,6 +630,7 @@ export const VideoReelScreen = () => {
       toggleMirror={toggleMirror}
       videoRefs={videoRefs}
       navigation={navigation}
+      profileUserIdFromRoute={userId}
       likeCount={likeCountMap[item.id] ?? 0}
       breakdownData={breakdownData}
       loadingBreakdown={loadingBreakdown}
@@ -901,7 +902,7 @@ export const VideoReelScreen = () => {
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   
@@ -1578,9 +1579,25 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             {item.user?.avatar ? (
-              <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />
+              <TouchableOpacity
+                onPress={() => {
+                  const targetUserId = item.user?.id || profileUserIdFromRoute
+                  if (targetUserId) (navigation as any).navigate('PublicUserProfile', { userId: targetUserId })
+                }}
+                activeOpacity={0.8}
+              >
+                <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />
+              </TouchableOpacity>
             ) : null}
-            <Text style={{ color: 'white', fontWeight: '700' }}>{item.user?.name || 'dancer'}</Text>
+            <TouchableOpacity
+              onPress={() => {
+                const targetUserId = item.user?.id || profileUserIdFromRoute
+                if (targetUserId) (navigation as any).navigate('PublicUserProfile', { userId: targetUserId })
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={{ color: 'white', fontWeight: '700' }}>{item.user?.name || 'dancer'}</Text>
+            </TouchableOpacity>
           </View>
           {!!item.caption && (
             <Text style={{ color: 'white' }} numberOfLines={3}>{item.caption}</Text>

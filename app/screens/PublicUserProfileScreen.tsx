@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, FlatList, Dimensions, Platform, Modal } from 'react-native'
+import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, FlatList, Dimensions, Platform, Modal, Alert } from 'react-native'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
 import { Header } from '@/components/Header'
 import { useAppTheme } from '@/theme/context'
 import { getPublicProfile } from '@/infra/api/endpoints/user.api'
-import { getToken } from '@/infra/storage/tokenStorage'
+import { followUser, unfollowUser } from '@/infra/api/endpoints/follow.api'
+import { getToken, getUserData } from '@/infra/storage/tokenStorage'
 import { AutoImage } from '@/components/AutoImage'
 import { Icon } from '@/components/Icon'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -81,7 +82,11 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState(0) // 0: Sessions, 1: Breakdowns, 2: Submissions
-  const [followed, setFollowed] = useState(false)
+  const [isFollowing, setIsFollowing] = useState<boolean>(false)
+  const [isFollower, setIsFollower] = useState<boolean>(false)
+  const [isOwnProfile, setIsOwnProfile] = useState<boolean>(false)
+  const [followersCount, setFollowersCount] = useState<number>(0)
+  const [followingCount, setFollowingCount] = useState<number>(0)
   
   // Web video modal states
   const [showVideoModal, setShowVideoModal] = useState(false)
@@ -98,6 +103,13 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 
   useEffect(() => {
     fetchPublicProfile()
+    ;(async () => {
+      try {
+        const current = await getUserData()
+        const currentId = current?.id || current?._id
+        setIsOwnProfile(!!currentId && currentId === userId)
+      } catch {}
+    })()
   }, [userId])
 
   const fetchPublicProfile = async () => {
@@ -113,6 +125,15 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 
       const response = await getPublicProfile(userId, token)
       setProfileData(response.data)
+
+      // Attempt to derive follow status + stats from the same response
+      const d: any = response?.data || {}
+      const status = d.followStatus || d.follow || {}
+      const stats = d.followStats || d.follow || {}
+      if (typeof status.isFollowing !== 'undefined') setIsFollowing(!!status.isFollowing)
+      if (typeof status.isFollower !== 'undefined') setIsFollower(!!status.isFollower)
+      if (typeof stats.followingCount === 'number') setFollowingCount(stats.followingCount)
+      if (typeof stats.followersCount === 'number') setFollowersCount(stats.followersCount)
     } catch (err: any) {
       console.error('Error fetching public profile:', err)
       setError(err.response?.data?.message || err.message || 'Failed to load profile')
@@ -125,8 +146,43 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
     navigation.goBack()
   }
 
-  const handleFollowPress = () => {
-    setFollowed(!followed)
+  const handleFollowPress = async () => {
+    try {
+      const token = await getToken()
+      if (!token) return
+
+      // If currently following -> ask to confirm unfollow
+      if (isFollowing) {
+        Alert.alert(
+          'Unfollow user?',
+          `Stop following ${profileData?.profile.displayName || profileData?.profile.username}?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Unfollow', 
+              style: 'destructive', 
+              onPress: async () => {
+                try {
+                  await unfollowUser(userId, token)
+                  setIsFollowing(false)
+                  // isFollower remains as is; optionally refresh
+                } catch (e) {
+                  // optionally show error
+                }
+              }
+            },
+          ]
+        )
+        return
+      }
+
+      // Not following -> follow
+      await followUser(userId, token)
+      setIsFollowing(true)
+      // If they already followed us, keep isFollower true; otherwise unchanged
+    } catch (e) {
+      // optionally show error
+    }
   }
 
   const handleMenuPress = () => {
@@ -497,7 +553,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           </View>
         </View>
 
-        {/* Stats Row */}
+        {/* Stats Row: Activities / Following / Followers */}
         <View style={{
           flexDirection: 'row',
           justifyContent: 'space-around',
@@ -509,13 +565,14 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               fontSize: 18,
               fontWeight: 'bold'
             }}>
-              {profileData.stats.totalSessions}
+              {(profileData.stats.totalSessions || 0) + (profileData.stats.totalBreakdowns || 0)
+              }
             </Text>
             <Text style={{
               color: theme.colors.textDim,
               fontSize: 14
             }}>
-              Sessions
+              Activities
             </Text>
           </View>
           
@@ -525,13 +582,13 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               fontSize: 18,
               fontWeight: 'bold'
             }}>
-              {profileData.stats.totalBreakdowns}
+              {typeof followingCount !== 'undefined' ? followingCount : 0}
             </Text>
             <Text style={{
               color: theme.colors.textDim,
               fontSize: 14
             }}>
-              Breakdowns
+              Following
             </Text>
           </View>
           
@@ -541,7 +598,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               fontSize: 18,
               fontWeight: 'bold'
             }}>
-              0
+              {typeof followersCount !== 'undefined' ? followersCount : 0}
             </Text>
             <Text style={{
               color: theme.colors.textDim,
@@ -552,58 +609,30 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           </View>
         </View>
 
-        {/* Follow Button */}
-        <TouchableOpacity
-          onPress={handleFollowPress}
-          style={{
-            backgroundColor: followed ? theme.colors.palette.neutral200 : theme.colors.tint,
-            paddingVertical: 12,
-            paddingHorizontal: 24,
-            borderRadius: 8,
-            alignItems: 'center'
-          }}
-        >
-          <Text style={{
-            color: followed ? theme.colors.text : '#fff',
-            fontSize: 16,
-            fontWeight: 'bold'
-          }}>
-            {followed ? 'Following' : 'Follow'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Tab Navigation */}
-      <View style={{
-        flexDirection: 'row',
-        backgroundColor: theme.colors.background,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.border
-      }}>
-        {['Sessions', 'Breakdowns', 'Submissions'].map((tab, index) => (
+        {/* Follow Button - hidden on own profile */}
+        {!isOwnProfile && (
           <TouchableOpacity
-            key={tab}
-            onPress={() => setActiveTab(index)}
+            onPress={handleFollowPress}
             style={{
-              flex: 1,
-              paddingVertical: 16,
-              alignItems: 'center',
-              borderBottomWidth: activeTab === index ? 2 : 0,
-              borderBottomColor: activeTab === index ? theme.colors.tint : 'transparent'
+              backgroundColor: isFollowing ? theme.colors.palette.neutral200 : theme.colors.tint,
+              paddingVertical: 12,
+              paddingHorizontal: 24,
+              borderRadius: 8,
+              alignItems: 'center'
             }}
           >
             <Text style={{
-              color: activeTab === index ? theme.colors.tint : theme.colors.textDim,
+              color: isFollowing ? theme.colors.text : '#fff',
               fontSize: 16,
-              fontWeight: activeTab === index ? 'bold' : 'normal'
+              fontWeight: 'bold'
             }}>
-              {tab}
+              {isFollowing ? 'Following' : (isFollower ? 'Follow back' : 'Follow')}
             </Text>
           </TouchableOpacity>
-        ))}
+        )}
       </View>
 
-      {/* Tab Content - Using FlatList instead of ScrollView */}
+      {/* Content Grid - Sessions */}
       {renderTabContent()}
 
       {/* Actions Sheet */}

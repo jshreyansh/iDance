@@ -30,3 +30,19 @@ export const getPublicProfile = async (userId: string, token: string) => {
     },
   })
 } 
+
+// GET /api/users/search?query=john&page=1&limit=20
+export const searchUsers = async (
+  token: string,
+  query: string,
+  page: number = 1,
+  limit: number = 20,
+) => {
+  return api.get(`/api/users/search`, {
+    params: { query, page, limit },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}

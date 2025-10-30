@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions, FlatList, Dimensions, Modal, StyleSheet } from 'react-native'
+import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions, FlatList, Dimensions, Modal, StyleSheet, Alert, TouchableWithoutFeedback } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -15,6 +15,7 @@ import { useAppTheme } from '@/theme/context'
 import { getUserData, getToken } from '@/infra/storage/tokenStorage'
 import { getUserStats, getHeatmapData, getUserInfo } from '@/infra/api/endpoints/auth.api'
 import { getUserHistory, getActivityCounts } from '@/infra/api/endpoints/feed.api'
+import { getFollowers, getFollowing, followUser, unfollowUser } from '@/infra/api/endpoints/follow.api'
 import { WeeklyActivityHeatmap } from '@/components/WeeklyActivityHeatmap'
 import * as Application from 'expo-application'
 import { $styles } from '@/theme/styles'
@@ -102,6 +103,38 @@ export const ActivitiesScreen = () => {
   const [heatmapLoading, setHeatmapLoading] = useState(false)
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
   const [profileRefreshing, setProfileRefreshing] = useState(false)
+  const [followersCount, setFollowersCount] = useState<number>(0)
+  const [followingCount, setFollowingCount] = useState<number>(0)
+  const [showFollowModal, setShowFollowModal] = useState(false)
+  const [followModalType, setFollowModalType] = useState<'followers' | 'following'>('followers')
+  const [followModalLoading, setFollowModalLoading] = useState(false)
+  const [followModalError, setFollowModalError] = useState<string | null>(null)
+  const [followUsers, setFollowUsers] = useState<any[]>([])
+  const sheetTranslateY = useRef(new Animated.Value(0)).current
+  const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.8 // cap at 4/5 of screen height
+  const CLOSE_THRESHOLD = 100
+  const panResponder = useRef(
+    require('react-native').PanResponder.create({
+      onMoveShouldSetPanResponder: (_: any, gesture: any) => Math.abs(gesture.dy) > 8,
+      onPanResponderMove: (_: any, gesture: any) => {
+        // Only allow dragging down to close; do not expand beyond max height
+        const clamped = Math.max(0, Math.min(gesture.dy, SCREEN_HEIGHT))
+        sheetTranslateY.setValue(clamped)
+      },
+      onPanResponderRelease: (_: any, gesture: any) => {
+        if (gesture.dy > CLOSE_THRESHOLD) {
+          // Close
+          Animated.timing(sheetTranslateY, { toValue: SCREEN_HEIGHT, duration: 180, useNativeDriver: true }).start(() => {
+            sheetTranslateY.setValue(0)
+            setShowFollowModal(false)
+          })
+        } else {
+          // Snap back to resting position
+          Animated.spring(sheetTranslateY, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start()
+        }
+      },
+    })
+  ).current
   
   // Video modal state (copied from FeedCard)
   const [showVideo, setShowVideo] = useState(false)
@@ -223,6 +256,34 @@ export const ActivitiesScreen = () => {
     loadUserProfile()
     loadStatsData()
     loadActivityCounts()
+    ;(async () => {
+      const token = await getToken()
+      if (!token) return
+      try {
+        const [followersRes, followingRes] = await Promise.all([
+          getFollowers(token),
+          getFollowing(token),
+        ])
+        // Normalize counts from various possible API shapes
+        const normalizeCount = (payload: any): number => {
+          if (payload == null) return 0
+          if (typeof payload === 'number') return payload
+          // Common wrappers
+          if (typeof payload.data === 'number') return payload.data
+          if (typeof payload.count === 'number') return payload.count
+          if (typeof payload.total === 'number') return payload.total
+          // Arrays directly or under common keys
+          if (Array.isArray(payload)) return payload.length
+          if (Array.isArray(payload.items)) return payload.items.length
+          if (Array.isArray(payload.followers)) return payload.followers.length
+          if (Array.isArray(payload.following)) return payload.following.length
+          if (Array.isArray(payload.data)) return payload.data.length
+          return 0
+        }
+        setFollowersCount(normalizeCount(followersRes.data))
+        setFollowingCount(normalizeCount(followingRes.data))
+      } catch {}
+    })()
   }, [loadUserProfile, loadStatsData, loadActivityCounts])
 
   // Ref to track if this is the initial focus (to skip initial refresh)
@@ -254,6 +315,75 @@ export const ActivitiesScreen = () => {
     if (!hasMore || historyLoading) return
     await loadSectionHistory(selectedActivityType, currentPage + 1, false)
   }, [hasMore, historyLoading, currentPage, selectedActivityType, loadSectionHistory])
+
+  // Open followers/following drawer and fetch list
+  const openFollowList = useCallback(async (type: 'followers' | 'following') => {
+    try {
+      setFollowModalType(type)
+      setFollowModalLoading(true)
+      setFollowModalError(null)
+      setShowFollowModal(true)
+      const token = await getToken()
+      if (!token) throw new Error('Not authenticated')
+      const res = type === 'followers' ? await getFollowers(token) : await getFollowing(token)
+      const data = res?.data
+      const list = Array.isArray(data)
+        ? data
+        : (Array.isArray(data?.followers) ? data.followers : (Array.isArray(data?.following) ? data.following : (Array.isArray(data?.items) ? data.items : [])))
+      // Ensure all users in following list are marked as isFollowing: true
+      const mappedList = type === 'following' 
+        ? list.map((user: any) => ({ ...user, isFollowing: true }))
+        : list
+      setFollowUsers(mappedList)
+    } catch (e: any) {
+      setFollowModalError(e?.message || 'Failed to load list')
+      setFollowUsers([])
+    } finally {
+      setFollowModalLoading(false)
+    }
+  }, [])
+
+  const navigateToUserProfile = useCallback((targetUserId: string) => {
+    // Close the drawer before navigating
+    setShowFollowModal(false)
+    sheetTranslateY.setValue(0)
+    ;(navigation as any).navigate('PublicUserProfile', { userId: targetUserId })
+  }, [navigation, sheetTranslateY])
+
+  const computeFollowCta = useCallback((item: any): 'Following' | 'Follow back' | 'Follow' => {
+    // If viewing following list, all users are already being followed
+    if (followModalType === 'following') return 'Following'
+    // If viewing followers list, check if we're following them back
+    if (followModalType === 'followers') {
+      return item?.isFollowing ? 'Following' : 'Follow back'
+    }
+    // Fallback
+    return item?.isFollowing ? 'Following' : 'Follow'
+  }, [followModalType])
+
+  const onPressFollowCta = useCallback(async (item: any) => {
+    try {
+      const token = await getToken()
+      if (!token) return
+      const targetUserId = item?.userId || item?.id
+      if (!targetUserId) return
+      const cta = computeFollowCta(item)
+      if (cta === 'Following') {
+        Alert.alert('Unfollow user?', `Stop following ${item?.displayName || item?.username || 'this user'}?`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Unfollow', style: 'destructive', onPress: async () => {
+            await unfollowUser(targetUserId, token)
+            setFollowUsers(prev => prev.map(u => (u === item ? { ...u, isFollowing: false } : (u.userId === targetUserId ? { ...u, isFollowing: false } : u))))
+            setFollowingCount(v => Math.max(0, v - 1))
+          }},
+        ])
+      } else {
+        await followUser(targetUserId, token)
+        setFollowUsers(prev => prev.map(u => (u === item ? { ...u, isFollowing: true } : (u.userId === targetUserId ? { ...u, isFollowing: true } : u))))
+        setFollowingCount(v => v + 1)
+      }
+    } catch {}
+  }, [computeFollowCta])
 
   // Handle section type change
   const handleSectionChange = useCallback((sectionType: 'all' | 'session' | 'breakdown' | 'challenge') => {
@@ -567,6 +697,22 @@ export const ActivitiesScreen = () => {
               />
             </TouchableOpacity>
             <TouchableOpacity 
+              onPress={() => (navigation as any).navigate('UserSearch')}
+              style={{ 
+                backgroundColor: theme.colors.background, 
+                borderRadius: 20, 
+                padding: Platform.OS === 'web' ? 6 : 8, 
+                marginRight: Platform.OS === 'web' ? 8 : 12,
+                elevation: 2 
+              }}
+            >
+              <MaterialIcons 
+                name="search" 
+                size={Platform.OS === 'web' ? 20 : 24} 
+                color={theme.colors.text} 
+              />
+            </TouchableOpacity>
+            <TouchableOpacity 
               onPress={navigateToSettings}
               style={{ 
                 backgroundColor: theme.colors.background, 
@@ -584,9 +730,87 @@ export const ActivitiesScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Quick Stats Tiles: Activities / Followers / Following */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, marginTop: 8}}>
+          <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 0, alignItems: 'center', paddingVertical: 4, marginRight: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 }}>
+            <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 4 }}>{userStats?.totalActivities ?? 0}</Text>
+            <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Activities</Text>
+          </View>
+          <TouchableOpacity onPress={() => openFollowList('followers')} activeOpacity={0.8} style={{ flex: 1 }}>
+          <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 0, alignItems: 'center', paddingVertical: 4, marginHorizontal: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 }}>
+            <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 4 }}>{followersCount}</Text>
+            <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Followers</Text>
+          </View>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => openFollowList('following')} activeOpacity={0.8} style={{ flex: 1 }}>
+          <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 0, alignItems: 'center', paddingVertical: 4, marginLeft: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 }}>
+            <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 4 }}>{followingCount}</Text>
+            <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Following</Text>
+          </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Followers/Following Bottom Drawer */}
+        <Modal visible={showFollowModal} animationType="fade" transparent onRequestClose={() => setShowFollowModal(false)}>
+          <TouchableWithoutFeedback onPress={() => setShowFollowModal(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }} />
+          </TouchableWithoutFeedback>
+          <Animated.View
+            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, transform: [{ translateY: sheetTranslateY }] }}
+            {...panResponder.panHandlers}
+          >
+            <View style={{ backgroundColor: theme.colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8, paddingBottom: 24, maxHeight: SHEET_MAX_HEIGHT }}>
+              <View style={{ alignSelf: 'center', width: 44, height: 4, borderRadius: 2, backgroundColor: theme.colors.separator, marginBottom: 12 }} />
+              <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+                <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: 'bold', textAlign: 'center' }}>{followModalType === 'followers' ? 'Followers' : 'Following'}</Text>
+              </View>
+              {followModalLoading ? (
+                <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                  <ActivityIndicator size="small" color={theme.colors.tint} />
+                </View>
+              ) : followModalError ? (
+                <View style={{ padding: 16 }}>
+                  <Text style={{ color: theme.colors.error, textAlign: 'center' }}>{followModalError}</Text>
+                </View>
+              ) : (
+                <FlatList
+                  data={followUsers}
+                  keyExtractor={(item, idx) => item.userId || item.id || String(idx)}
+                  renderItem={({ item }) => (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
+                      <TouchableOpacity onPress={() => navigateToUserProfile(item.userId || item.id)} activeOpacity={0.8}>
+                        <AutoImage
+                          source={{ uri: item.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+                          fallbackSource={{ uri: 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' }}
+                          style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => navigateToUserProfile(item.userId || item.id)} style={{ flex: 1 }} activeOpacity={0.7}>
+                        <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: '600' }}>{item.displayName || item.username || 'User'}</Text>
+                        {!!item.username && <Text style={{ color: theme.colors.textDim, fontSize: 12 }}>@{item.username}</Text>}
+                      </TouchableOpacity>
+                      {followModalType === 'following' && (
+                        <TouchableOpacity
+                          onPress={() => onPressFollowCta(item)}
+                          style={{ backgroundColor: computeFollowCta(item) === 'Following' ? theme.colors.palette.neutral200 : theme.colors.tint, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={{ color: computeFollowCta(item) === 'Following' ? theme.colors.text : '#fff', fontWeight: '600' }}>{computeFollowCta(item)}</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+                  ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+                  ListFooterComponent={<View style={{ height: 12 }} />}
+                />
+              )}
+            </View>
+          </Animated.View>
+        </Modal>
         
         {/* Tabs */}
-        <View style={{ paddingTop: 12 }}>
+        <View style={{ paddingTop: 2 }}>
           <Tabs tabs={["Progress", "Activities"]} current={tab} onTabPress={setTab} />
         </View>
 
