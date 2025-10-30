@@ -11,6 +11,8 @@ import {
   DynamicValueProps,
   PersonalizedPlan
 } from '@/types/onboarding.types'
+import { saveOnboardingData } from '@/infra/api/endpoints/onboarding.api'
+import { getTemporarySessionId } from '@/utils/temporarySessionId'
 
 // Default enhanced onboarding data structure
 const defaultEnhancedOnboardingData: EnhancedOnboardingData = {
@@ -36,7 +38,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
   const [isOnboardingComplete, setIsOnboardingComplete] = useMMKVBoolean('enhanced_onboarding.complete')
   const [currentStep, setCurrentStep] = useState(0)
 
-  const totalSteps = 12 // Enhanced flow with 12 screens (added social proof screen)
+  const totalSteps = 13 // Enhanced flow with 13 screens (added name input screen)
 
   // Initialize data if not exists
   const data = onboardingData || defaultEnhancedOnboardingData
@@ -141,7 +143,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     }
   }, [data, generateValueProps])
 
-  const completeOnboarding = useCallback(() => {
+  const completeOnboarding = useCallback(async () => {
     // Generate dynamic value props and personalized plan
     const valueProps = generateValueProps()
     const personalizedPlan = generatePersonalizedPlan()
@@ -155,6 +157,19 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     
     setOnboardingData(finalData)
     setIsOnboardingComplete(true)
+    
+    // Save onboarding data to backend
+    try {
+      const temporarySessionId = getTemporarySessionId()
+      console.log('💾 Saving onboarding data with session ID:', temporarySessionId)
+      await saveOnboardingData(finalData, temporarySessionId)
+      console.log('✅ Onboarding data saved successfully')
+    } catch (error: any) {
+      console.error('❌ Failed to save onboarding data:', error)
+      // Don't block user flow if save fails - data will be saved on auth attempt
+      // Error handling: If save fails, we'll retry when user signs up/logs in
+    }
+    
     setCurrentStep(totalSteps - 1) // Go to final screen
   }, [data, generateValueProps, generatePersonalizedPlan, setOnboardingData, setIsOnboardingComplete, totalSteps])
 
@@ -181,21 +196,23 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
         return true
       case 3: // Obstacles
         return data.obstacles.length > 0
-      case 4: // Comfort Level
+      case 4: // Name Input
+        return data.name.trim().length > 0
+      case 5: // Comfort Level
         return data.comfortLevel !== null
-      case 5: // Music Genre
+      case 6: // Music Genre
         return data.musicPreferences.length > 0
-      case 6: // Time Commitment
+      case 7: // Time Commitment
         return data.timeCommitment !== null
-      case 7: // Dynamic Value Proposition
+      case 8: // Dynamic Value Proposition
         return true
-      case 8: // Motivation Layer
+      case 9: // Motivation Layer
         return true
-      case 9: // Commitment Screen
+      case 10: // Commitment Screen
         return data.hasCommitted
-      case 10: // Loading
+      case 11: // Loading
         return true
-      case 11: // Day-1 Plan
+      case 12: // Day-1 Plan
         return true
       default:
         return false

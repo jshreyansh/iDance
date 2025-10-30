@@ -180,7 +180,7 @@ export const comfortLevelOptions: OnboardingOption[] = [
 
 ]
 
-// Music genre options
+// Music genre options - Only valid values that match backend enum
 export const musicGenreOptions: OnboardingOption[] = [
   {
     id: 'bollywood',
@@ -188,20 +188,6 @@ export const musicGenreOptions: OnboardingOption[] = [
     icon: 'music-note',
     description: 'Vibrant Indian cinema beats',
     color: '#F59E0B'
-  },
-  {
-    id: 'party_hop',
-    label: 'Party Moves',
-    icon: 'music-note',
-    description: 'Urban street style rhythms',
-    color: '#EF4444'
-  },
-  {
-    id: 'trendy',
-    label: 'Trendy Steps',
-    icon: 'music-note',
-    description: 'Korean pop choreography',
-    color: '#06B6D4'
   },
   {
     id: 'hip_hop',
@@ -224,29 +210,6 @@ export const musicGenreOptions: OnboardingOption[] = [
     description: 'African cultural rhythms',
     color: '#10B981'
   },
-  
-  {
-    id: 'contemprory',
-    label: 'Contemprory',
-    icon: 'music-note',
-    description: 'Korean pop choreography',
-    color: '#06B6D4'
-  },
-  {
-    id: 'ballet',
-    label: 'Ballet',
-    icon: 'music-note',
-    description: 'Korean pop choreography',
-    color: '#06B6D4'
-  },
-  {
-    id: 'classical',
-    label: 'Indian Classical',
-    icon: 'music-note',
-    description: 'Korean pop choreography',
-    color: '#06B6D4'
-  },
-
   {
     id: 'latin',
     label: 'Latin',

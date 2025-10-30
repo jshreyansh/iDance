@@ -7,6 +7,8 @@ import appleAuth from '@invertase/react-native-apple-authentication'
 import { Alert, Platform } from 'react-native'
 import Config from '@/config'
 import { appleLogin } from '@/infra/api/endpoints/auth.api'
+import { getExistingTemporarySessionId } from '@/utils/temporarySessionId'
+import { cleanupOnboardingData, shouldCleanupOnboardingData } from '@/utils/onboardingCleanup'
 
 export interface AppleAuthResult {
   identityToken: string | null
@@ -29,6 +31,9 @@ export interface AppleAuthResponse {
     name: string
     avatar?: string
   }
+  onboarding_migrated?: boolean
+  onboarding_status?: string
+  onboarding_message?: string
 }
 
 /**
@@ -175,16 +180,51 @@ export const performAppleSignIn = async (): Promise<AppleAuthResult | null> => {
  * Send Apple authentication data to backend
  */
 export const authenticateWithBackend = async (
-  appleResult: AppleAuthResult
+  appleResult: AppleAuthResult,
+  onboardingData?: any,
+  isComplete?: boolean
 ): Promise<AppleAuthResponse | null> => {
   try {
     console.log('🍎 Sending Apple auth to backend...')
 
-    const data = await appleLogin({
+    // Get temporary session ID if user completed onboarding
+    const temporarySessionId = getExistingTemporarySessionId()
+    
+    // If user completed onboarding but save failed, retry saving now
+    if (isComplete && temporarySessionId && onboardingData) {
+      try {
+        const { saveOnboardingData } = await import('@/infra/api/endpoints/onboarding.api')
+        await saveOnboardingData(onboardingData, temporarySessionId)
+        console.log('✅ Onboarding data saved before Apple sign-in')
+      } catch (saveError) {
+        console.error('⚠️ Failed to save onboarding data before Apple sign-in, will retry on backend:', saveError)
+      }
+    }
+
+    const appleLoginPayload: { 
+      idToken: string; 
+      nonce?: string; 
+      user?: { name?: { firstName?: string; lastName?: string } };
+      temporary_session_id?: string;
+    } = {
       idToken: appleResult.identityToken!,
       nonce: appleResult.nonce || undefined,
       user: appleResult.user,
-    })
+    }
+    
+    // Include temporary_session_id if available
+    if (temporarySessionId) {
+      appleLoginPayload.temporary_session_id = temporarySessionId
+    }
+
+    const data = await appleLogin(appleLoginPayload)
+
+    // Handle onboarding migration response
+    const migrationStatus = data.onboarding_status
+    if (migrationStatus && shouldCleanupOnboardingData(migrationStatus)) {
+      cleanupOnboardingData()
+      console.log(`✅ Onboarding data migration: ${migrationStatus}`)
+    }
 
     console.log('🍎 Backend authentication successful:', {
       userId: data.user.id,
@@ -208,7 +248,10 @@ export const authenticateWithBackend = async (
  * Complete Apple Sign-In flow
  * Combines Apple authentication and backend verification
  */
-export const completeAppleSignIn = async (): Promise<AppleAuthResponse | null> => {
+export const completeAppleSignIn = async (
+  onboardingData?: any,
+  isComplete?: boolean
+): Promise<AppleAuthResponse | null> => {
   try {
     // Step 1: Get Apple authentication result
     const appleResult = await performAppleSignIn()
@@ -216,8 +259,8 @@ export const completeAppleSignIn = async (): Promise<AppleAuthResponse | null> =
       return null
     }
 
-    // Step 2: Authenticate with backend
-    const backendResult = await authenticateWithBackend(appleResult)
+    // Step 2: Authenticate with backend (pass onboarding data if available)
+    const backendResult = await authenticateWithBackend(appleResult, onboardingData, isComplete)
     return backendResult
   } catch (error: any) {
     console.error('🍎 Complete Apple Sign-In error:', error)

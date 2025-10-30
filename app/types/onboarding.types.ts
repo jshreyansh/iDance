@@ -171,3 +171,33 @@ export interface OnboardingContextType {
   getProgress: () => number
   canProceed: () => boolean
 }
+
+// API Response Types for Onboarding Migration
+export type OnboardingMigrationStatus = 
+  | 'migrated' 
+  | 'already_exists' 
+  | 'not_found' 
+  | 'not_provided' 
+  | 'user_is_guest'
+
+export interface OnboardingSaveResponse {
+  success: boolean
+  message: string
+  temporary_session_id: string
+  expiresAt: string
+  createdAt: string
+}
+
+export interface OnboardingMigrationResponse {
+  onboarding_migrated: boolean
+  onboarding_status: OnboardingMigrationStatus
+  onboarding_message: string
+}
+
+export interface OnboardingGetResponse {
+  found: boolean
+  data: EnhancedOnboardingData | null
+  migrated: boolean
+  migratedToUserId: string | null
+  message: string
+}

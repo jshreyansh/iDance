@@ -385,7 +385,7 @@ export function Day1PlanScreen({
         }
       ]}>
         <Button
-          text="Sign in To Unlock"
+          text="Sign Up To Unlock"
           preset="filled"
           onPress={onNext}
           style={[

@@ -7,6 +7,10 @@ import Config from "@/config"
 import { googleLogin } from "@/infra/api/endpoints/auth.api"
 import { useAuth } from "@/context/AuthContext"
 import { saveToken, saveUserData } from "@/infra/storage/tokenStorage"
+import { getExistingTemporarySessionId } from "@/utils/temporarySessionId"
+import { cleanupOnboardingData, shouldCleanupOnboardingData } from "@/utils/onboardingCleanup"
+import { useEnhancedOnboarding } from "@/context/EnhancedOnboardingContext"
+import { saveOnboardingData } from "@/infra/api/endpoints/onboarding.api"
 
 // For web, we'll use Google Identity Services
 declare global {
@@ -77,6 +81,7 @@ export interface GoogleAuthResponse {
 
 export const useGoogleAuth = () => {
   const { setAuthToken, setAuthEmail, setIsGoogleUser, setUser } = useAuth()
+  const { onboardingData, isComplete } = useEnhancedOnboarding()
   const [isLoading, setIsLoading] = useState(false)
 
   // Use IdToken auth request for iOS (gets tokens directly)
@@ -161,15 +166,42 @@ export const useGoogleAuth = () => {
                     // Use id_token if available, otherwise use access_token
                     const tokenToSend = response.id_token || response.access_token
                     
-                    const backendResponse = await googleLogin({
+                    // Get temporary session ID if user completed onboarding
+                    const temporarySessionId = getExistingTemporarySessionId()
+                    
+                    // If user completed onboarding but save failed, retry saving now
+                    if (isComplete && temporarySessionId && onboardingData) {
+                      try {
+                        await saveOnboardingData(onboardingData, temporarySessionId)
+                        console.log('✅ Onboarding data saved before Google sign-in')
+                      } catch (saveError) {
+                        console.error('⚠️ Failed to save onboarding data before Google sign-in, will retry on backend:', saveError)
+                      }
+                    }
+                    
+                    const googleLoginPayload: { idToken: string; accessToken: string; temporary_session_id?: string } = {
                       idToken: tokenToSend,
                       accessToken: response.access_token || tokenToSend,
-                    })
+                    }
+                    
+                    // Include temporary_session_id if available
+                    if (temporarySessionId) {
+                      googleLoginPayload.temporary_session_id = temporarySessionId
+                    }
+                    
+                    const backendResponse = await googleLogin(googleLoginPayload)
                     
                     if (backendResponse.access_token) {
                       await saveToken(backendResponse.access_token)
                       setAuthToken(backendResponse.access_token)
                       setIsGoogleUser(true)
+                      
+                      // Handle onboarding migration response
+                      const migrationStatus = backendResponse.onboarding_status
+                      if (migrationStatus && shouldCleanupOnboardingData(migrationStatus)) {
+                        cleanupOnboardingData()
+                        console.log(`✅ Onboarding data migration: ${migrationStatus}`)
+                      }
                       
                       const userData = {
                         id: backendResponse.user_id,
@@ -186,7 +218,7 @@ export const useGoogleAuth = () => {
                       await saveUserData(userData)
                       setAuthEmail(backendResponse.user.email)
                       setUser(userData)
-                      
+
                       resolve({ success: true, user: userData })
                     } else {
                       resolve({ success: false, error: 'Backend authentication failed' })
@@ -281,16 +313,43 @@ export const useGoogleAuth = () => {
             
             console.log('✅ Got ID token:', idToken.substring(0, 20) + '...')
             
-            // Send ID token to backend
-            const response = await googleLogin({
+            // Get temporary session ID if user completed onboarding
+            const temporarySessionId = getExistingTemporarySessionId()
+            
+            // If user completed onboarding but save failed, retry saving now
+            if (isComplete && temporarySessionId && onboardingData) {
+              try {
+                await saveOnboardingData(onboardingData, temporarySessionId)
+                console.log('✅ Onboarding data saved before Google sign-in')
+              } catch (saveError) {
+                console.error('⚠️ Failed to save onboarding data before Google sign-in, will retry on backend:', saveError)
+              }
+            }
+            
+            const googleLoginPayload: { idToken: string; accessToken: string; temporary_session_id?: string } = {
               idToken: idToken,
               accessToken: result.params?.access_token || "",
-            })
+            }
+            
+            // Include temporary_session_id if available
+            if (temporarySessionId) {
+              googleLoginPayload.temporary_session_id = temporarySessionId
+            }
+            
+            // Send ID token to backend
+            const response = await googleLogin(googleLoginPayload)
             
             if (response.access_token) {
               await saveToken(response.access_token)
               setAuthToken(response.access_token)
               setIsGoogleUser(true)
+              
+              // Handle onboarding migration response
+              const migrationStatus = response.onboarding_status
+              if (migrationStatus && shouldCleanupOnboardingData(migrationStatus)) {
+                cleanupOnboardingData()
+                console.log(`✅ Onboarding data migration: ${migrationStatus}`)
+              }
               
               const userData = {
                 id: response.user_id,
@@ -344,7 +403,7 @@ export const useGoogleAuth = () => {
     } finally {
       setIsLoading(false)
     }
-  }, [request, promptAsync, setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
+  }, [request, promptAsync, setAuthToken, setAuthEmail, setIsGoogleUser, setUser, isComplete, onboardingData])
 
   // Test function to debug Google configuration
   const testGoogleConfig = useCallback(async () => {

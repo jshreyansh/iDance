@@ -22,6 +22,10 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { AppleSignInButton } from "@/components/AppleSignInButton"
 import { completeAppleSignIn } from "@/services/auth/appleAuth"
 import { LoadingSpinner } from "@/components/LoadingSpinner"
+import { getExistingTemporarySessionId } from "@/utils/temporarySessionId"
+import { cleanupOnboardingData, shouldCleanupOnboardingData } from "@/utils/onboardingCleanup"
+import { saveOnboardingData } from "@/infra/api/endpoints/onboarding.api"
+import { useEnhancedOnboarding } from "@/context/EnhancedOnboardingContext"
 
 interface SignUpScreenProps extends AppStackScreenProps<"SignUp"> {}
 
@@ -39,6 +43,7 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
   const { setAuthToken } = useAuth()
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
   const [appleLoading, setAppleLoading] = useState(false)
+  const { onboardingData, isComplete } = useEnhancedOnboarding()
 
   const {
     themed,
@@ -95,11 +100,44 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
     }
 
     try {
-      const res = await registerUser({ email, password })
+      // Get temporary session ID if user completed onboarding
+      const temporarySessionId = getExistingTemporarySessionId()
+      console.log('🔍 SignUp - Temporary Session ID:', temporarySessionId || 'None (user skipped onboarding)')
+      
+      // If user completed onboarding but save failed, retry saving now
+      if (isComplete && temporarySessionId && onboardingData) {
+        try {
+          await saveOnboardingData(onboardingData, temporarySessionId)
+          console.log('✅ Onboarding data saved before signup')
+        } catch (saveError) {
+          console.error('⚠️ Failed to save onboarding data before signup, will retry on backend:', saveError)
+        }
+      }
+
+      const signupPayload: { email: string; password: string; temporary_session_id?: string } = {
+        email,
+        password
+      }
+      
+      // Include temporary_session_id if available
+      if (temporarySessionId) {
+        signupPayload.temporary_session_id = temporarySessionId
+      }
+      
+      const res = await registerUser(signupPayload)
       const token = res.data?.access_token
+      
       if (token) {
         await saveToken(token)
         setAuthToken(token)
+        
+        // Handle onboarding migration response
+        const migrationStatus = res.data?.onboarding_status
+        if (migrationStatus && shouldCleanupOnboardingData(migrationStatus)) {
+          cleanupOnboardingData()
+          console.log(`✅ Onboarding data migration: ${migrationStatus}`)
+        }
+        
         try {
           const userRes = await getUserInfo(token)
           setResponse(JSON.stringify(userRes.data, null, 2))
@@ -154,7 +192,7 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
       setAppleLoading(true)
       console.log('🍎 Starting Apple Sign-In...')
       
-      const result = await completeAppleSignIn()
+      const result = await completeAppleSignIn(onboardingData, isComplete)
       
       if (result) {
         console.log('🍎 Apple Sign-In successful!', result.user)
@@ -165,6 +203,12 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
         
         // Update auth context
         setAuthToken(result.access_token)
+        
+        // Handle onboarding migration response
+        if (result.onboarding_status && shouldCleanupOnboardingData(result.onboarding_status)) {
+          cleanupOnboardingData()
+          console.log(`✅ Onboarding data migration: ${result.onboarding_status}`)
+        }
         
         // Navigation handled by AuthContext automatically
       } else {

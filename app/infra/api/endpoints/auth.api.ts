@@ -1,15 +1,15 @@
 import { api } from '../api'
 
-export const loginUser = async (payload: { email: string; password: string }) => {
+export const loginUser = async (payload: { email: string; password: string; temporary_session_id?: string }) => {
   return api.post('/auth/login', payload)
 }
 
-export const registerUser = async (payload: { email: string; password: string }) => {
+export const registerUser = async (payload: { email: string; password: string; temporary_session_id?: string }) => {
   return api.post('/auth/signup', payload)
 }
 
 // 🔥 Updated Google Login to match backend response
-export const googleLogin = async (payload: { idToken: string; accessToken: string }) => {
+export const googleLogin = async (payload: { idToken: string; accessToken: string; temporary_session_id?: string }) => {
   try {
     const response = await api.post('/auth/google', payload)
     return response.data // Return the data directly
@@ -34,7 +34,8 @@ export const testGoogleConfig = async () => {
 export const appleLogin = async (payload: { 
   idToken: string; 
   nonce?: string; 
-  user?: { name?: { firstName?: string; lastName?: string } } 
+  user?: { name?: { firstName?: string; lastName?: string } };
+  temporary_session_id?: string;
 }) => {
   try {
     const response = await api.post('/auth/apple', payload)

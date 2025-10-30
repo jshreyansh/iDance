@@ -36,6 +36,7 @@ import * as storage from "./utils/storage"
 import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
 import { initializeAnalytics } from "./services/analytics"
+import { getTemporarySessionId } from "./utils/temporarySessionId"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -142,6 +143,10 @@ export function App() {
     
     const initializeApp = async () => {
       try {
+        // Initialize temporary session ID for onboarding (generates UUID if not exists)
+        const sessionId = getTemporarySessionId()
+        console.log('🆔 Temporary Session ID initialized:', sessionId)
+        
         await initI18n()
         if (isMounted) setIsI18nInitialized(true)
         
