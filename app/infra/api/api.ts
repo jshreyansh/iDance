@@ -33,7 +33,7 @@ class CrossPlatformEventEmitter {
 export const authEventEmitter = new CrossPlatformEventEmitter()
 
 // ===== CONFIGURATION =====
-const IS_LIVE = false  // Change this to switch between live and test - SET TO FALSE FOR DEVELOPMENT
+const IS_LIVE = true  // Change this to switch between live and test - SET TO FALSE FOR DEVELOPMENT
 
 // URLs
 const LIVE_URL = 'https://movesai.club'

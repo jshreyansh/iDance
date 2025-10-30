@@ -244,6 +244,35 @@ export const SettingsScreen = () => {
             Account
           </Text>
           
+          {/* Edit Profile Button */}
+          <TouchableOpacity
+            onPress={() => (navigation as any).navigate('Profile')}
+            style={[styles.settingCard, {
+              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.separator,
+            }]}
+          >
+            <MaterialIcons 
+              name="edit" 
+              size={24} 
+              color={theme.colors.tint} 
+              style={styles.settingIcon}
+            />
+            <View style={styles.settingContent}>
+              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+                Edit Profile
+              </Text>
+              <Text style={[styles.settingSubtitle, { color: theme.colors.textDim }]}>
+                Update your profile information
+              </Text>
+            </View>
+            <MaterialIcons 
+              name="chevron-right" 
+              size={20} 
+              color={theme.colors.textDim} 
+            />
+          </TouchableOpacity>
+          
           {/* Logout Button */}
           <TouchableOpacity
             onPress={handleLogout}

@@ -211,7 +211,7 @@ function DemoNavigatorContent() {
                 <Text style={[
                   themed($sidebarItemText),
                   activeTab === 'DanceLibrary' && themed($sidebarItemTextActive)
-                ]}>Library</Text>
+                ]}>Explore</Text>
               </TouchableOpacity>
               
               {/* <TouchableOpacity 
@@ -413,9 +413,9 @@ function DemoNavigatorContent() {
             tabPress: handleGuestNavigation,
           })}
           options={{
-            tabBarLabel: 'Library',
+            tabBarLabel: 'Explore',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="library-music" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name="public" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -453,7 +453,7 @@ function DemoNavigatorContent() {
             tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="build" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name="link" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />

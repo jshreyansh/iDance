@@ -177,6 +177,12 @@ export const ActivitiesScreen = () => {
       try {
         const statsRes = await getUserStats(token)
         setUserStats(statsRes.data)
+        
+        // Debug: Log stats to compare with activities count
+        console.log('🔍 getUserStats API Response:', {
+          totalActivities: statsRes.data?.totalActivities,
+          statsData: statsRes.data,
+        })
       } catch (err: any) {
         setStatsError('Failed to load user stats')
       }
@@ -231,6 +237,23 @@ export const ActivitiesScreen = () => {
       }
 
       const res = await getUserHistory(token, page, 20, activityType)
+      
+      // Debug: Log API response to understand the discrepancy
+      console.log('🔍 getUserHistory API Response:', {
+        activityType,
+        page,
+        total: res.data?.total,
+        activitiesCount: res.data?.activities?.length,
+        activities: res.data?.activities?.map((a: any) => ({
+          _id: a._id,
+          activityType: a.activityType,
+          hasPreviewImage: !!a.previewImage,
+          hasVideoThumbnailUrl: !!a.videoThumbnailUrl,
+          hasThumbnail: !!a.thumbnail,
+        })),
+        hasMore: res.data?.hasMore,
+        summary: res.data?.summary,
+      })
       
       if (isRefresh || page === 1) {
         setHistoryData(res.data)
@@ -391,11 +414,36 @@ export const ActivitiesScreen = () => {
     loadSectionHistory(sectionType, 1, true)
   }, [loadSectionHistory])
 
-  // Get activities for current section (no filtering needed since API returns section-specific data)
+  // Get activities for current section - filter to only show sessions
   const filteredActivities = useMemo(() => {
     if (!historyData?.activities) return []
-    return historyData.activities
-  }, [historyData?.activities])
+    
+    // Filter to only show sessions (exclude breakdowns and challenges)
+    // Backend sometimes returns breakdowns even when activity_type=session is requested
+    const sessionsOnly = historyData.activities.filter((activity: any) => 
+      activity.activityType === 'session'
+    )
+    
+    // Debug: Log filtered activities to identify rendering issues
+    console.log('🔍 filteredActivities:', {
+      total: historyData.total,
+      activitiesCount: historyData.activities.length,
+      sessionsCount: sessionsOnly.length,
+      activities: historyData.activities.map((a: any) => ({
+        _id: a._id,
+        activityType: a.activityType,
+      })),
+      filteredSessions: sessionsOnly.map((a: any) => ({
+        _id: a._id,
+        activityType: a.activityType,
+      })),
+      // Check for duplicate IDs which would cause FlatList issues
+      uniqueIds: new Set(sessionsOnly.map((a: any) => a._id)).size,
+      totalIds: sessionsOnly.length,
+    })
+    
+    return sessionsOnly
+  }, [historyData?.activities, historyData?.total])
 
   // Handle video press for activities
   const handleActivityVideoPress = useCallback((activity: any) => {
@@ -462,32 +510,6 @@ export const ActivitiesScreen = () => {
       })
     }
     
-    // Calculate stats overlay based on activity type
-    let overlayText: string = ''
-    let overlayIcon: string = 'info'
-    
-    if (item.activityType === 'session') {
-      const duration = item.durationMinutes || item.metadata?.duration || 0
-      overlayText = `${duration}min`
-      overlayIcon = 'access-time'
-    } else if (item.activityType === 'breakdown') {
-      const steps = item.metadata?.totalSteps || item.totalSteps || 0
-      overlayText = `${steps} steps`
-      overlayIcon = 'video-library'
-    } else if (item.activityType === 'challenge') {
-      overlayText = item.metadata?.rank ? `#${item.metadata.rank}` : 'Challenge'
-      overlayIcon = 'emoji-events'
-    }
-
-    // Calculate grade/score for color coding
-    const score = item.score || item.metadata?.score
-    let gradeColor: string = theme.colors.palette.neutral500
-    if (score) {
-      if (score >= 90) gradeColor = theme.colors.palette.accent500
-      else if (score >= 80) gradeColor = theme.colors.palette.primary500
-      else if (score >= 70) gradeColor = theme.colors.palette.secondary500
-    }
-    
     // Get thumbnail URL with fallback
     const thumbnailUrl = item.previewImage || item.videoThumbnailUrl || item.thumbnail || 'https://placehold.co/200x200?text=Video'
     
@@ -546,54 +568,6 @@ export const ActivitiesScreen = () => {
             >
               <MaterialIcons name="edit" size={16} color="#fff" />
             </TouchableOpacity>
-          )}
-          
-          {/* Stats Overlay - Only show if we have overlay text */}
-          {overlayText && overlayText.length > 0 && (
-            <View style={{
-              position: 'absolute',
-              top: 4,
-              left: 4,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              paddingHorizontal: 6,
-              paddingVertical: 3,
-              borderRadius: 4,
-            }}>
-              <MaterialIcons name={overlayIcon as any} size={12} color="#fff" />
-              <Text style={{ 
-                color: '#fff', 
-                fontSize: 10, 
-                fontWeight: 'bold',
-                marginLeft: 3
-              }}>
-                {overlayText}
-              </Text>
-            </View>
-          )}
-
-          {/* Score Badge (if available) */}
-          {score !== null && score !== undefined && (
-            <View style={{
-              position: 'absolute',
-              bottom: 4,
-              right: 4,
-              width: 20,
-              height: 20,
-              borderRadius: 10,
-              backgroundColor: gradeColor,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}>
-              <Text style={{ 
-                color: '#fff', 
-                fontSize: 10, 
-                fontWeight: 'bold' 
-              }}>
-                {Math.round(score)}
-              </Text>
-            </View>
           )}
         </View>
       </TouchableOpacity>
@@ -680,7 +654,7 @@ export const ActivitiesScreen = () => {
             </Text> */}
           </View>
           <View style={{ flexDirection: 'row' }}>
-            <TouchableOpacity 
+            {/* <TouchableOpacity 
               onPress={() => navigation.navigate('Profile' as never)}
               style={{ 
                 backgroundColor: theme.colors.background, 
@@ -695,8 +669,8 @@ export const ActivitiesScreen = () => {
                 size={Platform.OS === 'web' ? 20 : 24} 
                 color={theme.colors.text} 
               />
-            </TouchableOpacity>
-            <TouchableOpacity 
+            </TouchableOpacity> */}
+            {/* <TouchableOpacity 
               onPress={() => (navigation as any).navigate('UserSearch')}
               style={{ 
                 backgroundColor: theme.colors.background, 
@@ -711,7 +685,7 @@ export const ActivitiesScreen = () => {
                 size={Platform.OS === 'web' ? 20 : 24} 
                 color={theme.colors.text} 
               />
-            </TouchableOpacity>
+            </TouchableOpacity> */}
             <TouchableOpacity 
               onPress={navigateToSettings}
               style={{ 
@@ -731,11 +705,11 @@ export const ActivitiesScreen = () => {
           </View>
         </View>
 
-        {/* Quick Stats Tiles: Activities / Followers / Following */}
+        {/* Quick Stats Tiles: Sessions / Followers / Following */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, marginTop: 8}}>
           <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 0, alignItems: 'center', paddingVertical: 4, marginRight: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 }}>
-            <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 4 }}>{userStats?.totalActivities ?? 0}</Text>
-            <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Activities</Text>
+            <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 16, marginTop: 4 }}>{userStats?.totalSessions ?? 0}</Text>
+            <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 2 }}>Sessions</Text>
           </View>
           <TouchableOpacity onPress={() => openFollowList('followers')} activeOpacity={0.8} style={{ flex: 1 }}>
           <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 16, borderWidth: 0, alignItems: 'center', paddingVertical: 4, marginHorizontal: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 }}>
@@ -837,7 +811,7 @@ export const ActivitiesScreen = () => {
             
             {/* Stat Cards Row (Single Row, 3 Cards) */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 24 }}>
-              {/* Activities Card */}
+              {/* Sessions Card */}
               <View style={{ 
                 flex: 1, 
                 backgroundColor: theme.colors.background, 
@@ -853,8 +827,8 @@ export const ActivitiesScreen = () => {
                 elevation: 5,
               }}>
                 <MaterialIcons name="emoji-people" size={28} color={theme.colors.tint} />
-                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18, marginTop: 6 }}>{userStats?.totalActivities ?? 0}</Text>
-                <Text style={{ color: theme.colors.textDim, fontSize: 14, marginTop: 2 }}>Activities</Text>
+                <Text style={{ color: theme.colors.text, fontWeight: 'bold', fontSize: 18, marginTop: 6 }}>{userStats?.totalSessions ?? 0}</Text>
+                <Text style={{ color: theme.colors.textDim, fontSize: 14, marginTop: 2 }}>Sessions</Text>
               </View>
               
               <View style={{ 
@@ -1002,7 +976,13 @@ export const ActivitiesScreen = () => {
               <FlatList
                 data={filteredActivities}
                 renderItem={renderGridCard}
-                keyExtractor={(item) => item._id}
+                keyExtractor={(item, index) => {
+                  // Debug: Log key extraction to identify missing/duplicate keys
+                  if (!item._id) {
+                    console.warn('⚠️ Activity missing _id at index:', index, item)
+                  }
+                  return item._id || `activity-${index}` // Fallback for missing IDs
+                }}
                 numColumns={NUM_COLUMNS}
                 columnWrapperStyle={{ 
                   paddingHorizontal: GRID_PADDING

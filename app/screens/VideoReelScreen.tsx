@@ -130,6 +130,8 @@ export const VideoReelScreen = () => {
   const [videoDuration, setVideoDuration] = useState(0)
   const [currentTime, setCurrentTime] = useState(0)
   const [isSeeking, setIsSeeking] = useState(false)
+  // Store durations per video ID to ensure correct duration for each video
+  const videoDurationsMap = useRef<{ [videoId: string]: number }>({})
   
   // Recording overlay state
   const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
@@ -158,7 +160,7 @@ export const VideoReelScreen = () => {
   useEffect(() => {
     if (routeBreakdownData && enablePracticeMode) {
       setPracticeOn(true)
-      setPlaybackSpeed(0.75)
+      setPlaybackSpeed(1.0) // Default to 1x speed instead of 0.75x
       setShowTrimMode(true)
     }
   }, [routeBreakdownData, enablePracticeMode])
@@ -168,6 +170,17 @@ export const VideoReelScreen = () => {
 
   // Get current item
   const currentItem = items[currentIndex]
+
+  // Restore video duration when current video changes and we have stored duration
+  useEffect(() => {
+    if (currentItem && videoDurationsMap.current[currentItem.id]) {
+      const storedDuration = videoDurationsMap.current[currentItem.id]
+      console.log('📹 Current video changed - restoring stored duration:', currentItem.id, storedDuration)
+      setVideoDuration(storedDuration)
+      setLoopStartTime(0)
+      setLoopEndTime(storedDuration)
+    }
+  }, [currentItem?.id])
 
   useEffect(() => {
     let isMounted = true
@@ -304,20 +317,34 @@ export const VideoReelScreen = () => {
     if (viewableItems && viewableItems.length > 0) {
       const top = viewableItems[0]
       if (typeof top.index === 'number') {
-        setCurrentIndex(top.index)
+        const newIndex = top.index
+        const newItem = items[newIndex]
+        setCurrentIndex(newIndex)
         // Turn off practice mode when scrolling to new video
         if (practiceOn) {
           setPracticeOn(false)
         }
         // Reset video progress for new video
         setCurrentTime(0)
-        setVideoDuration(0)
+        
+        // Restore duration from stored map if available, otherwise reset to 0
+        if (newItem && videoDurationsMap.current[newItem.id]) {
+          const storedDuration = videoDurationsMap.current[newItem.id]
+          console.log('📹 Restoring stored duration for video:', newItem.id, 'Duration:', storedDuration)
+          setVideoDuration(storedDuration)
+          setLoopStartTime(0)
+          setLoopEndTime(storedDuration)
+        } else {
+          // Reset duration - will be set when video loads
+          setVideoDuration(0)
+          setLoopStartTime(0)
+          setLoopEndTime(0)
+        }
+        
         // Reset all practice mode settings to default when switching videos
         setPlaybackSpeed(1.0)
         setShowTrimMode(false)
         setIsLooping(false)
-        setLoopStartTime(0)
-        setLoopEndTime(0)
         setIsMirrored(false)
         setShowSpeedModal(false)
         // Reset breakdown data when switching videos
@@ -608,10 +635,28 @@ export const VideoReelScreen = () => {
         }
       }}
       onVideoLoad={(data) => {
-        setVideoDuration(data.duration)
-        // Initialize trim range when video loads
-        setLoopStartTime(0)
-        setLoopEndTime(data.duration)
+        // Validate duration comes from video (must be a positive number)
+        const duration = data?.duration
+        if (!duration || duration <= 0 || !isFinite(duration)) {
+          console.warn('⚠️ Invalid video duration from onLoad:', duration, 'Video ID:', item.id)
+          return
+        }
+        
+        // Always store duration for this video ID (from actual video, not data)
+        videoDurationsMap.current[item.id] = duration
+        console.log('📹 Video loaded - Duration:', duration, 'Video ID:', item.id, 'Index:', index, 'Current Index:', currentIndex)
+        
+        // Only update current videoDuration if this video is currently active
+        // This prevents stale duration from inactive videos overwriting the current video's duration
+        if (index === currentIndex) {
+          console.log('✅ Setting duration for active video:', item.id, duration)
+          setVideoDuration(duration)
+          // Initialize trim range when video loads
+          setLoopStartTime(0)
+          setLoopEndTime(duration)
+        } else {
+          console.log('💾 Stored duration for inactive/preloaded video:', item.id, duration)
+        }
       }}
       onSeek={onSeek}
       onSeekStart={onSeekStart}
@@ -916,6 +961,29 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     }
   }, [item.id])
 
+  // Update video rate when playbackSpeed changes to ensure timeline updates correctly
+  useEffect(() => {
+    if (videoRef.current && isActive && playbackSpeed) {
+      try {
+        // Ensure video rate is updated when speed changes
+        if (Platform.OS === 'web') {
+          // Web video element
+          if (videoRef.current && videoRef.current.setStatusAsync) {
+            videoRef.current.setStatusAsync({ rate: playbackSpeed, shouldCorrectPitch: true }).catch(() => {})
+          }
+        } else {
+          // Native video
+          if (videoRef.current && videoRef.current.setRateAsync) {
+            videoRef.current.setRateAsync(playbackSpeed, true).catch(() => {})
+          }
+        }
+      } catch (error) {
+        // Silently handle errors - rate prop should handle this anyway
+        console.log('Video rate update:', error)
+      }
+    }
+  }, [playbackSpeed, isActive])
+
 
   // Trim handles state
   const [isDragging, setIsDragging] = useState(false)
@@ -1018,10 +1086,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     setDragStartTime(0)
   }
 
-  // Calculate positions for trim handles
+  // Calculate positions for trim handles (prevent division by zero and clamp values)
   const startPosition = videoDuration > 0 ? (loopStartTime / videoDuration) * timelineWidth : 0
   const endPosition = videoDuration > 0 ? (loopEndTime / videoDuration) * timelineWidth : timelineWidth
-  const currentPosition = videoDuration > 0 ? (currentTime / videoDuration) * timelineWidth : 0
+  const currentPosition = videoDuration > 0 ? Math.min(Math.max(currentTime / videoDuration, 0), 1) * timelineWidth : 0
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
@@ -1268,8 +1336,8 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         </View>
       )}
 
-      {/* Practice Mode Video Controls and Progress Bar */}
-      {practiceOn && videoDuration > 0 && (
+      {/* Practice Mode Video Controls and Progress Bar - Always show when practice mode is on */}
+      {practiceOn && (
         <View style={{ position: 'absolute', left: 12, right: 12, bottom: 150 }}>
           {/* Show normal progress bar when not in trim mode */}
           {!showTrimMode && (
@@ -1277,7 +1345,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               {/* Current time badge - positioned above the slider thumb */}
               <View style={{
                 position: 'absolute',
-                left: Math.max(0, Math.min((currentTime / videoDuration) * (SCREEN_WIDTH - 48) - 30, SCREEN_WIDTH - 108)),
+                left: videoDuration > 0 
+                  ? Math.max(0, Math.min((currentTime / videoDuration) * (SCREEN_WIDTH - 48) - 30, SCREEN_WIDTH - 108))
+                  : 0,
                 top: -32,
                 backgroundColor: 'rgba(0,0,0,0.85)',
                 paddingHorizontal: 10,
@@ -1302,21 +1372,22 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 zIndex: 10
               }}>
                 <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {formatTime(videoDuration)}
+                  {videoDuration > 0 ? formatTime(videoDuration) : '--:--'}
                 </Text>
               </View>
 
               <Slider
                 style={{ width: '100%', height: 20 }}
                 minimumValue={0}
-                maximumValue={videoDuration || 1}
-                value={currentTime}
+                maximumValue={videoDuration > 0 ? videoDuration : 1}
+                value={Math.min(currentTime, videoDuration > 0 ? videoDuration : 1)}
                 onValueChange={onSeek}
                 onSlidingStart={onSeekStart}
                 onSlidingComplete={(value) => onSeekComplete(value, videoRef)}
                 minimumTrackTintColor={theme.colors.tint}
                 maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
                 thumbTintColor="white"
+                disabled={videoDuration <= 0}
               />
             </View>
           )}
@@ -1352,7 +1423,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 zIndex: 10
               }}>
                 <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {formatTime(videoDuration)}
+                  {videoDuration > 0 ? formatTime(videoDuration) : '--:--'}
                 </Text>
               </View>
 

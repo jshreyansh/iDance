@@ -581,7 +581,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         <LearnDanceFromVideos />
 
         {/* Trendy Videos Section */}
-        <View style={themed($trendyVideosSection)}>
+        {/* <View style={themed($trendyVideosSection)}>
           <Text preset="subheading" text="Trendy Videos" style={themed($trendyVideosTitle)} />
           
           <View style={themed($gridContainer)}>
@@ -607,7 +607,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
                   }}
                 />
                 
-                {/* Loading Overlay */}
+                
                 {trendyVideoLoading === video.id && (
                   <View style={themed($gridLoadingOverlay)}>
                     <ActivityIndicator size="small" color={themed({ colors: { tint: '' } }).colors.tint} />
@@ -619,9 +619,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
                   <Text text={video.title} style={themed($gridCardTitle)} numberOfLines={2} />
                   <View style={themed($gridCardDetails)}>
                     <Text text={`${video.duration} • ${video.views} views`} style={themed($gridCardDuration)} />
-                    {/* <View style={themed($gridCardDifficulty)}>
-                      <Text text={video.difficulty} style={themed($gridCardDifficultyText)} />
-                    </View> */}
+                   
                   </View>
                   <TouchableOpacity 
                     style={themed($gridCardButton)}
@@ -634,7 +632,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
               </TouchableOpacity>
             ))}
           </View>
-        </View>
+        </View> */}
       </View>
 
       {/* Error Modal */}
@@ -656,7 +654,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
 // Container style
 const $container: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.lg,
-  paddingTop: spacing.lg,
+  paddingTop: spacing.xxxl,
   paddingBottom: spacing.xl,
 })
 

@@ -193,25 +193,6 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   const sessions = profileData?.content.filter(item => item.type === 'session') || []
   const breakdowns = profileData?.content.filter(item => item.type === 'breakdown') || []
 
-  // Calculate grade based on performance (placeholder logic)
-  const calculateGrade = (metadata: any) => {
-    // Placeholder logic - could be based on score, difficulty, etc.
-    const score = metadata?.score || Math.random() * 100
-    if (score >= 90) return 'S'
-    if (score >= 80) return 'A'
-    if (score >= 70) return 'B'
-    return 'C'
-  }
-
-  const getGradeColor = (grade: string) => {
-    switch (grade) {
-      case 'S': return '#FFD700' // Gold
-      case 'A': return '#00FF00' // Green
-      case 'B': return '#FFA500' // Orange
-      default: return '#FF6B6B' // Red
-    }
-  }
-
   if (loading) {
     return (
       <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
@@ -268,23 +249,8 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 
   // Render content card component (3-column grid like ActivitiesScreen)
   const renderContentCard = ({ item, index }: { item: any; index: number }) => {
-    const grade = calculateGrade(item.metadata)
-    const gradeColor = getGradeColor(grade)
-    
     // Get thumbnail URL with fallback
     const thumbnailUrl = item.previewImage || item.videoThumbnailUrl || item.thumbnail || 'https://placehold.co/200x200?text=Video'
-    
-    // Calculate stats overlay based on type
-    let overlayText = ''
-    let overlayIcon = 'info'
-    
-    if (item.type === 'session') {
-      overlayText = `${item.metadata?.duration || 0}min`
-      overlayIcon = 'access-time'
-    } else if (item.type === 'breakdown') {
-      overlayText = `${item.metadata?.totalSteps || 0} steps`
-      overlayIcon = 'video-library'
-    }
     
     // Calculate which column this card is in (0, 1, or 2)
     const columnIndex = index % NUM_COLUMNS
@@ -316,57 +282,6 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               borderRadius: 4
             }}
           />
-          
-          {/* Stats Overlay */}
-          {overlayText && overlayText.length > 0 && (
-            <View style={{
-              position: 'absolute',
-              top: 4,
-              left: 4,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              paddingHorizontal: 6,
-              paddingVertical: 3,
-              borderRadius: 4,
-            }}>
-              <MaterialIcons name={overlayIcon as any} size={12} color="#fff" />
-              <Text style={{ 
-                color: '#fff', 
-                fontSize: 10, 
-                fontWeight: 'bold',
-                marginLeft: 3
-              }}>
-                {overlayText}
-              </Text>
-            </View>
-          )}
-          
-          {/* Grade Badge */}
-          <View style={{
-            position: 'absolute',
-            top: 4,
-            right: 4,
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            backgroundColor: gradeColor,
-            justifyContent: 'center',
-            alignItems: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-            elevation: 4
-          }}>
-            <Text style={{ 
-              color: '#fff', 
-              fontSize: 10, 
-              fontWeight: 'bold' 
-            }}>
-              {grade}
-            </Text>
-          </View>
         </View>
       </TouchableOpacity>
     )
@@ -482,7 +397,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-        paddingTop: 66,
+        paddingTop: Platform.OS === 'web' ? 20 : 66,
         paddingBottom: 8,
         backgroundColor: theme.colors.background
       }}>
@@ -495,10 +410,10 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           fontSize: 18,
           fontWeight: 'bold',
           flex: 1,
-          textAlign: 'center',
-          marginHorizontal: 16
+          textAlign: 'left',
+          marginLeft: 16
         }}>
-          {profileData.profile.displayName?.substring(0, 8) || profileData.profile.username?.substring(0, 8) || 'Profile'}
+          {profileData.profile.username || 'Profile'}
         </Text>
         
         <TouchableOpacity onPress={handleMenuPress}>
@@ -509,15 +424,17 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
       {/* Profile Header - Fixed */}
       <View style={{
         paddingHorizontal: 16,
+        paddingTop: 16,
         paddingBottom: 24,
         backgroundColor: theme.colors.background
       }}>
-        {/* Avatar and User Info */}
+        {/* Avatar and User Info - Picture on left, Name and Stats on right */}
         <View style={{
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           marginBottom: 16
         }}>
+          {/* Left side - Profile Picture */}
           <AutoImage
             source={{ 
               uri: profileData.profile.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' 
@@ -529,85 +446,96 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               width: 80,
               height: 80,
               borderRadius: 40,
-              borderWidth: 3,
-              borderColor: theme.colors.tint,
+              borderWidth: 2,
+              borderColor: theme.colors.separator,
               marginRight: 16
             }}
           />
           
+          {/* Right side - Name and Stats */}
           <View style={{ flex: 1 }}>
+            {/* Display Name */}
             <Text style={{
               color: theme.colors.text,
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: 'bold',
-              marginBottom: 4
+              marginBottom: 12
             }}>
-              {profileData.profile.displayName || 'User'}
+              {profileData.profile.displayName || profileData.profile.username || 'User'}
             </Text>
-            <Text style={{
-              color: theme.colors.textDim,
-              fontSize: 16
+            
+            {/* Stats Row: Activities / Following / Followers */}
+            <View style={{
+              flexDirection: 'row',
             }}>
-              @{profileData.profile.username}
-            </Text>
+              <View style={{ marginRight: 24 }}>
+                <Text style={{
+                  color: theme.colors.text,
+                  fontSize: 16,
+                  fontWeight: 'bold'
+                }}>
+                  {(profileData.stats.totalSessions || 0) + (profileData.stats.totalBreakdowns || 0)}
+                </Text>
+                <Text style={{
+                  color: theme.colors.textDim,
+                  fontSize: 14,
+                  marginTop: 2
+                }}>
+                  Activities
+                </Text>
+              </View>
+              
+              <View style={{ marginRight: 24 }}>
+                <Text style={{
+                  color: theme.colors.text,
+                  fontSize: 16,
+                  fontWeight: 'bold'
+                }}>
+                  {typeof followingCount !== 'undefined' ? followingCount : 0}
+                </Text>
+                <Text style={{
+                  color: theme.colors.textDim,
+                  fontSize: 14,
+                  marginTop: 2
+                }}>
+                  Following
+                </Text>
+              </View>
+              
+              <View>
+                <Text style={{
+                  color: theme.colors.text,
+                  fontSize: 16,
+                  fontWeight: 'bold'
+                }}>
+                  {typeof followersCount !== 'undefined' ? followersCount : 0}
+                </Text>
+                <Text style={{
+                  color: theme.colors.textDim,
+                  fontSize: 14,
+                  marginTop: 2
+                }}>
+                  Followers
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
 
-        {/* Stats Row: Activities / Following / Followers */}
-        <View style={{
-          flexDirection: 'row',
-          justifyContent: 'space-around',
-          marginBottom: 20
-        }}>
-          <View style={{ alignItems: 'center' }}>
+        {/* Bio Section */}
+        {profileData.profile.bio && (
+          <View style={{
+            marginBottom: 16
+          }}>
             <Text style={{
               color: theme.colors.text,
-              fontSize: 18,
-              fontWeight: 'bold'
+              fontSize: 15,
+              lineHeight: 20
             }}>
-              {(profileData.stats.totalSessions || 0) + (profileData.stats.totalBreakdowns || 0)
-              }
-            </Text>
-            <Text style={{
-              color: theme.colors.textDim,
-              fontSize: 14
-            }}>
-              Activities
+              {profileData.profile.bio}
             </Text>
           </View>
-          
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{
-              color: theme.colors.text,
-              fontSize: 18,
-              fontWeight: 'bold'
-            }}>
-              {typeof followingCount !== 'undefined' ? followingCount : 0}
-            </Text>
-            <Text style={{
-              color: theme.colors.textDim,
-              fontSize: 14
-            }}>
-              Following
-            </Text>
-          </View>
-          
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{
-              color: theme.colors.text,
-              fontSize: 18,
-              fontWeight: 'bold'
-            }}>
-              {typeof followersCount !== 'undefined' ? followersCount : 0}
-            </Text>
-            <Text style={{
-              color: theme.colors.textDim,
-              fontSize: 14
-            }}>
-              Followers
-            </Text>
-          </View>
-        </View>
+        )}
 
         {/* Follow Button - hidden on own profile */}
         {!isOwnProfile && (
@@ -618,7 +546,8 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
               paddingVertical: 12,
               paddingHorizontal: 24,
               borderRadius: 8,
-              alignItems: 'center'
+              alignItems: 'center',
+              marginTop: 8
             }}
           >
             <Text style={{
