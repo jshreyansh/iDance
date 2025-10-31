@@ -62,7 +62,10 @@ export const getDanceBreakdown = async (
   payload: {
     video_url: string;
     mode?: string;
-    target_difficulty?: string
+    target_difficulty?: string;
+    create_session_only?: boolean;
+    difficulty?: string;
+    customInstructions?: string;
   }
 ) => {
   return api.post('/api/ai/dance-breakdown', payload, {
@@ -80,6 +83,20 @@ export const getDanceBreakdowns = async (token: string) => {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
+  })
+}
+
+// Fetch (or trigger) breakdown for an existing session
+export const getSessionBreakdown = async (
+  token: string,
+  sessionId: string,
+) => {
+  return api.get(`/api/sessions/${sessionId}/breakdown`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    timeout: 300000,
   })
 }
 
@@ -161,3 +178,65 @@ export const uploadVideoToS3 = async (uploadUrl: string, videoBlob: Blob, conten
     body: videoBlob,
   })
 } 
+
+// Sessions-first flow for user-uploaded videos
+export const startSession = async (
+  token: string,
+  body: {
+    style: string
+    sessionType: 'solo' | 'duo' | 'group'
+    isPublic: boolean
+    sharedToFeed: boolean
+  }
+) => {
+  return api.post('/api/sessions/start', body, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+export const getVideoUploadPresign = async (
+  token: string,
+  body: { session_id: string; content_type: string; file_extension: string }
+) => {
+  return api.post('/api/s3/upload/video', body, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+export const getThumbnailUploadPresign = async (
+  token: string,
+  body: { session_id: string; content_type: string; file_extension: string }
+) => {
+  return api.post('/api/s3/upload/thumbnail', body, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+export const completeSession = async (
+  token: string,
+  body: {
+    sessionId: string
+    videoURL: string
+    videoFileKey: string
+    thumbnailURL?: string
+    durationMinutes: number
+    caloriesBurned: number
+    endTime: string
+  }
+) => {
+  return api.post('/api/sessions/complete', body, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}

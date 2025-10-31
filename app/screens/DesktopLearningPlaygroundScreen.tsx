@@ -15,6 +15,8 @@ import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Screen } from '@/components/Screen'
 import { Text } from '@/components/Text'
 import { useAppTheme } from '@/theme/context'
+import { getSessionBreakdown } from '@/infra/api/endpoints/auth.api'
+import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { MaterialIcons } from '@expo/vector-icons'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -155,7 +157,8 @@ export const DesktopLearningPlaygroundScreen = () => {
   const [isMuted, setIsMuted] = useState(false)
   const [videoDuration, setVideoDuration] = useState(0)
   const [currentTime, setCurrentTime] = useState(0)
-  const [videoLoading, setVideoLoading] = useState(true)
+  const [videoLoading, setVideoLoading] = useState(false)
+  const [getStepsLoading, setGetStepsLoading] = useState(false)
   const [isLooping, setIsLooping] = useState(false)
   const [loopStepIndex, setLoopStepIndex] = useState<number | null>(null)
   const [isCustomLooping, setIsCustomLooping] = useState(false)
@@ -217,6 +220,13 @@ export const DesktopLearningPlaygroundScreen = () => {
   const videoRef = useRef<Video>(null)
   const cameraVideoRef = useRef<any>(null)
 
+  // Route params convenience (declare early for hooks)
+  const routeParams = route.params as any
+  const sessionIdFromRoute = routeParams?.sessionId
+  const initialVideoUrlFromRoute: string | undefined = (routeParams?.playable_video_url || routeParams?.initialVideoUrl)
+  // Allow any provided URL (backend may serve playable URLs without extensions)
+  const canPlayRawUrl = !!initialVideoUrlFromRoute
+
   // Get the breakdown data from route params
   useEffect(() => {
     const params = route.params as any
@@ -224,8 +234,20 @@ export const DesktopLearningPlaygroundScreen = () => {
       const data = params.breakdownData
       setBreakdownData(data)
       parseSteps(data.steps)
+    } else if (params?.sessionId) {
+      // Session-first flow: defer fetching until user taps Get Steps
+      setBreakdownData(null)
     }
   }, [route.params])
+
+  // Turn on loading overlay only when a playable source becomes available
+  useEffect(() => {
+    if (breakdownData?.playable_video_url || initialVideoUrlFromRoute) {
+      setVideoLoading(true)
+    } else {
+      setVideoLoading(false)
+    }
+  }, [breakdownData?.playable_video_url, initialVideoUrlFromRoute])
 
   // Keyboard event handler for space bar play/pause
   useEffect(() => {
@@ -1315,17 +1337,9 @@ export const DesktopLearningPlaygroundScreen = () => {
     )
   }
 
-  if (!breakdownData || stepInfo.length === 0) {
-    return (
-      <Screen preset="fixed" safeAreaEdges={["top"]}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: theme.colors.text }}>No breakdown data available</Text>
-        </View>
-      </Screen>
-    )
-  }
+  const hasSteps = !!(breakdownData && stepInfo.length > 0)
 
-  const currentStepData = stepInfo[currentStep]
+  const currentStepData = hasSteps ? stepInfo[currentStep] : undefined
 
   return (
     <Screen preset="fixed" safeAreaEdges={["top"]}>
@@ -1356,11 +1370,11 @@ export const DesktopLearningPlaygroundScreen = () => {
                     <View>
                       <Text style={[styles.controlPanelTitle, { color: theme.colors.text }]}>
                         {isSegmentMode ? 'Practice Mode' : 'Video Controls'}
-              </Text>
-                      {isSegmentMode && (
+                      </Text>
+                      {isSegmentMode && hasSteps && selectedSteps.length > 0 && (
                         <Text style={[styles.controlPanelSubtitle, { color: theme.colors.textDim }]}>
                           Steps {selectedSteps[0] + 1}-{selectedSteps[selectedSteps.length - 1] + 1} • {((segmentEndTime - segmentStartTime) / segmentPlaybackRate).toFixed(1)}s
-              </Text>
+                        </Text>
                       )}
                     </View>
                   </View>
@@ -1470,7 +1484,7 @@ export const DesktopLearningPlaygroundScreen = () => {
                             flex: 2
                           }
                         ]} 
-                        onPress={handleStartRecording}
+                        onPress={hasSteps ? handleStartRecording : undefined}
                       >
                         <MaterialIcons 
                           name="fiber-manual-record" 
@@ -1528,6 +1542,50 @@ export const DesktopLearningPlaygroundScreen = () => {
                     </View>
                   )}
                 </View>
+
+              {/* Get Steps CTA (when steps not loaded yet) */}
+              {!hasSteps && !!sessionIdFromRoute && (
+                <TouchableOpacity
+                  style={{
+                    marginTop: 8,
+                    borderWidth: 1,
+                    borderColor: theme.colors.tint,
+                    backgroundColor: theme.colors.tint,
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    alignItems: 'center',
+                  }}
+                  disabled={getStepsLoading}
+                  onPress={async () => {
+                    try {
+                      setGetStepsLoading(true)
+                      const token = await getToken()
+                      if (!token) throw new Error('Not authenticated')
+                      const res = await getSessionBreakdown(token, sessionIdFromRoute)
+                      const data = res?.data
+                      if (data?.success) {
+                        setBreakdownData(data)
+                        parseSteps(data.steps || [])
+                        setError(null)
+                      } else {
+                        setError(data?.error_message || 'Failed to fetch breakdown')
+                      }
+                    } catch (e: any) {
+                      setError(e?.message || 'Failed to fetch breakdown')
+                    } finally {
+                      setGetStepsLoading(false)
+                    }
+                  }}
+                >
+                  {getStepsLoading ? (
+                    <ActivityIndicator size="small" color={theme.colors.palette.neutral100} />
+                  ) : (
+                    <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700' }}>
+                      Get Steps
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              )}
 
               {/* Speed Slider */}
               {showSpeedSlider && (
@@ -1674,6 +1732,7 @@ export const DesktopLearningPlaygroundScreen = () => {
             </View>
 
             {/* Steps List Panel */}
+            {hasSteps && (
             <View style={[styles.panel, { backgroundColor: theme.colors.background, borderColor: theme.colors.background, flex: 1 }]}>
               <View style={{ marginBottom: 16 }}>
                 <Text style={[styles.panelTitle, { color: theme.colors.text }]}>Dance Steps List</Text>
@@ -1838,21 +1897,23 @@ export const DesktopLearningPlaygroundScreen = () => {
                 })}
               </ScrollView>
             </View>
+            )}
           </View>
 
           {/* Center Panel: Video Player */}
           <View style={[
             styles.videoPanel, 
-            breakdownData.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions),
+            breakdownData?.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions),
             { backgroundColor: theme.colors.background, borderColor: theme.colors.border }
           ]}>
-            {videoLoading && (
+            {(videoLoading && (breakdownData?.playable_video_url || canPlayRawUrl)) && (
               <View style={styles.videoLoading}>
                 <ActivityIndicator size="large" color={theme.colors.tint} />
                 <Text style={[styles.videoLoadingText, { color: theme.colors.text }]}>Loading video...</Text>
               </View>
             )}
             
+            {breakdownData ? (
             <Video
               ref={videoRef}
               source={{ uri: breakdownData.playable_video_url }}
@@ -1888,6 +1949,67 @@ export const DesktopLearningPlaygroundScreen = () => {
                 setVideoLoading(false)
               }}
             />
+            ) : canPlayRawUrl ? (
+              <Video
+                ref={videoRef}
+                source={{ uri: initialVideoUrlFromRoute! }}
+                style={[styles.video, { transform: [{ scaleX: isMirrored ? -1 : 1 }] }]}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay={false}
+                isLooping={isLooping}
+                isMuted={isMuted}
+                rate={playbackRate}
+                useNativeControls={showNativeControls}
+                progressUpdateIntervalMillis={100}
+                shouldCorrectPitch={true}
+                onPlaybackStatusUpdate={handleVideoStatusUpdate}
+                onReadyForDisplay={() => setVideoLoading(false)}
+                onLoad={() => setVideoLoading(false)}
+              />
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                <Text style={{ color: theme.colors.text }}>Steps not loaded yet</Text>
+                {!!sessionIdFromRoute && (
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: theme.colors.tint,
+                      paddingHorizontal: 24,
+                      paddingVertical: 12,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: theme.colors.tint,
+                    }}
+                    disabled={getStepsLoading}
+                    onPress={async () => {
+                      try {
+                        setGetStepsLoading(true)
+                        const token = await getToken()
+                        if (!token) throw new Error('Not authenticated')
+                        const res = await getSessionBreakdown(token, sessionIdFromRoute)
+                        const data = res?.data
+                        if (data?.success) {
+                          setBreakdownData(data)
+                          parseSteps(data.steps || [])
+                          setError(null)
+                        } else {
+                          setError(data?.error_message || 'Failed to fetch breakdown')
+                        }
+                      } catch (e: any) {
+                        setError(e?.message || 'Failed to fetch breakdown')
+                      } finally {
+                        setGetStepsLoading(false)
+                      }
+                    }}
+                  >
+                    {getStepsLoading ? (
+                      <ActivityIndicator size="small" color={theme.colors.palette.neutral100} />
+                    ) : (
+                      <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '700' }}>Get Steps</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
           </View>
 
           {/* Right Panel: Camera Preview */}
@@ -2216,11 +2338,11 @@ export const DesktopLearningPlaygroundScreen = () => {
                   <Text style={[styles.comparisonVideoLabel, { color: theme.colors.text }]}>Reference</Text>
                   <View style={[
                     styles.comparisonVideoFrame,
-                    breakdownData.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions)
+                    breakdownData?.videoDimensions && getVideoPanelDynamicStyle(breakdownData.videoDimensions)
                   ]}>
                     <Video
                       ref={(ref) => setReferenceVideoRef(ref)}
-                      source={{ uri: breakdownData.playable_video_url }}
+                      source={{ uri: breakdownData?.playable_video_url || '' }}
                       style={styles.comparisonModalVideo}
                       resizeMode={ResizeMode.CONTAIN}
                       shouldPlay={false}

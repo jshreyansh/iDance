@@ -62,15 +62,17 @@ export const ThemeProvider: FC<PropsWithChildren<ThemeProviderProps>> = ({
 
   /**
    * This function is used to set the theme context and is exported from the useAppTheme() hook.
+   * DISABLED: App is locked to dark mode only. This function is a no-op.
    *  - setThemeContextOverride("dark") sets the app theme to dark no matter what the system theme is.
    *  - setThemeContextOverride("light") sets the app theme to light no matter what the system theme is.
    *  - setThemeContextOverride(undefined) the app will follow the operating system theme.
    */
   const setThemeContextOverride = useCallback(
     (newTheme: ThemeContextModeT) => {
-      setThemeScheme(newTheme)
+      // No-op: App is locked to dark mode only
+      console.log('Theme change disabled: App is locked to dark mode only')
     },
-    [setThemeScheme],
+    [],
   )
 
   /**

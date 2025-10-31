@@ -204,8 +204,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
             <Image 
-              source={{ uri: logoUrl }}
-              style={themed($logoImage)}
+              source={require('assets/images/logo.png')}
+              style={[themed($logoImage), { width: 18, height: 28, borderRadius: 6 }]}
               resizeMode="contain"
             />
           </View>

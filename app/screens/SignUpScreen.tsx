@@ -153,7 +153,7 @@ export const SignUpScreen: FC = () => {
       <View style={themed($header)}>
         <TouchableOpacity 
           style={themed($backButton)}
-          onPress={() => navigation.navigate('Login')}
+          onPress={() => (navigation as any).navigate('Login')}
         >
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
@@ -169,8 +169,8 @@ export const SignUpScreen: FC = () => {
         <View style={themed($contentSection)}>
           <View style={themed($logoContainer)}>
             <Image 
-              source={{ uri: logoUrl }}
-              style={themed($logoImage)}
+              source={require('assets/images/logo.png')}
+              style={[themed($logoImage), { width: 18, height: 28, borderRadius: 6 }]}
               resizeMode="contain"
             />
           </View>
@@ -247,7 +247,7 @@ export const SignUpScreen: FC = () => {
               style={themed($loginButton)}
               textStyle={themed($loginButtonText)}
               preset="default"
-              onPress={() => navigation.navigate('Login')}
+              onPress={() => (navigation as any).navigate('Login')}
             />
           </View>
         </View>

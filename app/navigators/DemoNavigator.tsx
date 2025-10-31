@@ -156,7 +156,7 @@ function DemoNavigatorContent() {
           <View style={themed($sidebar)}>
             <View style={themed($sidebarHeader)}>
               <Image 
-                source={{ uri: logoUrl }}
+                source={require('assets/images/logo.png')}
                 style={themed($sidebarLogo)}
                 resizeMode="contain"
               />
@@ -236,23 +236,7 @@ function DemoNavigatorContent() {
                 ]}>AI Coach</Text>
               </TouchableOpacity> */}
               
-              <TouchableOpacity 
-                style={[
-                  themed($sidebarItem),
-                  activeTab === 'DemoPodcastList' && themed($sidebarItemActive)
-                ]}
-                onPress={() => setActiveTab('DemoPodcastList')}
-              >
-                <MaterialIcons 
-                  name="auto-stories" 
-                  color={activeTab === 'DemoPodcastList' ? colors.tint : colors.tintInactive} 
-                  size={24} 
-                />
-                <Text style={[
-                  themed($sidebarItemText),
-                  activeTab === 'DemoPodcastList' && themed($sidebarItemTextActive)
-                ]}>Learn</Text>
-              </TouchableOpacity>
+              {/* Learn tab hidden */}
               
               <TouchableOpacity 
                 style={[

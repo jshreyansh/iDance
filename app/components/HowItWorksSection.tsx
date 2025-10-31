@@ -1,7 +1,7 @@
 import React from 'react'
-import { View, ViewStyle, TextStyle, Dimensions } from 'react-native'
+import { View, ViewStyle, TextStyle, Dimensions, Platform } from 'react-native'
 import { MaterialIcons } from '@expo/vector-icons'
-import { LinearGradient } from 'expo-linear-gradient'
+import { BlurView } from 'expo-blur'
 
 import { Text } from '@/components/Text'
 import { useAppTheme } from '@/theme/context'
@@ -100,13 +100,17 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
             themed($stepCard),
             !isDesktop && themed($stepCardMobile)
           ]}>
-            {/* Gradient Background */}
-            <LinearGradient
-              colors={step.gradientColors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={themed($stepGradient)}
-            />
+            {/* BlurView Background */}
+            {Platform.OS === 'web' ? (
+              // Fallback for web - use semi-transparent background
+              <View style={themed($stepWebBackground)} />
+            ) : (
+              <BlurView
+                intensity={20}
+                tint="dark"
+                style={themed($stepBlurBackground)}
+              />
+            )}
 
             {/* Step Content */}
             <View style={themed($stepContent)}>
@@ -207,7 +211,7 @@ const $stepsMobile: ThemedStyle<ViewStyle> = () => ({
 })
 
 const $stepCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: "#181818",
+  backgroundColor: Platform.OS === 'web' ? 'rgba(24, 24, 24, 0.6)' : 'transparent',
   borderRadius: 16,
   padding: spacing.lg,
   shadowColor: colors.text,
@@ -217,11 +221,13 @@ const $stepCard: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
   elevation: 4,
   position: 'relative',
   minHeight: 180,
-  overflow: 'visible',
+  overflow: 'hidden',
   flex: 1,
   minWidth: 260,
   maxWidth: 320,
   alignSelf: 'stretch',
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0.1)',
 })
 
 const $stepCardMobile: ThemedStyle<ViewStyle> = () => ({
@@ -229,14 +235,25 @@ const $stepCardMobile: ThemedStyle<ViewStyle> = () => ({
   maxWidth: '100%',
 })
 
-const $stepGradient: ThemedStyle<ViewStyle> = () => ({
+const $stepBlurBackground: ThemedStyle<ViewStyle> = () => ({
   position: 'absolute',
   top: 0,
   left: 0,
   right: 0,
   bottom: 0,
   borderRadius: 16,
-  opacity: 0.1,
+})
+
+const $stepWebBackground: ThemedStyle<ViewStyle> = () => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  borderRadius: 16,
+  backgroundColor: 'rgba(24, 24, 24, 0.7)',
+  backdropFilter: 'blur(20px)',
+  WebkitBackdropFilter: 'blur(20px)',
 })
 
 const $stepNumber: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -265,6 +282,8 @@ const $stepNumberText: ThemedStyle<TextStyle> = ({ colors }) => ({
 const $stepContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
   paddingTop: spacing.md,
+  position: 'relative',
+  zIndex: 1,
 })
 
 const $stepIcon: ThemedStyle<ViewStyle> = ({ spacing }) => ({

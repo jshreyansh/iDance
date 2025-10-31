@@ -7,7 +7,6 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer'
-import { DanceBreakdownButton } from './DanceBreakdownButton'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -158,7 +157,7 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
           </View>
           <View style={styles.headerText}>
             <Text style={[styles.title, { color: theme.colors.text }]}>{activity.activityTitle}</Text>
-            <Text style={[styles.subtitle, { color: theme.colors.textDim }]}>{activity.activitySubtitle}</Text>
+            {/* Subtitle hidden (e.g., 0 min • 0 cal) */}
           </View>
         </View>
         <Text style={[styles.timeAgo, { color: theme.colors.textDim }]}>{formatTime(activity.timestamp)}</Text>
@@ -203,40 +202,28 @@ export const SessionActivityCard: React.FC<SessionActivityCardProps> = ({ activi
         </View>
       )}
 
-      {/* Stats Row */}
-      <View style={styles.statsRow}>
-        <View style={styles.statItem}>
-          <MaterialIcons name="access-time" size={16} color={theme.colors.textDim} />
-          <Text style={[styles.statValue, { color: theme.colors.text }]}>{formatDuration(activity.durationMinutes)}</Text>
-        </View>
-        
-        <View style={styles.statItem}>
-          <MaterialIcons name="local-fire-department" size={16} color={theme.colors.textDim} />
-          <Text style={[styles.statValue, { color: theme.colors.text }]}>{activity.caloriesBurned} cal</Text>
-        </View>
-        
-        {activity.score !== null && (
-          <View style={styles.statItem}>
-            <MaterialIcons name="star" size={16} color={theme.colors.textDim} />
-            <Text style={[styles.statValue, { color: theme.colors.text }]}>{activity.score}</Text>
-          </View>
-        )}
-        
-        <View style={styles.statItem}>
-          <MaterialIcons name="fitness-center" size={16} color={theme.colors.textDim} />
-          <Text style={[styles.statValue, { color: theme.colors.text }]}>Level {activity.metadata.level}</Text>
-        </View>
+      {/* Stats hidden per request */}
+
+      {/* Dance Breakdown Button removed */}
+
+      {/* Style badge hidden */}
+
+      {/* Open in Playground CTA inside card */}
+      <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
+        <TouchableOpacity
+          style={{
+            backgroundColor: theme.colors.tint,
+            borderColor: theme.colors.tint,
+            borderWidth: 1,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 8,
+          }}
+          onPress={onPress}
+        >
+          <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '600' }}>Open in Playground</Text>
+        </TouchableOpacity>
       </View>
-
-      {/* Dance Breakdown Button */}
-      <DanceBreakdownButton videoUrl={getVideoUrl()} />
-
-      {/* Style Badge */}
-      {activity.metadata.style !== 'Unknown' && (
-        <View style={styles.styleContainer}>
-          <Text style={[styles.styleText, { color: theme.colors.tint }]}>{activity.metadata.style}</Text>
-        </View>
-      )}
 
       {/* Video Modal - Now with Dynamic Sizing for Session Activities */}
       <Modal visible={showVideoModal} animationType="slide" transparent={true} onRequestClose={closeVideoModal}>

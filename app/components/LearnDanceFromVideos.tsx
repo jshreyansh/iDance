@@ -15,7 +15,7 @@ import { useNavigation } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
 import { Button } from '@/components/Button'
 import { MaterialIcons } from '@expo/vector-icons'
-import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
+import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3, startSession, getVideoUploadPresign, completeSession } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
@@ -154,7 +154,7 @@ export const LearnDanceFromVideos: React.FC = () => {
     return filename.split('.').pop()?.toLowerCase() || 'mp4'
   }
 
-  // Upload video to S3
+  // Upload video to S3 (session-first flow)
   const uploadVideoToS3Flow = async (videoFile: any) => {
     let progressInterval: NodeJS.Timeout | null = null
     
@@ -168,22 +168,32 @@ export const LearnDanceFromVideos: React.FC = () => {
         return
       }
 
+      // 1) Create a session
+      const startRes = await startSession(token, {
+        style: 'auto-detected',
+        sessionType: 'solo',
+        isPublic: false,
+        sharedToFeed: false,
+      })
+      const sessionId = startRes?.data?.sessionId
+      if (!sessionId) throw new Error('Failed to start session')
+
       // Calculate file size
       const fileSizeMB = calculateFileSizeMB(videoFile.size)
       const fileExtension = getFileExtension(videoFile.name)
       const contentType = `video/${fileExtension}`
 
-      // Get S3 upload URL
-      const uploadUrlResponse = await getS3UploadUrl(token, {
-        file_extension: fileExtension,
+      // 2) Get presigned upload URL for this session
+      const uploadUrlResponse = await getVideoUploadPresign(token, {
+        session_id: sessionId,
         content_type: contentType,
-        file_size_mb: fileSizeMB,
-        original_filename: videoFile.name,
+        file_extension: fileExtension,
       })
 
-      if (!uploadUrlResponse.data.upload_url) {
-        throw new Error('Failed to get upload URL')
-      }
+      const uploadUrl = uploadUrlResponse?.data?.upload_url
+      const uploadedFileUrl = uploadUrlResponse?.data?.file_url
+      const uploadedFileKey = uploadUrlResponse?.data?.file_key
+      if (!uploadUrl || !uploadedFileUrl || !uploadedFileKey) throw new Error('Failed to get upload URL')
 
       // Read the file as binary data
       const response = await fetch(videoFile.uri)
@@ -193,11 +203,7 @@ export const LearnDanceFromVideos: React.FC = () => {
       // Check if we're on web and handle CORS issues
       if (Platform.OS === 'web') {
         try {
-          const uploadResponse = await uploadVideoToS3(
-            uploadUrlResponse.data.upload_url,
-            videoBlob,
-            contentType
-          )
+          const uploadResponse = await uploadVideoToS3(uploadUrl, videoBlob, contentType)
           
           if (!uploadResponse.ok) {
             throw new Error('Failed to upload video to S3')
@@ -209,25 +215,40 @@ export const LearnDanceFromVideos: React.FC = () => {
         }
       } else {
         // Mobile platforms - real upload
-        const uploadResponse = await uploadVideoToS3(
-          uploadUrlResponse.data.upload_url,
-          videoBlob,
-          contentType
-        )
+        const uploadResponse = await uploadVideoToS3(uploadUrl, videoBlob, contentType)
 
         if (!uploadResponse.ok) {
           throw new Error('Failed to upload video to S3')
         }
       }
 
+      // 3) Complete the session
+      await completeSession(token, {
+        sessionId,
+        videoURL: uploadedFileUrl,
+        videoFileKey: uploadedFileKey,
+        thumbnailURL: '',
+        durationMinutes: 0,
+        caloriesBurned: 0,
+        endTime: new Date().toISOString(),
+      })
+
       // Complete the progress and set the uploaded video URL
       setUploadProgress(100)
-      setUploadedVideoUrl(uploadUrlResponse.data.file_url)
+      setUploadedVideoUrl(uploadedFileUrl)
       
       // Small delay to show 100% completion
       setTimeout(() => {
-        Alert.alert("Success", "Video uploaded successfully! You can now analyze it.")
+        Alert.alert("Success", "Video uploaded successfully! Opening the studio...")
       }, 500)
+
+      // 4) Navigate directly to the Playground with sessionId
+      setTimeout(() => {
+        ;(navigation as any).navigate(getLearningPlaygroundScreen, {
+          sessionId,
+          playable_video_url: uploadedFileUrl,
+        })
+      }, 700)
       
     } catch (error: any) {
       console.error('Video upload error:', error)
@@ -289,25 +310,35 @@ export const LearnDanceFromVideos: React.FC = () => {
         return
       }
       
+      // New flow: create session quickly, fetch steps inside the playground
       const response = await getDanceBreakdown(token, {
         video_url: videoUrlToAnalyze,
-        mode: "manual",
-        target_difficulty: selectedDifficulty
+        mode: 'tutorial',
+        create_session_only: true,
+        difficulty: selectedDifficulty,
       })
-      
-      if (response.data.success) {
-        // Complete the progress
+
+      const sessionId = response?.data?.session_id
+      const preplayUrl = response?.data?.playable_video_url || response?.data?.video_url
+      if (sessionId) {
+        // Navigate immediately with sessionId (faster time-to-studio)
         setAnalysisProgress(100)
-        
-        // Small delay to show completion before navigation
         setTimeout(() => {
-          // Navigate to LearningPlayground with the breakdown data
           ;(navigation as any).navigate(getLearningPlaygroundScreen, {
-            breakdownData: response.data
+            sessionId,
+            playable_video_url: preplayUrl,
           })
-        }, 800)
+        }, 400)
+      } else if (response?.data?.success) {
+        // Backward compatibility: if API returned full breakdown
+        setAnalysisProgress(100)
+        setTimeout(() => {
+          ;(navigation as any).navigate(getLearningPlaygroundScreen, {
+            breakdownData: response.data,
+          })
+        }, 400)
       } else {
-        setErrorMessage(response.data.error_message || "We couldn't analyze this video")
+        setErrorMessage(response?.data?.error_message || "We couldn't analyze this video")
         setShowErrorModal(true)
       }
     } catch (error: any) {

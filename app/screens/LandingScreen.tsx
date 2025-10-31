@@ -171,6 +171,15 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
         </Animated.View>
       </View>
 
+      {/* Desktop Top Banner */}
+      {isDesktop && (
+        <View style={themed($topBanner)}>
+          <Text style={themed($topBannerText)}>
+            Join the Early Creators Programme - Send details on our Whatspp or instagram
+          </Text>
+        </View>
+      )}
+
       {/* Header */}
       <Animated.View style={[
         themed($header),
@@ -194,7 +203,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 }]
               }
             ]}>
-              <Text text="Dance Buddy" preset="subheading" style={themed($logoText)} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Image source={require('assets/images/logo.png')} style={{ width: 18, height: 28, borderRadius: 6 }} />
+                <Text text="Dance Buddy" preset="subheading" style={themed($logoText)} />
+              </View>
             </Animated.View>
               <View style={themed($headerButtons)}>
                 <Animated.View style={{
@@ -235,7 +247,10 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                 }]
               }
             ]}>
-              <Text text="Dance Buddy" preset="heading" style={themed($logoText)} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Image source={require('assets/images/logo.png')} style={{ width: 18, height: 28, borderRadius: 6 }} />
+                <Text text="Dance Buddy" preset="heading" style={themed($logoText)} />
+              </View>
             </Animated.View>
             <View style={themed($headerButtons)}>
               <Animated.View style={{
@@ -249,22 +264,13 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
                   <Text text="Log In" style={themed($headerSignUpButtonText)} />
                 </TouchableOpacity>
               </Animated.View>
-              <Animated.View style={{
-                transform: [{ scale: scaleAnim }]
-              }}>
-                <TouchableOpacity
-                  style={themed($headerButton)}
-                  onPress={goToSignUp}
-                  activeOpacity={0.7}
-                >
-                  <Text text="Sign Up" style={themed($headerButtonText)} />
-                </TouchableOpacity>
-              </Animated.View>
-
             </View>
           </View>
         )}
       </Animated.View>
+
+      {/* Spacer under banner to avoid overlap */}
+      {isDesktop && <View style={themed($topBannerSpacer)} />}
 
       <ScrollView
         style={themed($scrollView)}
@@ -300,6 +306,29 @@ const $footerContainer: ThemedStyle<ViewStyle> = () => ({
 const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingBottom: spacing.xl,
   minHeight: Dimensions.get('window').height, // Ensure full viewport height
+})
+
+// Top banner styles (desktop only)
+const $topBanner: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  height: 26,
+  backgroundColor: colors.tint,
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+})
+
+const $topBannerText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.palette.neutral100,
+  fontSize: 14,
+  fontWeight: '600',
+})
+
+const $topBannerSpacer: ThemedStyle<ViewStyle> = () => ({
+  height: 36,
 })
 
 const $heroSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -368,7 +397,7 @@ const $backgroundOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
 const $header: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   backgroundColor: colors.background,
   zIndex: 100,
-  paddingTop: Platform.OS === 'web' ? spacing.md : spacing.sm,
+  paddingTop: Platform.OS === 'web' ? spacing.xl : spacing.sm,
   paddingBottom: Platform.OS === 'web' ? spacing.sm : spacing.xs,
   minHeight: Platform.OS === 'web' ? 80 : 60,
 })

@@ -3,6 +3,7 @@ import {
   View,
   ViewStyle,
   TextStyle,
+  ImageStyle,
   TouchableOpacity,
   Text,
   StyleSheet,
@@ -13,6 +14,7 @@ import {
   useWindowDimensions,
   Animated,
   Linking,
+  Image,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -509,14 +511,23 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             isDesktop ? { flex: 1, paddingRight: 48 } : { width: '100%', marginBottom: 32 }
           ]}>
             {/* Pill Badge */}
-            <View style={themed($pillContainer)}>
-              <Text style={themed($pillText)}>Your Personalized Dance Coach</Text>
+            <View style={[
+              themed($pillContainer),
+              isMobile ? { paddingHorizontal: 12, paddingVertical: 6, marginBottom: 16 } : {}
+            ]}>
+              <Text style={[
+                themed($pillText),
+                isMobile ? { fontSize: 16, letterSpacing: 0.5 } : {}
+              ]}>
+                Your Personalized Dance Coach
+              </Text>
             </View>
 
             {/* Main Hero Title */}
+            
             <Text style={[
               themed($heroMainTitle),
-              isDesktop ? { fontSize: 48, lineHeight: 56 } : { fontSize: 32, lineHeight: 40 }
+              isDesktop ? { fontSize: 48, lineHeight: 56 } : isMobile ? { fontSize: 24, lineHeight: 32, marginBottom: 12 } : { fontSize: 32, lineHeight: 40 }
             ]}>
               Learn and Master any Dance Move
             </Text>
@@ -524,7 +535,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
             {/* Hero Subtitle */}
             <Text style={[
               themed($heroSubtitle),
-              isDesktop ? { fontSize: 24, lineHeight: 32 } : { fontSize: 20, lineHeight: 28 }
+              isDesktop ? { fontSize: 24, lineHeight: 32 } : isMobile ? { fontSize: 16, lineHeight: 22, marginBottom: 20 } : { fontSize: 20, lineHeight: 28 }
             ]}>
               Think you can't dance? Just choose or upload a dance video and start learning like a pro.
             </Text>
@@ -532,31 +543,101 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
 
             {/* CTA Section */}
             <View style={themed($heroCTASection)}>
-              {/* Get Started / Download App Button */}
-              <TouchableOpacity
-                style={[themed($getStartedButton), { backgroundColor: theme.colors.tint }]}
-                onPress={() => {
-                  if (shouldShowDownloadAppButton) {
-                    // Open App Store on iOS mobile web
-                    Linking.openURL('https://apps.apple.com/us/app/dance-buddy-learn-any-dance/id6752668955')
-                  } else {
-                    // Navigate to login screen on desktop and Android mobile
-                    console.log('🔘 Get Started button pressed!')
-                    ;(navigation as any).navigate('Login')
-                  }
-                }}
-              >
-                <View style={themed($getStartedButtonContent)}>
-                  <MaterialIcons
-                    name={shouldShowDownloadAppButton ? 'file-download' : 'play-arrow'}
-                    size={20}
-                    color={theme.colors.palette.neutral100}
+              {/* Conditional Layout: Stacked for Mobile, Row for Desktop */}
+              {shouldShowDownloadAppButton ? (
+                // Mobile View: Stacked Layout
+                <View style={themed($ctaButtonsStacked)}>
+                  {/* App Store Badge */}
+                  <TouchableOpacity
+                    style={themed($appStoreBadge)}
+                    onPress={() => {
+                      Linking.openURL('https://apps.apple.com/in/app/dance-buddy-learn-any-dance/id6752668955')
+                    }}
+                    activeOpacity={0.8}
+                  >
+                  <Image
+                    source={{ uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Download_on_the_App_Store_Badge.svg/2560px-Download_on_the_App_Store_Badge.svg.png' }}
+                    style={[
+                      themed($appStoreBadgeImage),
+                      isMobile ? { width: 180, height: 52 } : {}
+                    ]}
+                    resizeMode="contain"
                   />
-                  <Text style={[themed($getStartedButtonText), { color: theme.colors.palette.neutral100 }]}>
-                    {shouldShowDownloadAppButton ? 'Download the App Now' : 'Get Started'}
-                  </Text>
+                  </TouchableOpacity>
+
+                  {/* Download App Button */}
+                  <TouchableOpacity
+                    style={[
+                      themed($getStartedButton), 
+                      { backgroundColor: theme.colors.tint },
+                      isMobile ? { paddingHorizontal: 24, paddingVertical: 12 } : {}
+                    ]}
+                    onPress={() => {
+                      Linking.openURL('https://apps.apple.com/us/app/dance-buddy-learn-any-dance/id6752668955')
+                    }}
+                  >
+                    <View style={themed($getStartedButtonContent)}>
+                      <MaterialIcons
+                        name="file-download"
+                        size={isMobile ? 18 : 20}
+                        color={theme.colors.palette.neutral100}
+                      />
+                      <Text style={[
+                        themed($getStartedButtonText), 
+                        { color: theme.colors.palette.neutral100 },
+                        isMobile ? { fontSize: 14 } : {}
+                      ]}>
+                        Download the App Now
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
+              ) : (
+                // Desktop View: Row Layout
+                <View style={themed($ctaButtonsRow)}>
+                  {/* App Store Badge */}
+                  <TouchableOpacity
+                    style={themed($appStoreBadge)}
+                    onPress={() => {
+                      Linking.openURL('https://apps.apple.com/in/app/dance-buddy-learn-any-dance/id6752668955')
+                    }}
+                    activeOpacity={0.8}
+                  >
+                  <Image
+                    source={{ uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Download_on_the_App_Store_Badge.svg/2560px-Download_on_the_App_Store_Badge.svg.png' }}
+                    style={[
+                      themed($appStoreBadgeImage),
+                      isMobile ? { width: 140, height: 42 } : {}
+                    ]}
+                    resizeMode="contain"
+                  />
+                  </TouchableOpacity>
+
+                  {/* Get Started Button */}
+                  <TouchableOpacity
+                    style={[themed($getStartedButton), { backgroundColor: theme.colors.tint }]}
+                    onPress={() => {
+                      console.log('🔘 Get Started button pressed!')
+                      ;(navigation as any).navigate('Login')
+                    }}
+                  >
+                    <View style={themed($getStartedButtonContent)}>
+                      <MaterialIcons
+                        name="play-arrow"
+                        size={isMobile ? 18 : 20}
+                        color={theme.colors.palette.neutral100}
+                      />
+                      <Text style={[
+                        themed($getStartedButtonText), 
+                        { color: theme.colors.palette.neutral100 },
+                        isMobile ? { fontSize: 14 } : {}
+                      ]}>
+                        Get Started
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              )}
 
               {/* Live Dancers Count Badge */}
               <View style={themed($liveCountContainer)}>
@@ -572,7 +653,10 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
                     ]}
                   />
 
-                  <Text style={themed($liveCountText)}>
+                  <Text style={[
+                    themed($liveCountText),
+                    isMobile ? { fontSize: 12 } : {}
+                  ]}>
                     {liveCount} Dancers live right now • Join and jam
                   </Text>
                 </View>
@@ -690,13 +774,41 @@ const $heroCTASection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   gap: spacing.xs,
 })
 
+const $ctaButtonsRow: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: spacing.md,
+  width: '100%',
+  maxWidth: 600,
+  alignSelf: 'center',
+})
+
+const $ctaButtonsStacked: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: spacing.md,
+  width: '100%',
+  maxWidth: 600,
+  alignSelf: 'center',
+})
+
+const $appStoreBadge: ThemedStyle<ViewStyle> = () => ({
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+const $appStoreBadgeImage: ThemedStyle<ImageStyle> = () => ({
+  width: 180,
+  height: 54,
+})
+
 const $getStartedButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.xxl,
   paddingVertical: spacing.md,
-  borderRadius: 999,
-  alignSelf: 'center',
-  width: '100%',
-  maxWidth: 600,
+  borderRadius: 12,
+  flex: 1,
   alignItems: 'center',
   justifyContent: 'center',
 })

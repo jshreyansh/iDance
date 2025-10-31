@@ -44,10 +44,10 @@ const socialLinks = [
     icon: "instagram", 
     iconSet: "FontAwesome",
     label: "Instagram",
-    onPress: () => Linking.openURL("https://www.instagram.com/dansync.ai/")
+    onPress: () => Linking.openURL("https://www.instagram.com/dancebuddy.ai/")
   },
   { 
-    icon: "youtube-play", 
+    icon: "youtube", 
     iconSet: "FontAwesome",
     label: "YouTube",
     onPress: () => Linking.openURL("https://www.youtube.com/@dansyncai")
@@ -87,8 +87,39 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
           themed($bottomContent),
           isDesktop ? themed($bottomContentDesktop) : themed($bottomContentMobile)
         ]}>
-          {/* Copyright */}
-          <Text text="© 2025 Dance Buddy. All rights reserved." style={themed($copyrightText)} />
+          {/* Copyright and Social Icons */}
+          <View style={[
+            themed($copyrightSection),
+            isDesktop && themed($copyrightSectionDesktop)
+          ]}>
+            <Text text="© 2025 Dance Buddy. All rights reserved." style={themed($copyrightText)} />
+            
+            {/* Social Media Icons */}
+            <View style={themed($socialIcons)}>
+              {socialLinks.map((social, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={themed($socialButton)}
+                  onPress={social.onPress}
+                  activeOpacity={0.7}
+                >
+                  {social.iconSet === 'FontAwesome' ? (
+                    <FontAwesome 
+                      name={social.icon as any} 
+                      size={20} 
+                      color="#FFFFFF" 
+                    />
+                  ) : (
+                    <MaterialIcons 
+                      name={social.icon as any} 
+                      size={20} 
+                      color="#FFFFFF" 
+                    />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
 
           {/* Policy Links - Desktop only */}
           {isDesktop && (
@@ -180,15 +211,29 @@ const $companyDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
   textAlign: 'left',
 })
 
-const $socialIcons: ThemedStyle<ViewStyle> = () => ({
+const $copyrightSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: spacing.sm,
+})
+
+const $copyrightSectionDesktop: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
-  gap: 12,
+  alignItems: 'center',
+  gap: spacing.md,
+  flexWrap: 'wrap',
+})
+
+const $socialIcons: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  gap: spacing.sm,
+  alignItems: 'center',
 })
 
 const $socialButton: ThemedStyle<ViewStyle> = ({ colors }) => ({
-  width: 40,
-  height: 40,
-  borderRadius: 20,
+  width: 36,
+  height: 36,
+  borderRadius: 18,
   backgroundColor: colors.tint,
   justifyContent: 'center',
   alignItems: 'center',
