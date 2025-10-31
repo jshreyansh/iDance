@@ -442,7 +442,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
           ))}
         </View>
 
-        {/* Actions Row with Like Button, Count, and Dance Breakdown */}
+        {/* Actions Row with Like Button, Count, and Open in Playground */}
         <View style={[styles.row, { marginTop: 8, justifyContent: 'flex-start', alignItems: 'center' }]}> 
           <TouchableOpacity onPress={handleLikePress} disabled={likeLoading} style={{ marginRight: 8 }}>
             <Icon icon="heart" size={20} color={liked ? theme.colors.tint : theme.colors.textDim} />
@@ -451,27 +451,19 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge }) => {
             <Text style={[styles.statsText, { color: theme.colors.textDim }]}>{likeCount} likes</Text>
           </TouchableOpacity>
           
-          {/* Dance Breakdown Button */}
+          {/* Open in Playground Button */}
           {getVideoUrl() && (
             <TouchableOpacity 
-              onPress={handleBreakdown}
-              disabled={breakdownLoading}
+              onPress={() => {
+                ;(navigation as any).navigate(getLearningPlaygroundScreen, {
+                  sessionId: post._id,
+                  playable_video_url: getVideoUrl()!,
+                })
+              }}
               style={[styles.breakdownButton, { marginLeft: 1 }]}
             >
-              <Icon 
-                icon="view" 
-                size={18} 
-                color={breakdownLoading ? theme.colors.textDim : theme.colors.tint} 
-              />
-              <Text style={[
-                styles.breakdownButtonText, 
-                { 
-                  color: breakdownLoading ? theme.colors.textDim : theme.colors.tint,
-                  marginLeft: 4
-                }
-              ]}>
-                {breakdownLoading ? "Analyzing..." : "Dance Breakdown"}
-              </Text>
+              <MaterialIcons name="launch" size={18} color={theme.colors.tint} />
+              <Text style={[styles.breakdownButtonText, { color: theme.colors.tint, marginLeft: 4 }]}>Open in Playground</Text>
             </TouchableOpacity>
           )}
         </View>
