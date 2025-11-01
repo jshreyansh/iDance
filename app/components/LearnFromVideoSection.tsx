@@ -801,7 +801,7 @@ const $appStoreBadge: ThemedStyle<ViewStyle> = () => ({
 
 const $appStoreBadgeImage: ThemedStyle<ImageStyle> = () => ({
   width: 180,
-  height: 54,
+  height: 50,
 })
 
 const $getStartedButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
