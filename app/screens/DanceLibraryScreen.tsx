@@ -205,8 +205,8 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{
-                paddingHorizontal: isMobile ? spacing.md : spacing.lg,
-                paddingRight: spacing.lg,
+                paddingHorizontal: isMobile ? spacing.sm : spacing.sm,
+                paddingRight: spacing.xs,
               }}
               style={{ flexGrow: 0 }}
             >
@@ -219,7 +219,7 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
                     width: CARD_WIDTH,
                     marginRight: CARD_SPACING,
                     backgroundColor: colors.palette.neutral100,
-                    borderRadius: 16,
+                    borderRadius: 12,
                     overflow: 'hidden',
                     borderWidth: 1,
                     borderColor: colors.separator,

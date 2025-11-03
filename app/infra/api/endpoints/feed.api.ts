@@ -1,5 +1,16 @@
 import { api } from '../api'
 
+// Get recommendation feed for authenticated users
+export const getRecommendationFeed = async (token: string, skip: number = 0, limit: number = 8) => {
+  return api.get(`/api/recommendations/feed?skip=${skip}&limit=${limit}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+// Get feed for guest users (kept for backward compatibility)
 export const getFeed = async (token: string, skip: number = 0, limit: number = 8) => {
   return api.get(`/api/sessions/feed?skip=${skip}&limit=${limit}`, {
     headers: {

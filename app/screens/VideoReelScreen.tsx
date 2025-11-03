@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react'
-import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator } from 'react-native'
+import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator, Animated } from 'react-native'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
@@ -19,6 +19,7 @@ import { ReportContentModal } from '@/components/ReportContentModal'
 import { ContentActionsModal } from '@/components/ContentActionsModal'
 import { BlockUserModal } from '@/components/BlockUserModal'
 import { StepsListModal } from '@/components/StepsListModal'
+import { PlaybackSpeedModal } from '@/components/PlaybackSpeedModal'
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { GuestSignupModal } from '@/components/GuestSignupModal'
 
@@ -53,6 +54,9 @@ export const VideoReelScreen = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [firstVideoReady, setFirstVideoReady] = useState(false)
+  const loadingOpacity = useRef(new Animated.Value(1)).current
+  const contentOpacity = useRef(new Animated.Value(0)).current
   const analysisMessages = [
     'Analyzing dance moves...',
     'Breaking down choreography...',
@@ -156,14 +160,17 @@ export const VideoReelScreen = () => {
   const [loadingBreakdown, setLoadingBreakdown] = useState(false)
   const [selectedSteps, setSelectedSteps] = useState<number[]>([])
 
-  // Initialize practice mode and speed when breakdown data is provided
+  // Initialize practice mode and speed when breakdown data is provided or when enablePracticeMode is true
   useEffect(() => {
-    if (routeBreakdownData && enablePracticeMode) {
+    if (enablePracticeMode || fromScreen === 'LearnDanceFromVideos') {
       setPracticeOn(true)
       setPlaybackSpeed(1.0) // Default to 1x speed instead of 0.75x
-      setShowTrimMode(true)
+      // Enable trim mode when practice mode is enabled for LearnDanceFromVideos
+      if (routeBreakdownData || fromScreen === 'LearnDanceFromVideos') {
+        setShowTrimMode(true)
+      }
     }
-  }, [routeBreakdownData, enablePracticeMode])
+  }, [routeBreakdownData, enablePracticeMode, fromScreen])
 
   // Report functionality state
   const [showReportModal, setShowReportModal] = useState(false)
@@ -175,7 +182,6 @@ export const VideoReelScreen = () => {
   useEffect(() => {
     if (currentItem && videoDurationsMap.current[currentItem.id]) {
       const storedDuration = videoDurationsMap.current[currentItem.id]
-      console.log('📹 Current video changed - restoring stored duration:', currentItem.id, storedDuration)
       setVideoDuration(storedDuration)
       setLoopStartTime(0)
       setLoopEndTime(storedDuration)
@@ -187,14 +193,15 @@ export const VideoReelScreen = () => {
     
     const loadReels = async () => {
       try {
-        // If analyzed video URL is provided, create a single video item for breakdown mode
+        // If analyzed video URL is provided (from LearnDanceFromVideos with YouTube/Instagram),
+        // create a single video item using the playable_video_url for learning mode
         if (analyzedVideoUrl) {
           setIsUserContentMode(true)
           
           const analyzedVideoItem: ReelItem = {
             id: `analyzed-${Date.now()}`,
-            sessionId: routeSessionId, // NEW: Use sessionId from navigation if available
-            videoUrl: analyzedVideoUrl,
+            sessionId: routeSessionId, // Session ID from API response for breakdown fetching
+            videoUrl: analyzedVideoUrl, // playable_video_url from API response
             thumbnail: undefined,
             caption: "Your Dance Breakdown",
             user: { name: "You", avatar: undefined },
@@ -259,11 +266,6 @@ export const VideoReelScreen = () => {
   // Map feed posts to reel items when not in user content mode
   useEffect(() => {
     if (!isUserContentMode && feedPosts.length > 0) {
-      console.log('📹 VideoReelScreen: Mapping feed posts', { 
-        feedPostsCount: feedPosts.length, 
-        initialPostId,
-        firstPostId: feedPosts[0]?._id 
-      })
       
       const mapped: ReelItem[] = feedPosts
         .map((p: any) => ({
@@ -279,19 +281,21 @@ export const VideoReelScreen = () => {
       
       setItems(mapped)
       const counts: Record<string, number> = {}
-      mapped.forEach(m => { counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0 })
+      const liked: Record<string, boolean> = {}
+      mapped.forEach(m => { 
+        counts[m.id] = typeof m.likes === 'number' ? m.likes! : 0
+        // NEW: Initialize liked state from API response
+        const post = feedPosts.find((p: any) => p._id === m.id)
+        liked[m.id] = post?.isLiked === true
+      })
       setLikeCountMap(counts)
+      // Merge with existing likedMap to preserve states from previously loaded posts
+      setLikedMap(prev => ({ ...prev, ...liked }))
       
       // Set initial index if provided
       if (initialPostId) {
         const idx = mapped.findIndex(i => i.id === initialPostId)
-        console.log('📹 VideoReelScreen: Looking for initialPostId', { 
-          initialPostId, 
-          foundIndex: idx,
-          mappedIds: mapped.map(m => m.id)
-        })
         if (idx >= 0) {
-          console.log('📹 VideoReelScreen: Setting currentIndex to', idx)
           setCurrentIndex(idx)
         } else {
           console.warn('⚠️ VideoReelScreen: initialPostId not found in feed', initialPostId)
@@ -305,11 +309,95 @@ export const VideoReelScreen = () => {
     if (!isUserContentMode && !feedLoadingMore && feedHasMore) {
       // Trigger load when user is 2 videos away from the end
       if (currentIndex >= items.length - 2) {
-        console.log(`📹 VideoReelScreen: Loading more reels (currentIndex: ${currentIndex}, total: ${items.length})`)
         loadMorePosts()
       }
     }
   }, [currentIndex, items.length, isUserContentMode, feedLoadingMore, feedHasMore, loadMorePosts])
+
+  // Reset firstVideoReady when items change
+  useEffect(() => {
+    if (items.length === 0) {
+      setFirstVideoReady(false)
+      loadingOpacity.setValue(1)
+      contentOpacity.setValue(0)
+    }
+  }, [items])
+  
+  // Add timeout fallback: if first video doesn't load within 10 seconds, mark as ready
+  useEffect(() => {
+    if (isUserContentMode && items.length > 0 && !firstVideoReady && currentIndex === 0) {
+      const timeoutId = setTimeout(() => {
+        setFirstVideoReady(true)
+      }, 10000) // 10 second timeout
+      
+      return () => clearTimeout(timeoutId)
+    }
+    return undefined
+  }, [isUserContentMode, items.length, firstVideoReady, currentIndex])
+
+  // Animate transition when first video is ready
+  useEffect(() => {
+    if (firstVideoReady) {
+      // Fade out loading overlay
+      Animated.timing(loadingOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true
+      }).start()
+
+      // Fade in content
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true
+      }).start()
+    }
+  }, [firstVideoReady])
+
+  // Preload initial videos in the background for smoother playback
+  useEffect(() => {
+    if (items.length === 0) {
+      return
+    }
+
+    const preloadInitialVideos = async () => {
+
+      // Preload first 3 videos (or less if fewer items available)
+      const videosToPreload = Math.min(3, items.length)
+
+      for (let i = 0; i < videosToPreload; i++) {
+        const video = items[i]
+        if (video?.videoUrl) {
+          // Preload each video in sequence with timeout
+          try {
+            const controller = new AbortController()
+            const timeoutId = setTimeout(() => controller.abort(), 5000) // 5 second timeout per video
+
+            const response = await fetch(video.videoUrl, {
+              method: 'GET',
+              headers: {
+                'Range': 'bytes=0-1048575', // Preload first 1MB for better initial buffering
+              },
+              signal: controller.signal
+            })
+
+            clearTimeout(timeoutId)
+
+            // Actually consume the response body to trigger download and caching
+            if (response.ok) {
+              await response.blob()
+            }
+          } catch (error: any) {
+            // Continue to next video even if one fails
+          }
+        }
+      }
+
+    }
+
+    // Start preloading in background without blocking UI
+    preloadInitialVideos()
+  }, [items])
 
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), [])
 
@@ -330,7 +418,6 @@ export const VideoReelScreen = () => {
         // Restore duration from stored map if available, otherwise reset to 0
         if (newItem && videoDurationsMap.current[newItem.id]) {
           const storedDuration = videoDurationsMap.current[newItem.id]
-          console.log('📹 Restoring stored duration for video:', newItem.id, 'Duration:', storedDuration)
           setVideoDuration(storedDuration)
           setLoopStartTime(0)
           setLoopEndTime(storedDuration)
@@ -377,8 +464,6 @@ export const VideoReelScreen = () => {
 
     seekTimeout.current = setTimeout(() => {
       try {
-        console.log(`🎯 Seeking to: ${timestamp}s (tolerance: ${tolerance}ms)`)
-        
         // Actually seek the video if videoRef is provided
         if (videoRef && videoRef.current) {
           if (Platform.OS === 'ios') {
@@ -389,7 +474,6 @@ export const VideoReelScreen = () => {
         }
         
         setCurrentTime(timestamp)
-        console.log(`✅ Seek completed to: ${timestamp}s`)
       } catch (error) {
         console.error('❌ Seek failed:', error)
       }
@@ -434,10 +518,8 @@ export const VideoReelScreen = () => {
   const toggleLoop = () => {
     if (isLooping) {
       setIsLooping(false)
-      console.log('🔄 Loop disabled')
     } else {
       setIsLooping(true)
-      console.log('🔄 Loop enabled')
       // Initialize loop range if not set
       if (loopEndTime === 0 && videoDuration > 0) {
         setLoopStartTime(0)
@@ -446,7 +528,6 @@ export const VideoReelScreen = () => {
       // Seek to loop start position when enabling loop (if trim mode is active)
       const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
       if (currentVideoRef && showTrimMode && loopStartTime >= 0) {
-        console.log(`⏭️ Seeking to loop start: ${loopStartTime}s`)
         seekToTimestamp(loopStartTime, 0, { current: currentVideoRef })
       }
     }
@@ -464,7 +545,9 @@ export const VideoReelScreen = () => {
   // Cleanup effect to pause all videos when screen loses focus or unmounts
   useFocusEffect(
     useCallback(() => {
-      // Screen is focused - videos can play normally
+      // Screen is focused - resume videos
+      setPausedByUser(false)
+
       return () => {
         // Screen is losing focus - pause all videos
         setPausedByUser(true)
@@ -475,12 +558,10 @@ export const VideoReelScreen = () => {
             try {
               videoRef.seek(0) // Reset to beginning
             } catch (error) {
-              console.log('Error pausing video on focus loss:', error)
             }
           }
         })
         
-        console.log('🎥 VideoReelScreen losing focus - pausing all videos')
       }
     }, [])
   )
@@ -502,12 +583,10 @@ export const VideoReelScreen = () => {
           try {
             videoRef.seek(0) // Reset to beginning
           } catch (error) {
-            console.log('Error pausing video on unmount:', error)
           }
         }
       })
       
-      console.log('🎥 VideoReelScreen unmounting - pausing all videos')
     }
   }, [])
 
@@ -523,12 +602,10 @@ export const VideoReelScreen = () => {
           try {
             videoRef.seek(0) // Reset to beginning
           } catch (error) {
-            console.log('Error pausing video on navigation:', error)
           }
         }
       })
       
-      console.log('🎥 VideoReelScreen beforeRemove - pausing all videos')
     })
 
     return unsubscribe
@@ -644,18 +721,19 @@ export const VideoReelScreen = () => {
         
         // Always store duration for this video ID (from actual video, not data)
         videoDurationsMap.current[item.id] = duration
-        console.log('📹 Video loaded - Duration:', duration, 'Video ID:', item.id, 'Index:', index, 'Current Index:', currentIndex)
-        
         // Only update current videoDuration if this video is currently active
         // This prevents stale duration from inactive videos overwriting the current video's duration
         if (index === currentIndex) {
-          console.log('✅ Setting duration for active video:', item.id, duration)
           setVideoDuration(duration)
           // Initialize trim range when video loads
           setLoopStartTime(0)
           setLoopEndTime(duration)
         } else {
-          console.log('💾 Stored duration for inactive/preloaded video:', item.id, duration)
+        }
+        
+        // Mark first video as ready when it loads (for loading overlay)
+        if (!firstVideoReady && index === 0) {
+          setFirstVideoReady(true)
         }
       }}
       onSeek={onSeek}
@@ -677,6 +755,7 @@ export const VideoReelScreen = () => {
       navigation={navigation}
       profileUserIdFromRoute={userId}
       likeCount={likeCountMap[item.id] ?? 0}
+      liked={likedMap[item.id] ?? false}
       breakdownData={breakdownData}
       loadingBreakdown={loadingBreakdown}
       onLike={async () => {
@@ -718,8 +797,6 @@ export const VideoReelScreen = () => {
             // Check if we have sessionId for new architecture
             if (item.sessionId) {
               // NEW: Use session-based breakdown API
-              console.log(`🔄 NEW API: Fetching breakdown for session: ${item.sessionId}`)
-              console.log(`📊 Session item details:`, { id: item.id, sessionId: item.sessionId, videoUrl: item.videoUrl })
               const response = await getSessionBreakdown(token, item.sessionId)
               
               if (response.data?.success) {
@@ -733,8 +810,6 @@ export const VideoReelScreen = () => {
               }
             } else {
               // FALLBACK: Use old video URL-based API for backward compatibility
-              console.log(`🔄 OLD API FALLBACK: Using old API for video: ${item.videoUrl}`)
-              console.log(`⚠️ No sessionId found for item:`, { id: item.id, sessionId: item.sessionId, videoUrl: item.videoUrl })
               const response = await getDanceBreakdown(token, {
                 video_url: item.videoUrl,
                 target_difficulty: 'beginner',
@@ -760,21 +835,25 @@ export const VideoReelScreen = () => {
       theme={theme}
       fromScreen={fromScreen}
     />
-  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen])
+  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady])
 
   // Generate random "tried this" count for current video
   const triedThisCount = useMemo(() => {
     if (items.length === 0) return 0
     const currentItem = items[currentIndex]
-    return Math.floor(Math.random() * 1000)
+    return Math.floor(Math.random() * 100)
   }, [currentIndex, items])
+
+  // Show loading screen while fetching feed OR waiting for first video
+  // For user content mode, also check if we have items - if no items, don't show loading
+  const isLoading = (!isUserContentMode && feedInitialLoading) || (isUserContentMode && items.length > 0 && !firstVideoReady)
 
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
-      
-      {/* Floating "X tried this" Indicator - only show when practice mode is OFF and not from LearnDanceFromVideos */}
-      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && (
+
+      {/* Floating "X tried this" Indicator - only show when not loading */}
+      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && !isLoading && (
         <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
           <BlurView
             intensity={30}
@@ -799,8 +878,8 @@ export const VideoReelScreen = () => {
         </View>
       )}
 
-      {/* Floating Back Button */}
-      {(fromScreen || practiceOn) && (
+      {/* Floating Back Button - only show when not loading */}
+      {(fromScreen || practiceOn) && !isLoading && (
         <View style={{ position: 'absolute', top: 96, left: 22, zIndex: 10 }}>
           <TouchableOpacity
             onPress={() => {
@@ -839,11 +918,11 @@ export const VideoReelScreen = () => {
         onViewableItemsChanged={onViewableItemsChanged.current}
         viewabilityConfig={viewConfig}
         getItemLayout={getItemLayout}
-        removeClippedSubviews
-        windowSize={3}
-        maxToRenderPerBatch={3}
-        initialNumToRender={2}
-        initialScrollIndex={currentIndex}
+        removeClippedSubviews={false}
+        windowSize={5}
+        maxToRenderPerBatch={2}
+        initialNumToRender={3}
+        initialScrollIndex={currentIndex > 0 ? currentIndex : undefined}
       />
       
       {/* Steps List Modal */}
@@ -853,7 +932,6 @@ export const VideoReelScreen = () => {
         steps={breakdownData?.steps || []}
         selectedSteps={selectedSteps}
         onStepsSelect={(stepNumbers) => {
-          console.log(`📋 Steps selection changed:`, stepNumbers)
           setSelectedSteps(stepNumbers)
           
           // If steps are selected, auto-configure loop for the selected range
@@ -880,7 +958,6 @@ export const VideoReelScreen = () => {
               const startTime = firstStep.start_time ?? parseTimestamp(firstStep.start_timestamp)
               const endTime = lastStep.end_time ?? parseTimestamp(lastStep.end_timestamp)
               
-              console.log(`🔄 Auto-configuring loop for steps ${firstStepNumber}-${lastStepNumber}: ${startTime}s - ${endTime}s`)
               
               setLoopStartTime(startTime)
               setLoopEndTime(endTime)
@@ -890,7 +967,6 @@ export const VideoReelScreen = () => {
               // Seek to the start of the selected range
               const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
               if (currentVideoRef && startTime >= 0) {
-                console.log(`⏭️ Seeking to selected steps start: ${startTime}s`)
                 seekToTimestamp(startTime, 0, { current: currentVideoRef })
               }
             }
@@ -901,7 +977,6 @@ export const VideoReelScreen = () => {
           const startTime = step.start_time ?? 0
           const endTime = step.end_time ?? 0
           
-          console.log(`📍 Step ${step.step_number} tapped: ${startTime}s - ${endTime}s`)
           
           // Select only this step
           setSelectedSteps([step.step_number])
@@ -914,7 +989,6 @@ export const VideoReelScreen = () => {
           // Always seek to step start, regardless of current position
           const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
           if (currentVideoRef && startTime >= 0) {
-            console.log(`⏭️ Seeking to step start: ${startTime}s`)
             seekToTimestamp(startTime, 0, { current: currentVideoRef })
           }
         }}
@@ -938,16 +1012,33 @@ export const VideoReelScreen = () => {
         }
         onClose={() => setShowRecordingOverlay(false)}
         onSave={(videoUri, duration) => {
-          console.log('📹 Recording saved:', videoUri, duration)
           // TODO: Handle save - upload to server, navigate to review, etc.
           setShowRecordingOverlay(false)
         }}
       />
+
+      {/* Loading overlay - animated fade out when ready */}
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'black',
+          justifyContent: 'center',
+          alignItems: 'center',
+          opacity: loadingOpacity
+        }}
+        pointerEvents={isLoading ? 'auto' : 'none'}
+      >
+        <ActivityIndicator size="large" color={theme.colors.tint} />
+      </Animated.View>
     </View>
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   
@@ -979,7 +1070,6 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         }
       } catch (error) {
         // Silently handle errors - rate prop should handle this anyway
-        console.log('Video rate update:', error)
       }
     }
   }, [playbackSpeed, isActive])
@@ -1026,12 +1116,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       
       // Case 1: We're past the segment end → loop back to start
       if (currentTime >= loopEndTime - tolerance) {
-        console.log(`🔄 Loop: Reached end ${loopEndTime}s, seeking back to ${loopStartTime}s`)
         seekToTimestamp(loopStartTime, 0, videoRef)
       }
       // Case 2: We're before the segment start → seek forward to start
       else if (currentTime < loopStartTime - tolerance) {
-        console.log(`⏭️ Loop: Current time ${currentTime}s is before segment start, seeking to ${loopStartTime}s`)
         seekToTimestamp(loopStartTime, 0, videoRef)
       }
       // Case 3: We're within the segment → continue playing normally
@@ -1186,7 +1274,11 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           {fromScreen !== 'LearnDanceFromVideos' && (
             <>
               <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
-                <Icon icon="heart" size={26} color="white" />
+                <MaterialIcons 
+                  name={liked ? "favorite" : "favorite-border"} 
+                  size={26} 
+                  color={liked ? theme.colors.tint : "white"} 
+                />
               </TouchableOpacity>
               <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
             </>
@@ -1571,8 +1663,8 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 15,
-              borderRadius: 16,
+              paddingVertical: 10,
+              borderRadius: 10,
               backgroundColor: 'rgba(255,255,255,0.8)',
             }}
           >
@@ -1591,15 +1683,14 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               if (handleGuestRestriction()) return
 
               // Show recording overlay instead of navigating
-              console.log('🎬 Opening recording overlay')
               setShowRecordingOverlay(true)
             }}
             style={{
               flex: 1,
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 15,
-              borderRadius: 16,
+              paddingVertical: 10,
+              borderRadius: 10,
               backgroundColor: 'rgba(0,0,0,0.7)',
               flexDirection: 'row',
               gap: 8,
@@ -1623,14 +1714,13 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               if (handleGuestRestriction()) return
 
               // Show recording overlay instead of navigating
-              console.log('🎬 Opening recording overlay')
               setShowRecordingOverlay(true)
             }}
             style={{
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 15,
-              borderRadius: 16,
+              paddingVertical: 14,
+              borderRadius: 12,
               backgroundColor: 'rgba(255,255,255,0.8)',
               flexDirection: 'row',
               gap: 8,
@@ -1677,57 +1767,12 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       )}
 
       {/* Speed Control Modal */}
-      <Modal
+      <PlaybackSpeedModal
         visible={showSpeedModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={onToggleSpeedModal}
-      >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-          <View style={{ 
-            backgroundColor: theme.colors.background, 
-            borderTopLeftRadius: 20, 
-            borderTopRightRadius: 20, 
-            padding: 20,
-            paddingBottom: 40
-          }}>
-            <Text style={{ 
-              color: theme.colors.text, 
-              fontSize: 18, 
-              fontWeight: 'bold', 
-              textAlign: 'center', 
-              marginBottom: 20 
-            }}>
-              Playback Speed
-            </Text>
-            
-            {[0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((speed) => (
-              <TouchableOpacity
-                key={speed}
-                onPress={() => {
-                  onSpeedChange(speed)
-                  onToggleSpeedModal()
-                }}
-                style={{
-                  padding: 16,
-                  backgroundColor: playbackSpeed === speed ? theme.colors.tint : 'transparent',
-                  borderRadius: 8,
-                  marginBottom: 8,
-                  alignItems: 'center'
-                }}
-              >
-                <Text style={{ 
-                  color: playbackSpeed === speed ? 'white' : theme.colors.text,
-                  fontSize: 16,
-                  fontWeight: playbackSpeed === speed ? 'bold' : 'normal'
-                }}>
-                  {speed}x
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      </Modal>
+        onClose={onToggleSpeedModal}
+        currentSpeed={playbackSpeed}
+        onSpeedChange={onSpeedChange}
+      />
 
       {/* Actions */}
       <ContentActionsModal

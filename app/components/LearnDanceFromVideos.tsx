@@ -669,6 +669,38 @@ export const LearnDanceFromVideos: React.FC = () => {
                 )}
               />
             </View>
+
+            {/* Instructions Section */}
+            <View style={[styles.instructionsContainer, { 
+              borderColor: theme.colors.tint,
+              backgroundColor: theme.dark 
+                ? 'rgba(255, 255, 255, 0.05)' 
+                : 'rgba(0, 0, 0, 0.03)',
+            }]}>
+              <Text style={[styles.instructionsTitle, { color: theme.colors.text }]}>
+                How to use
+              </Text>
+              <View style={styles.instructionsList}>
+                <View style={styles.instructionItem}>
+                  <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} style={styles.instructionIcon} />
+                  <Text style={[styles.instructionText, { color: theme.colors.textDim }]}>
+                    Add Instagram/YouTube link.
+                  </Text>
+                </View>
+                <View style={styles.instructionItem}>
+                  <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} style={styles.instructionIcon} />
+                  <Text style={[styles.instructionText, { color: theme.colors.textDim }]}>
+                    Click Get Dance Breakdown.
+                  </Text>
+                </View>
+                <View style={styles.instructionItem}>
+                  <MaterialIcons name="check-circle" size={16} color={theme.colors.tint} style={styles.instructionIcon} />
+                  <Text style={[styles.instructionText, { color: theme.colors.textDim }]}>
+                    Get steps and magic tools to learn and practice
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
       </View>
 
@@ -849,6 +881,40 @@ const styles = StyleSheet.create({
   ctaButtonText: {
     fontWeight: 'bold',
     fontSize: 16,
+  },
+  // Instructions Section Styles
+  instructionsContainer: {
+    marginTop: 24,
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  instructionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  instructionsList: {
+    gap: 12,
+    alignItems: 'center',
+    width: '100%',
+  },
+  instructionItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    justifyContent: 'center',
+    maxWidth: '90%',
+  },
+  instructionIcon: {
+    marginTop: 2,
+  },
+  instructionText: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   // Screen Loading Modal Styles
   screenLoadingOverlay: {

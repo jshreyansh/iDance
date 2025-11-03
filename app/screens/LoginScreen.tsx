@@ -302,17 +302,23 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          <Button
+          {/* <Button
             testID="google-signin-button"
             text="Continue with Google"
             style={themed($googleButton)}
             textStyle={themed($googleButtonText)}
-            preset="default"
+            preset="reversed"
             disabled={googleLoading}
             onPress={onGooglePress}
             LeftAccessory={googleLoading ? (props) => (
-              <LoadingSpinner size="small" color={colors.text} style={{ marginRight: 8 }} />
-            ) : undefined}
+              <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
+            ) : (props) => (
+              <Image 
+                source={require("@assets/images/googlelogo.png")} 
+                style={{ width: 20, height: 20, marginRight: 8 }} 
+                resizeMode="contain"
+              />
+            )}
           />
 
           <AppleSignInButton
@@ -322,15 +328,16 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             disabled={googleLoading || appleLoading}
             onPress={onApplePress}
             style={themed($appleButton)}
-          />
+            variant="primary"
+          /> */}
 
           
 
-          <View style={themed($dividerContainer)}>
+          {/* <View style={themed($dividerContainer)}>
             <View style={themed($divider)} />
             <Text text="or sign in manually" style={themed($dividerText)} />
             <View style={themed($divider)} />
-          </View>
+          </View> */}
 
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
@@ -590,20 +597,25 @@ const $dividerText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
 
 const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.xxs,
-  backgroundColor: colors.background,
-  borderWidth: 2,
-  borderColor: colors.border,
+  backgroundColor: colors.palette.neutral900,
   paddingVertical: spacing.md,
   borderRadius: 12,
+  shadowColor: colors.tint,
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 8,
 })
 
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  color: colors.text,
+  color: colors.palette.neutral100,
   fontWeight: '600',
 })
 
-const $appleButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $appleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.xxs,
+  borderWidth: 1,
+  borderColor: colors.border,
 })
 
 const $debugButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({

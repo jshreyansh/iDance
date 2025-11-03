@@ -2,7 +2,7 @@
   "name": "Dance Buddy",
   "slug": "iDance",
   "scheme": "dansync",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "orientation": "portrait",
   "userInterfaceStyle": "automatic",
   "icon": "./assets/images/app-icon-all.png",
@@ -28,7 +28,7 @@
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": false,
     "bundleIdentifier": "com.shreyansh.imove",
-    "buildNumber": "23",
+    "buildNumber": "28",
     "privacyManifests": {
       "NSPrivacyAccessedAPITypes": [
         {
@@ -59,7 +59,13 @@
         "image": "./assets/images/app-icon-android-adaptive-foreground.png",
         "imageWidth": 300,
         "resizeMode": "contain",
-        "backgroundColor": "#191015"
+        "backgroundColor": "#000000",
+        "android": {
+          "backgroundColor": "#000000"
+        },
+        "ios": {
+          "backgroundColor": "#000000"
+        }
       }
     ],
     [

@@ -66,7 +66,8 @@ export const stitchVideos = async (
     speed: number
   },
   userVideoUrl: string,
-  timeoutMs: number = 300000 // 5 minutes default
+  timeoutMs: number = 300000, // 5 minutes default
+  userVideoOnly: boolean = false // New parameter for export option
 ) => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
@@ -89,6 +90,7 @@ export const stitchVideos = async (
       user_video: {
         url: userVideoUrl,
       },
+      user_video_only: userVideoOnly,
     }
     
     console.log('📤 Stitch API request payload:', JSON.stringify(payload, null, 2))

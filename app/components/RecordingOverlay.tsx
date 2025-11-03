@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Dimensions, StatusBar, Alert, Modal, Acti
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
+import Slider from '@react-native-community/slider'
 import { Camera as VisionCamera, useCameraDevice, useCameraPermission, useCameraFormat } from 'react-native-vision-camera'
 import * as FileSystem from 'expo-file-system'
 import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
@@ -66,26 +67,6 @@ export function RecordingOverlay({
     { videoStabilizationMode: 'auto' },                  // Reduce shake for better quality
   ])
   
-  // Log camera format details for debugging
-  useEffect(() => {
-    if (cameraFormat && frontDevice) {
-      console.log('📹 Camera Format Selected:', {
-        videoWidth: cameraFormat.videoWidth,
-        videoHeight: cameraFormat.videoHeight,
-        resolution: `${cameraFormat.videoWidth}x${cameraFormat.videoHeight}`,
-        fps: cameraFormat.maxFps,
-        videoStabilizationModes: cameraFormat.videoStabilizationModes,
-        photoHeight: cameraFormat.photoHeight,
-        photoWidth: cameraFormat.photoWidth,
-      })
-      console.log('📱 Front Device:', {
-        id: frontDevice.id,
-        position: frontDevice.position,
-        hasFlash: frontDevice.hasFlash,
-        hasTorch: frontDevice.hasTorch,
-      })
-    }
-  }, [cameraFormat, frontDevice])
   
   // Refs
   const referenceVideoRef = useRef<any>(null)
@@ -116,11 +97,6 @@ export function RecordingOverlay({
       
       // Transition to preview when all ready
       if (cameraReady && referenceVideoLoaded && referenceVideoSeeked) {
-        console.log('✅ All prerequisites met - transitioning to PREVIEW state')
-        console.log('   Camera ready:', cameraReady)
-        console.log('   Video loaded:', referenceVideoLoaded)
-        console.log('   Video seeked:', referenceVideoSeeked)
-        
         // Clear loading timeout
         if (loadingTimeoutTimer.current) {
           clearTimeout(loadingTimeoutTimer.current)
@@ -140,20 +116,18 @@ export function RecordingOverlay({
         const dirInfo = await FileSystem.getInfoAsync(recordingsDir)
         
         if (dirInfo.exists) {
-          console.log('🧹 Cleaning up old recordings from cache')
           const files = await FileSystem.readDirectoryAsync(recordingsDir)
           
           for (const file of files) {
             try {
               await FileSystem.deleteAsync(recordingsDir + file, { idempotent: true })
-              console.log('🗑️ Deleted old recording:', file)
             } catch (err) {
-              console.log('⚠️ Could not delete old file:', file)
+              // Ignore deletion errors
             }
           }
         }
       } catch (error) {
-        console.log('ℹ️ No old recordings to clean up')
+        // No old recordings to clean up
       }
     }
     
@@ -173,14 +147,8 @@ export function RecordingOverlay({
       const safeName = `recording_${Date.now()}.mov`
       const cachePath = recordingsDir + safeName
       
-      console.log('📦 Copying recording from tmp to cache...')
-      console.log('   From:', tmpPath)
-      console.log('   To:', cachePath)
-      
       // Copy from tmp to cache directory
       await FileSystem.copyAsync({ from: tmpPath, to: cachePath })
-      
-      console.log('✅ Recording copied to cache successfully')
       return cachePath
     } catch (error) {
       console.error('❌ Failed to copy recording to cache:', error)
@@ -194,8 +162,6 @@ export function RecordingOverlay({
     if (!uriToDelete) return
     
     try {
-      console.log('🗑️ Attempting to delete recorded video:', uriToDelete)
-      
       // Only delete if it's in our writable cache directory
       // Check for both /Caches/ (iOS) and /caches/ variations
       const isInCache = uriToDelete.includes('/Caches/') || 
@@ -204,19 +170,14 @@ export function RecordingOverlay({
                         uriToDelete.includes('cacheDirectory')
       
       if (!isInCache) {
-        console.log('ℹ️ Video is in /tmp - skipping delete (iOS will clean it up)')
+        // Video is in /tmp - iOS will clean it up automatically
         return
       }
-      
-      console.log('✅ Video is in cache directory - safe to delete')
       
       // Check if file exists
       const fileInfo = await FileSystem.getInfoAsync(uriToDelete)
       if (fileInfo.exists) {
         await FileSystem.deleteAsync(uriToDelete, { idempotent: true })
-        console.log('✅ Recorded video deleted successfully from cache')
-      } else {
-        console.log('ℹ️ Video file does not exist (already deleted)')
       }
     } catch (error) {
       console.error('⚠️ Error deleting video file:', error)
@@ -235,13 +196,9 @@ export function RecordingOverlay({
       }
 
       isSetup = true
-      console.log('🎬 Recording overlay visible - checking permissions')
-      console.log('📷 Vision Camera permission:', visionCameraPermission)
-      console.log('📱 Front device:', frontDevice ? 'Available' : 'Not found')
       
       // Request permissions if not granted
       if (visionCameraPermission === false || visionCameraPermission === null) {
-        console.log('🔐 Requesting camera permissions...')
         const granted = await requestVisionCameraPermission()
         
         if (!granted) {
@@ -253,8 +210,6 @@ export function RecordingOverlay({
           )
           return
         }
-        
-        console.log('✅ Camera permissions granted')
       }
       
       // Check if device is available
@@ -269,7 +224,6 @@ export function RecordingOverlay({
       }
       
       // Start in loading state - will auto-transition to preview when ready
-      console.log('🎬 Initializing recording overlay - entering LOADING state')
       setRecordingState('loading')
       setCountdownNumber(5)
       setCameraReady(false)
@@ -278,11 +232,9 @@ export function RecordingOverlay({
       setLoadingTimeout(false)
       setLoadingStatus('Initializing...')
       cameraReadyRef.current = false
-      console.log('⏳ Waiting for camera and video to be ready...')
       
       // Set 5-second initial timeout for loading state
       loadingTimeoutTimer.current = setTimeout(() => {
-        console.log('⚠️ Loading timeout reached after 5 seconds')
         setLoadingTimeout(true)
         setLoadingStatus('Taking longer than usual...')
       }, 5000)
@@ -293,8 +245,6 @@ export function RecordingOverlay({
   
   // Cleanup function
   const cleanup = useCallback(async () => {
-    console.log('🧹 Cleaning up recording overlay')
-    
     // Delete recorded video file if it exists
     await deleteRecordedVideo()
     
@@ -328,8 +278,6 @@ export function RecordingOverlay({
     setReferenceVideoPaused(true)
     cameraReadyRef.current = false
     isStartingRecording.current = false
-    
-    console.log('✅ Cleanup complete')
   }, [deleteRecordedVideo])
   
   // Start countdown
@@ -362,25 +310,20 @@ export function RecordingOverlay({
   const startRecording = useCallback(async () => {
     // Prevent multiple calls
     if (isStartingRecording.current || isRecordingActive) {
-      console.log('⚠️ Recording already starting or active, skipping...')
       return
     }
     
     isStartingRecording.current = true
     
     try {
-      console.log('🎥 Starting recording, camera ready:', cameraReady)
-      
       // Wait for camera to be ready (with timeout) - use ref for latest value
       if (!cameraReadyRef.current) {
-        console.log('⏳ Waiting for camera to be ready...')
         let attempts = 0
         const maxAttempts = 30 // 3 seconds
         
         while (!cameraReadyRef.current && attempts < maxAttempts) {
           await new Promise(resolve => setTimeout(resolve, 100))
           attempts++
-          console.log(`⏳ Waiting for camera... attempt ${attempts}/${maxAttempts}, ready: ${cameraReadyRef.current}`)
         }
         
         if (!cameraReadyRef.current) {
@@ -390,8 +333,6 @@ export function RecordingOverlay({
           onClose()
           return
         }
-        
-        console.log('✅ Camera is now ready!')
       }
       
       if (!cameraRef.current) {
@@ -409,43 +350,28 @@ export function RecordingOverlay({
       
       // Video is already positioned at correct timestamp from preview state
       // Just unpause to start playback
-      console.log('📹 Starting reference video playback')
-      console.log('   Speed:', practiceMode?.playbackSpeed || 1.0, 'x')
-      if (practiceMode?.isActive) {
-        console.log('   Segment:', practiceMode.segmentStart, 's -', practiceMode.segmentEnd, 's')
-      }
-      
       setReferenceVideoPaused(false)
       
       // Start Vision Camera recording
-      console.log('🚀 Calling startRecording on camera...')
       await cameraRef.current.startRecording({
         onRecordingFinished: async (video: any) => {
-          console.log('✅ Recording finished:', {
-            path: video?.path,
-            duration: video?.duration,
-            width: video?.width,
-            height: video?.height,
-            size: video?.size
-          })
           setIsRecordingActive(false)
           
           if (video?.path) {
-            const actualDuration = video?.duration || (Date.now() - recordingStartTime) / 1000
-            console.log('📹 Calculated duration:', actualDuration, 'seconds')
+            // Prefer video.duration from camera over timer calculation
+            const cameraDuration = video?.duration
+            const timerDuration = (Date.now() - recordingStartTime) / 1000
+            const actualDuration = cameraDuration || timerDuration
             
             // Construct proper file URI from tmp path
             const tmpUri = video.path.startsWith('file://') ? video.path : `file://${video.path}`
-            console.log('💾 Temporary video at:', tmpUri)
             
             // Copy from /tmp to writable cache directory
             const cachePath = await copyRecordingToCache(tmpUri)
             
             if (cachePath) {
-              console.log('✅ Video ready for review in cache:', cachePath)
               setRecordedVideo({ uri: cachePath, duration: actualDuration })
               setRecordingState('review')
-              console.log('🎬 Moving to review state')
             } else {
               console.error('❌ Failed to copy video to cache')
               Alert.alert('Error', 'Failed to save recording. Please try again.')
@@ -463,10 +389,8 @@ export function RecordingOverlay({
         }
       })
       
-      console.log('✅ startRecording call successful, setting active state')
       setIsRecordingActive(true)
       isStartingRecording.current = false
-      console.log('✅ Recording is now active')
       
       // Start timer
       recordingTimer.current = setInterval(() => {
@@ -490,11 +414,9 @@ export function RecordingOverlay({
   // Stop recording
   const stopRecording = useCallback(async () => {
     if (!isRecordingActive || !cameraRef.current) {
-      console.log('⚠️ Stop called but not recording or no ref')
       return
     }
     
-    console.log('🛑 Stopping recording')
     setIsRecordingActive(false)
     
     if (recordingTimer.current) {
@@ -503,26 +425,22 @@ export function RecordingOverlay({
     }
     
     try {
-      console.log('🎥 Calling stopRecording on camera...')
       await cameraRef.current.stopRecording()
-      console.log('✅ Camera stopRecording completed')
     } catch (error) {
       console.error('❌ Stop recording error:', error)
     }
   }, [isRecordingActive])
   
-  // Auto-stop when practice segment ends
+  // Auto-stop when practice segment ends with improved precision
   useEffect(() => {
     if (isRecordingActive && practiceMode?.isActive) {
       const segmentDuration = practiceMode.segmentEnd - practiceMode.segmentStart
       const adjustedDuration = segmentDuration / (practiceMode.playbackSpeed || 1.0)
       
-      if (recordingTime >= adjustedDuration) {
-        console.log('🛑 Practice segment duration reached')
-        console.log(`   Segment: ${practiceMode.segmentStart}s - ${practiceMode.segmentEnd}s (${segmentDuration}s)`)
-        console.log(`   Speed: ${practiceMode.playbackSpeed}x`)
-        console.log(`   Expected duration: ${adjustedDuration}s`)
-        console.log(`   Actual recorded time: ${recordingTime}s`)
+      // Use a small tolerance (50ms) to stop slightly before to avoid overshooting
+      const stopThreshold = adjustedDuration - 0.05
+      
+      if (recordingTime >= stopThreshold) {
         stopRecording()
       }
     }
@@ -538,8 +456,6 @@ export function RecordingOverlay({
   
   // Handle retake
   const handleRetake = useCallback(async () => {
-    console.log('🔄 Retaking recording - deleting previous video')
-    
     // Delete the old video file before retaking
     await deleteRecordedVideo()
     
@@ -555,7 +471,6 @@ export function RecordingOverlay({
     if (referenceVideoRef.current) {
       const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
       referenceVideoRef.current.seek(seekTime)
-      console.log(`📹 Retake: Re-seeking to ${seekTime}s for preview`)
     }
   }, [deleteRecordedVideo, practiceMode, initialTimestamp])
   
@@ -588,7 +503,6 @@ export function RecordingOverlay({
             playInBackground={false}
             playWhenInactive={false}
             onLoad={(data) => {
-              console.log('📹 Reference video loaded, duration:', data.duration)
               setReferenceVideoLoaded(true)
               
               // Seek to correct position with retry mechanism
@@ -596,8 +510,6 @@ export function RecordingOverlay({
                 const seekTime = practiceMode?.isActive 
                   ? practiceMode.segmentStart 
                   : (initialTimestamp || 0)
-                
-                console.log(`📹 Seeking to ${seekTime}s (practice: ${practiceMode?.isActive})`)
                 
                 // Attempt seek with longer delay for first load
                 const attemptSeek = (attempt: number = 1) => {
@@ -612,7 +524,6 @@ export function RecordingOverlay({
                     }
                     
                     seekAttemptTimer.current = setTimeout(() => {
-                      console.log(`✅ Reference video seek attempt ${attempt} completed`)
                       setReferenceVideoSeeked(true)
                       seekAttemptTimer.current = null
                     }, delay)
@@ -622,9 +533,8 @@ export function RecordingOverlay({
                 attemptSeek(1)
               }
             }}
-            onSeek={(data) => {
+            onSeek={() => {
               // Confirm seek was successful
-              console.log(`✅ Video seek confirmed at ${data.currentTime}s`)
               setReferenceVideoSeeked(true)
               
               // Clear any pending seek timer since we got confirmation
@@ -640,7 +550,6 @@ export function RecordingOverlay({
                 
                 // Auto-stop when segment end is reached
                 if (currentTime >= practiceMode.segmentEnd - 0.05) {
-                  console.log(`🛑 Reference video reached segment end (${currentTime}s >= ${practiceMode.segmentEnd}s)`)
                   stopRecording()
                 }
               }
@@ -648,7 +557,6 @@ export function RecordingOverlay({
             onEnd={() => {
               // Auto-stop recording when reference video ends (full video mode)
               if (recordingState === 'recording' && isRecordingActive) {
-                console.log('📹 Reference video ended naturally - auto-stopping recording')
                 stopRecording()
               }
             }}
@@ -678,10 +586,8 @@ export function RecordingOverlay({
               video={true}
               audio={false}
               onInitialized={() => {
-                console.log('📹 Camera initialized in overlay')
                 setCameraReady(true)
                 cameraReadyRef.current = true
-                console.log('✅ Camera ready state and ref updated')
               }}
               onError={(error) => {
                 console.error('❌ Camera error:', error)
@@ -770,17 +676,9 @@ export function RecordingOverlay({
                   <View style={{ flexDirection: 'row', gap: 12 }}>
                     <TouchableOpacity
                       onPress={async () => {
-                        console.log('🔄 User requested retry - reloading overlay')
-                        
                         // Close and reopen the overlay (simulates going back and coming again)
                         await cleanup()
                         onClose()
-                        
-                        // Small delay to ensure cleanup completes
-                        setTimeout(() => {
-                          // The parent component should handle reopening
-                          console.log('✅ Overlay closed for retry')
-                        }, 100)
                       }}
                       style={{
                         backgroundColor: theme.colors.tint,
@@ -869,7 +767,6 @@ export function RecordingOverlay({
             <View style={{ position: 'absolute', bottom: 40, alignItems: 'center' }}>
               <TouchableOpacity
                 onPress={() => {
-                  console.log('🎬 User pressed Start Recording - beginning countdown')
                   startCountdown()
                   setRecordingState('countdown')
                 }}
@@ -961,7 +858,7 @@ export function RecordingOverlay({
         {recordingState === 'recording' && (
           <View style={{
             position: 'absolute',
-            top: 60,
+            top: 110,
             left: 20,
             flexDirection: 'row',
             alignItems: 'center',
@@ -987,7 +884,7 @@ export function RecordingOverlay({
         {recordingState === 'recording' && practiceMode?.isActive && (
           <View style={{
             position: 'absolute',
-            top: 60,
+            top: 250,
             right: 20,
             backgroundColor: 'rgba(0,0,0,0.8)',
             paddingHorizontal: 12,
@@ -1069,10 +966,7 @@ export function RecordingOverlay({
         {(recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && (
           <TouchableOpacity
             onPress={async () => {
-              console.log('❌ User closing overlay')
-              
               if (isRecordingActive) {
-                console.log('🛑 Stopping active recording')
                 await stopRecording()
               }
               
@@ -1128,6 +1022,15 @@ function ReviewDrawer({
   const referenceVideoRef = useRef<any>(null)
   const recordedVideoRef = useRef<any>(null)
   
+  // Video progress tracking
+  const [currentTime, setCurrentTime] = useState(0)
+  const [isSeeking, setIsSeeking] = useState(false)
+  
+  // Seek synchronization states
+  const [referenceVideoSeeked, setReferenceVideoSeeked] = useState(false)
+  const [recordedVideoSeeked, setRecordedVideoSeeked] = useState(false)
+  const seekTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  
   // Track playback for timing
   const playbackStartTimeRef = useRef<number>(0)
   const playbackStartVideoPositionRef = useRef<number>(0)
@@ -1138,6 +1041,7 @@ function ReviewDrawer({
   const [scoringStep, setScoringStep] = useState('')
   const [score, setScore] = useState<any>(null)
   const [scoringError, setScoringError] = useState<string | null>(null)
+  const [frameScores, setFrameScores] = useState<number[]>([]) // NEW: Store frame scores for visualization
   
   // Export states
   const [isExporting, setIsExporting] = useState(false)
@@ -1146,70 +1050,179 @@ function ReviewDrawer({
   const [exportError, setExportError] = useState<string | null>(null)
   const [stitchedVideoUrl, setStitchedVideoUrl] = useState<string | null>(null)
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
+  const [showExportOptions, setShowExportOptions] = useState(false)
 
-  // Play both videos synchronously
+  // Utility function for time formatting
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = Math.floor(seconds % 60)
+    const milliseconds = Math.floor((seconds % 1) * 1000)
+    
+    if (mins === 0) {
+      return `${secs}.${milliseconds.toString().padStart(3, '0')}s`
+    }
+    
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Seek handlers for slider
+  const onSeek = (value: number) => {
+    if (!isSeeking) {
+      setIsSeeking(true)
+    }
+    setCurrentTime(value)
+  }
+
+  const onSeekStart = () => {
+    setIsSeeking(true)
+    setIsPaused(true) // Pause when seeking starts
+  }
+
+  const onSeekComplete = (value: number) => {
+    setIsSeeking(false)
+    
+    // Reset seek states so progress updates will work
+    setReferenceVideoSeeked(false)
+    setRecordedVideoSeeked(false)
+    
+    // Clear any existing seek timeout
+    if (seekTimeoutRef.current) {
+      clearTimeout(seekTimeoutRef.current)
+      seekTimeoutRef.current = null
+    }
+    
+    // Calculate seek positions
+    let referenceSeekTime: number
+    if (practiceMode?.isActive) {
+      // For practice mode, seek reference video to segment start + offset
+      const segmentStart = practiceMode.segmentStart
+      referenceSeekTime = segmentStart + value
+    } else {
+      // For full video mode, seek reference video to the value
+      referenceSeekTime = value
+    }
+    
+    // Seek both videos
+    if (referenceVideoRef.current) {
+      referenceVideoRef.current.seek(referenceSeekTime)
+    }
+    if (recordedVideoRef.current) {
+      recordedVideoRef.current.seek(value)
+    }
+    
+    setCurrentTime(value)
+    
+    // Update playback start time for progress tracking
+    playbackStartTimeRef.current = Date.now()
+    playbackStartVideoPositionRef.current = referenceSeekTime
+    
+    // Set a short timeout to allow seek states to update before resuming playback
+    // This prevents the progress glitch
+    seekTimeoutRef.current = setTimeout(() => {
+      seekTimeoutRef.current = null
+    }, 100)
+  }
+
+  // Play both videos synchronously with proper seek coordination
   const handlePlayPause = useCallback(() => {
     if (isPaused) {
-      console.log('▶️ Playing both videos')
-      console.log('   Reference loaded:', referenceLoaded, 'Recorded loaded:', recordedLoaded)
-      
       // Ensure both videos are loaded before seeking
       if (!referenceLoaded || !recordedLoaded) {
-        console.log('⚠️ Videos not fully loaded yet')
         return
       }
       
-      // Seek to correct positions
-      if (referenceVideoRef.current) {
-        const seekTime = practiceMode?.segmentStart || 0
-        referenceVideoRef.current.seek(seekTime)
-        console.log(`📹 Review Play: Reference seeking to ${seekTime}s`)
-        if (practiceMode?.isActive) {
-          console.log(`   Will play until ${practiceMode.segmentEnd}s at ${practiceMode.playbackSpeed}x speed`)
-          console.log(`   Expected playback duration: ${recordedDuration}s`)
-        }
-        
-        // Record playback start time and position
-        playbackStartTimeRef.current = Date.now()
-        playbackStartVideoPositionRef.current = seekTime
-      }
-      if (recordedVideoRef.current) {
-        recordedVideoRef.current.seek(0)
-        console.log('📹 Review Play: Recorded seeking to 0s')
+      // Reset seek states
+      setReferenceVideoSeeked(false)
+      setRecordedVideoSeeked(false)
+      
+      // Clear any existing timeout
+      if (seekTimeoutRef.current) {
+        clearTimeout(seekTimeoutRef.current)
+        seekTimeoutRef.current = null
       }
       
-      setIsPaused(false)
-      setIsPlaying(true)
+      // Calculate seek positions
+      let referenceSeekTime: number
+      if (practiceMode?.isActive) {
+        referenceSeekTime = practiceMode.segmentStart + currentTime
+      } else {
+        referenceSeekTime = currentTime
+      }
+      const recordedSeekTime = currentTime
+      
+      // Record playback start time and position for tracking
+      playbackStartTimeRef.current = Date.now()
+      playbackStartVideoPositionRef.current = referenceSeekTime
+      
+      // Perform seeks on both videos
+      if (referenceVideoRef.current) {
+        referenceVideoRef.current.seek(referenceSeekTime)
+      }
+      if (recordedVideoRef.current) {
+        recordedVideoRef.current.seek(recordedSeekTime)
+      }
+      
+      // Set a timeout to start playback even if onSeek callbacks don't fire
+      // This prevents the videos from getting stuck in a paused state
+      seekTimeoutRef.current = setTimeout(() => {
+        setIsPaused(false)
+        setIsPlaying(true)
+        seekTimeoutRef.current = null
+      }, 300) // 300ms timeout for seeks to complete
+      
     } else {
-      console.log('⏸️ Pausing both videos')
       setIsPaused(true)
       setIsPlaying(false)
     }
-  }, [isPaused, practiceMode, referenceLoaded, recordedLoaded, recordedDuration])
+  }, [isPaused, practiceMode, referenceLoaded, recordedLoaded, recordedDuration, currentTime, referenceVideoSeeked, recordedVideoSeeked])
+
+  // Effect: Start playback when both videos finish seeking
+  useEffect(() => {
+    if (referenceVideoSeeked && recordedVideoSeeked && seekTimeoutRef.current) {
+      clearTimeout(seekTimeoutRef.current)
+      seekTimeoutRef.current = null
+      setIsPaused(false)
+      setIsPlaying(true)
+    }
+  }, [referenceVideoSeeked, recordedVideoSeeked])
 
   // Reset to beginning
   const handleRestart = useCallback(() => {
-    console.log('🔄 Restarting playback')
+    // Reset current time to 0
+    setCurrentTime(0)
+    
+    // Reset seek states for synchronized restart
+    setReferenceVideoSeeked(false)
+    setRecordedVideoSeeked(false)
+    
+    // Clear any existing seek timeout
+    if (seekTimeoutRef.current) {
+      clearTimeout(seekTimeoutRef.current)
+      seekTimeoutRef.current = null
+    }
+    
+    const referenceSeekTime = practiceMode?.segmentStart || 0
     
     if (referenceVideoRef.current) {
-      const seekTime = practiceMode?.segmentStart || 0
-      referenceVideoRef.current.seek(seekTime)
-      console.log(`📹 Reference restart at ${seekTime}s`)
+      referenceVideoRef.current.seek(referenceSeekTime)
       
       // Record playback start time and position
       playbackStartTimeRef.current = Date.now()
-      playbackStartVideoPositionRef.current = seekTime
+      playbackStartVideoPositionRef.current = referenceSeekTime
     }
     if (recordedVideoRef.current) {
       recordedVideoRef.current.seek(0)
-      console.log('📹 Recorded restart at 0s')
     }
     
-    setIsPaused(false)
-    setIsPlaying(true)
+    // Set timeout to start playback after seeks complete
+    seekTimeoutRef.current = setTimeout(() => {
+      setIsPaused(false)
+      setIsPlaying(true)
+      seekTimeoutRef.current = null
+    }, 300)
   }, [practiceMode])
   
-  // Auto-stop reference video when segment ends (practice mode)
+  // Auto-restart when segment ends (practice mode)
   const handleReferenceProgress = useCallback((data: any) => {
     if (practiceMode?.isActive && !isPaused) {
       // Calculate elapsed real-time playback duration
@@ -1218,17 +1231,37 @@ function ReviewDrawer({
       // The video should play for recordedDuration seconds (which is already adjusted for speed)
       // Stop with small tolerance (0.1s after expected end to account for playback delay)
       if (elapsedRealTime >= recordedDuration + 0.1) {
-        console.log(`🛑 Practice segment ended (elapsed: ${elapsedRealTime.toFixed(2)}s >= recorded: ${recordedDuration}s), pausing videos`)
-        setIsPaused(true)
-        setIsPlaying(false)
+        // Reset current time to 0 for clean replay
+        setCurrentTime(0)
         
-        // Seek back to segment start for clean replay
+        // Reset seek states for synchronized restart
+        setReferenceVideoSeeked(false)
+        setRecordedVideoSeeked(false)
+        
+        // Clear any existing seek timeout
+        if (seekTimeoutRef.current) {
+          clearTimeout(seekTimeoutRef.current)
+          seekTimeoutRef.current = null
+        }
+        
+        // Seek both videos back to start positions
         if (referenceVideoRef.current) {
           referenceVideoRef.current.seek(practiceMode.segmentStart)
         }
         if (recordedVideoRef.current) {
           recordedVideoRef.current.seek(0)
         }
+        
+        // Record new playback start time for progress tracking
+        playbackStartTimeRef.current = Date.now()
+        playbackStartVideoPositionRef.current = practiceMode.segmentStart
+        
+        // Set timeout to resume playback after seeks complete
+        seekTimeoutRef.current = setTimeout(() => {
+          setIsPaused(false)
+          setIsPlaying(true)
+          seekTimeoutRef.current = null
+        }, 300)
       }
     }
   }, [practiceMode, isPaused, recordedDuration])
@@ -1245,7 +1278,6 @@ function ReviewDrawer({
       setScoringStep('Preparing video...')
       setScoringProgress(10)
       
-      console.log('📹 Reading recorded video file:', recordedVideoUri)
       const fileInfo = await FileSystem.getInfoAsync(recordedVideoUri)
       
       if (!fileInfo.exists) {
@@ -1253,13 +1285,11 @@ function ReviewDrawer({
       }
       
       const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
-      console.log(`📊 File size: ${fileSizeMB.toFixed(2)} MB`)
       
       // Step 2: Get temp upload URL
       setScoringStep('Getting upload URL...')
       setScoringProgress(20)
       
-      console.log('🔗 Requesting temp S3 upload URL...')
       const uploadResponse = await getTempVideoUploadUrl({
         file_extension: 'mov',
         content_type: 'video/quicktime',
@@ -1267,18 +1297,9 @@ function ReviewDrawer({
         original_filename: `recording_${Date.now()}.mov`
       })
       
-      console.log('✅ Got upload URL:', {
-        upload_url: uploadResponse.upload_url?.substring(0, 50) + '...',
-        file_url: uploadResponse.file_url
-      })
-      
       // Step 3: Upload video file to S3 directly using FileSystem
       setScoringStep('Uploading video to S3...')
       setScoringProgress(30)
-      
-      console.log('☁️ Uploading video to S3 using FileSystem.uploadAsync...')
-      console.log('   File URI:', recordedVideoUri)
-      console.log('   Upload URL:', uploadResponse.upload_url)
       
       const uploadResult = await FileSystem.uploadAsync(
         uploadResponse.upload_url,
@@ -1292,46 +1313,45 @@ function ReviewDrawer({
         }
       )
       
-      console.log('✅ Upload result:', {
-        status: uploadResult.status,
-        body: uploadResult.body?.substring(0, 100)
-      })
-      
       if (uploadResult.status !== 200) {
         throw new Error(`Upload failed with status ${uploadResult.status}`)
       }
       
-      console.log('✅ Video uploaded successfully to:', uploadResponse.file_url)
       setScoringProgress(70)
       
       // Step 5: Call scoring API
       setScoringStep('Comparing with reference...')
       setScoringProgress(75)
       
-      console.log('🎯 Calling scoring API...')
-      console.log('   Reference video:', videoUrl)
-      console.log('   User video:', uploadResponse.file_url)
-      console.log('   Config:', {
-        start_time: practiceMode?.segmentStart || 0,
-        end_time: practiceMode?.segmentEnd || recordedDuration,
-        speed: practiceMode?.playbackSpeed || 1.0
-      })
+      // Calculate precise end_time based on actual recorded duration
+      // This ensures API compares the exact same duration for both videos
+      const apiStartTime = practiceMode?.segmentStart || 0
+      const apiSpeed = practiceMode?.playbackSpeed || 1.0
+      const apiEndTime = practiceMode?.isActive 
+        ? apiStartTime + recordedDuration  // Use actual recorded duration, not segmentEnd
+        : recordedDuration
       
       const scoreResult = await getDanceScore(
         {
           url: videoUrl,
-          start_time: practiceMode?.segmentStart || 0,
-          end_time: practiceMode?.segmentEnd || recordedDuration,
-          speed: practiceMode?.playbackSpeed || 1.0
+          start_time: apiStartTime,
+          end_time: apiEndTime,
+          speed: apiSpeed
         },
         uploadResponse.file_url,
         300000 // 5 minutes timeout
       )
       
-      console.log('✅ Score received:', scoreResult)
       setScoringProgress(100)
       setScoringStep('Score received!')
       setScore(scoreResult)
+      
+      // Extract frame scores for visualization
+      if (scoreResult.frame_scores && Array.isArray(scoreResult.frame_scores)) {
+        setFrameScores(scoreResult.frame_scores)
+      } else {
+        setFrameScores([])
+      }
       
     } catch (error: any) {
       console.error('❌ Scoring error:', error)
@@ -1361,9 +1381,15 @@ function ReviewDrawer({
     }
   }, [recordedVideoUri, videoUrl, practiceMode, recordedDuration])
   
-  // Export function - Upload, stitch, and save to gallery
-  const handleExport = useCallback(async () => {
+  // Export function - Shows options modal first
+  const handleExport = useCallback(() => {
+    setShowExportOptions(true)
+  }, [])
+
+  // Export process function - Upload, stitch, and save to gallery
+  const handleExportProcess = useCallback(async (userVideoOnly: boolean) => {
     try {
+      setShowExportOptions(false)
       setIsExporting(true)
       setExportProgress(0)
       setExportError(null)
@@ -1374,7 +1400,6 @@ function ReviewDrawer({
       setExportStep('Preparing video...')
       setExportProgress(10)
       
-      console.log('📹 Reading recorded video file for export:', recordedVideoUri)
       const fileInfo = await FileSystem.getInfoAsync(recordedVideoUri)
       
       if (!fileInfo.exists) {
@@ -1382,13 +1407,11 @@ function ReviewDrawer({
       }
       
       const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
-      console.log(`📊 File size: ${fileSizeMB.toFixed(2)} MB`)
       
       // Step 2: Get temp upload URL
       setExportStep('Getting upload URL...')
       setExportProgress(20)
       
-      console.log('🔗 Requesting temp S3 upload URL for export...')
       const uploadResponse = await getTempVideoUploadUrl({
         file_extension: 'mov',
         content_type: 'video/quicktime',
@@ -1396,16 +1419,10 @@ function ReviewDrawer({
         original_filename: `recording_${Date.now()}.mov`
       })
       
-      console.log('✅ Got upload URL:', {
-        upload_url: uploadResponse.upload_url?.substring(0, 50) + '...',
-        file_url: uploadResponse.file_url
-      })
-      
       // Step 3: Upload video file to S3
       setExportStep('Uploading video...')
       setExportProgress(30)
       
-      console.log('☁️ Uploading video to S3...')
       const uploadResult = await FileSystem.uploadAsync(
         uploadResponse.upload_url,
         recordedVideoUri,
@@ -1418,43 +1435,26 @@ function ReviewDrawer({
         }
       )
       
-      console.log('✅ Upload result:', {
-        status: uploadResult.status,
-        body: uploadResult.body?.substring(0, 100)
-      })
-      
       if (uploadResult.status !== 200) {
         throw new Error(`Upload failed with status ${uploadResult.status}`)
       }
       
-      console.log('✅ Video uploaded successfully to:', uploadResponse.file_url)
       setExportProgress(50)
       
       // Step 4: Call stitch API
       setExportStep('Stitching videos...')
       setExportProgress(60)
       
-      // Prepare stitch parameters with validation
+      // Prepare stitch parameters with validation - use actual recorded duration
       const startTime = practiceMode?.isActive && practiceMode?.segmentStart !== undefined 
         ? Number(practiceMode.segmentStart) 
         : 0
-      const endTime = practiceMode?.isActive && practiceMode?.segmentEnd !== undefined
-        ? Number(practiceMode.segmentEnd)
+      const endTime = practiceMode?.isActive
+        ? startTime + Number(recordedDuration)  // Use actual recorded duration
         : Number(recordedDuration)
       const speed = practiceMode?.isActive && practiceMode?.playbackSpeed !== undefined
         ? Number(practiceMode.playbackSpeed)
         : 1.0
-      
-      console.log('🎬 Calling stitch API...')
-      console.log('   Reference video:', videoUrl)
-      console.log('   User video:', uploadResponse.file_url)
-      console.log('   Practice mode active:', practiceMode?.isActive)
-      console.log('   Config:', {
-        start_time: startTime,
-        end_time: endTime,
-        speed: speed,
-        duration: endTime - startTime
-      })
       
       // Validate parameters
       if (endTime <= startTime) {
@@ -1478,10 +1478,10 @@ function ReviewDrawer({
           speed: speed
         },
         uploadResponse.file_url,
-        300000 // 5 minutes timeout
+        300000, // 5 minutes timeout
+        userVideoOnly // Pass the export option
       )
       
-      console.log('✅ Stitch result:', stitchResult)
       setExportProgress(90)
       
       // Save the URLs for download buttons
@@ -1549,8 +1549,6 @@ function ReviewDrawer({
         return
       }
       
-      console.log('📥 Downloading stitched video to gallery:', url)
-      
       // Download file to local cache
       const filename = `dance_comparison_${Date.now()}.mp4`
       const downloadPath = FileSystem.cacheDirectory + filename
@@ -1559,12 +1557,8 @@ function ReviewDrawer({
       
       const downloadResult = await FileSystem.downloadAsync(url, downloadPath)
       
-      console.log('✅ Downloaded to:', downloadResult.uri)
-      
       // Save to media library
-      const asset = await MediaLibrary.createAssetAsync(downloadResult.uri)
-      
-      console.log('✅ Saved to gallery:', asset.uri)
+      await MediaLibrary.createAssetAsync(downloadResult.uri)
       
       Alert.alert(
         'Success! 🎉',
@@ -1614,7 +1608,7 @@ function ReviewDrawer({
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
         overflow: 'hidden',
-        maxHeight: score ? SCREEN_HEIGHT * 0.85 : SCREEN_HEIGHT * 0.75,
+        maxHeight: SCREEN_HEIGHT * 0.95,
       }}>
         {/* Blur Background */}
         {Platform.OS === 'ios' ? (
@@ -1666,36 +1660,24 @@ function ReviewDrawer({
           Compare Your Dance
         </Text>
         
-        <Text style={{
-          color: theme.colors.textDim,
-          fontSize: 14,
-          marginBottom: 20,
-          textAlign: 'center',
-        }}>
-          Review your performance side by side
-        </Text>
+        
 
         {/* Side-by-side videos */}
         <View style={{
           flexDirection: 'row',
-          height: 280,
-          gap: 12,
-          marginBottom: 20,
+          height: 300,
+          gap: 1,
+          marginBottom: 10,
+          marginTop:10,
         }}>
           {/* Reference Video */}
           <View style={{ flex: 1 }}>
-            <Text style={{
-              color: theme.colors.text,
-              fontSize: 12,
-              fontWeight: '600',
-              marginBottom: 8,
-              textAlign: 'center',
-            }}>
-              Reference
-            </Text>
+            
             <View style={{
               flex: 1,
-              borderRadius: 12,
+              
+              borderTopLeftRadius:8,
+              borderBottomLeftRadius:8,
               overflow: 'hidden',
               backgroundColor: '#000',
             }}>
@@ -1713,42 +1695,94 @@ function ReviewDrawer({
                 ignoreSilentSwitch="ignore"
                 playInBackground={false}
                 playWhenInactive={false}
-                onLoad={(data) => {
-                  console.log('✅ Reference video loaded in review drawer')
-                  console.log(`   Duration: ${data.duration}s`)
+                onLoad={() => {
                   setReferenceLoaded(true)
+                  
+                  // Initialize current time to segment start for practice mode, or 0 for full video
+                  if (practiceMode?.isActive) {
+                    setCurrentTime(0)
+                  } else {
+                    setCurrentTime(0)
+                  }
                   
                   // Seek to segment start if practice mode
                   if (practiceMode?.isActive && referenceVideoRef.current) {
                     const segmentStart = practiceMode.segmentStart
-                    const segmentEnd = practiceMode.segmentEnd
-                    const segmentDuration = segmentEnd - segmentStart
-                    
                     referenceVideoRef.current.seek(segmentStart)
-                    console.log(`📹 Review onLoad: Seeking reference to segment start`)
-                    console.log(`   Segment: ${segmentStart}s - ${segmentEnd}s (${segmentDuration}s duration)`)
-                    console.log(`   Speed: ${practiceMode.playbackSpeed}x`)
                   }
                 }}
-                onProgress={handleReferenceProgress}
+                onSeek={() => {
+                  setReferenceVideoSeeked(true)
+                }}
+                onEnd={() => {
+                  // Reset current time to 0
+                  setCurrentTime(0)
+                  
+                  // Reset seek states for synchronized restart
+                  setReferenceVideoSeeked(false)
+                  setRecordedVideoSeeked(false)
+                  
+                  // Clear any existing seek timeout
+                  if (seekTimeoutRef.current) {
+                    clearTimeout(seekTimeoutRef.current)
+                    seekTimeoutRef.current = null
+                  }
+                  
+                  // Calculate start positions
+                  const referenceSeekTime = practiceMode?.segmentStart || 0
+                  
+                  // Seek both videos back to start
+                  if (referenceVideoRef.current) {
+                    referenceVideoRef.current.seek(referenceSeekTime)
+                  }
+                  if (recordedVideoRef.current) {
+                    recordedVideoRef.current.seek(0)
+                  }
+                  
+                  // Record playback start time for progress tracking
+                  playbackStartTimeRef.current = Date.now()
+                  playbackStartVideoPositionRef.current = referenceSeekTime
+                  
+                  // Set timeout to resume playback after seeks complete
+                  seekTimeoutRef.current = setTimeout(() => {
+                    setIsPaused(false)
+                    setIsPlaying(true)
+                    seekTimeoutRef.current = null
+                  }, 300)
+                }}
+                onProgress={(data) => {
+                  handleReferenceProgress(data)
+                  
+                  // Update current time for slider sync
+                  // Only update if not actively dragging the slider
+                  if (!isSeeking) {
+                    if (practiceMode?.isActive) {
+                      // Calculate offset from segment start
+                      const segmentStart = practiceMode.segmentStart
+                      const offset = data.currentTime - segmentStart
+                      // Only update if offset is valid (video has seeked to segment)
+                      // Allow slight negative offset during initial seek
+                      if (offset >= -0.1) {
+                        setCurrentTime(Math.max(0, Math.min(offset, recordedDuration)))
+                      }
+                    } else {
+                      // Use reference video time directly
+                      setCurrentTime(data.currentTime)
+                    }
+                  }
+                }}
               />
             </View>
           </View>
 
           {/* Recorded Video */}
           <View style={{ flex: 1 }}>
-            <Text style={{
-              color: theme.colors.text,
-              fontSize: 12,
-              fontWeight: '600',
-              marginBottom: 8,
-              textAlign: 'center',
-            }}>
-              Your Recording
-            </Text>
+            
             <View style={{
               flex: 1,
-              borderRadius: 12,
+              
+              borderTopRightRadius:8,
+              borderBottomRightRadius:8,
               overflow: 'hidden',
               backgroundColor: '#000',
             }}>
@@ -1761,12 +1795,141 @@ function ReviewDrawer({
                 repeat={false}
                 muted={true}
                 onLoad={() => {
-                  console.log('✅ Recorded video loaded in review drawer')
                   setRecordedLoaded(true)
+                }}
+                onSeek={() => {
+                  setRecordedVideoSeeked(true)
+                }}
+                onEnd={() => {
+                  // Reset current time to 0
+                  setCurrentTime(0)
+                  
+                  // Reset seek states for synchronized restart
+                  setReferenceVideoSeeked(false)
+                  setRecordedVideoSeeked(false)
+                  
+                  // Clear any existing seek timeout
+                  if (seekTimeoutRef.current) {
+                    clearTimeout(seekTimeoutRef.current)
+                    seekTimeoutRef.current = null
+                  }
+                  
+                  // Calculate start positions
+                  const referenceSeekTime = practiceMode?.segmentStart || 0
+                  
+                  // Seek both videos back to start
+                  if (referenceVideoRef.current) {
+                    referenceVideoRef.current.seek(referenceSeekTime)
+                  }
+                  if (recordedVideoRef.current) {
+                    recordedVideoRef.current.seek(0)
+                  }
+                  
+                  // Record playback start time for progress tracking
+                  playbackStartTimeRef.current = Date.now()
+                  playbackStartVideoPositionRef.current = referenceSeekTime
+                  
+                  // Set timeout to resume playback after seeks complete
+                  seekTimeoutRef.current = setTimeout(() => {
+                    setIsPaused(false)
+                    setIsPlaying(true)
+                    seekTimeoutRef.current = null
+                  }, 300)
+                }}
+                progressUpdateInterval={100}
+                onProgress={(data) => {
+                  // Sync with recorded video progress when not seeking
+                  // For non-practice mode, use recorded video as the time source
+                  if (!isSeeking && !practiceMode?.isActive) {
+                    setCurrentTime(data.currentTime)
+                  }
                 }}
               />
             </View>
           </View>
+        </View>
+
+        {/* Frame Scores Graph - Shows above slider when available */}
+        {frameScores.length > 0 && (
+          <View style={{
+            height: 60,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            backgroundColor: 'rgba(0,0,0,0.3)',
+            borderRadius: 8,
+            overflow: 'hidden',
+            paddingHorizontal: 2,
+            paddingBottom: 2,
+            marginBottom: 12,
+            position: 'relative',
+          }}>
+            {/* Render bars for each frame score */}
+            {frameScores.map((scoreValue, index) => {
+              // Normalize score to 0-100%
+              const normalizedScore = Math.max(0, Math.min(100, scoreValue * 100))
+              // Calculate bar height (max 54px to leave room for padding)
+              const barHeight = Math.max(2, (normalizedScore / 100) * 54)
+              
+              // Color based on score: red (low) -> orange (medium) -> green (high)
+              let barColor = '#EF4444' // red for low scores (0-40%)
+              if (normalizedScore > 70) {
+                barColor = '#10B981' // green for high scores (70-100%)
+              } else if (normalizedScore > 40) {
+                barColor = '#F59E0B' // orange for medium scores (40-70%)
+              }
+              
+              return (
+                <View
+                  key={index}
+                  style={{
+                    flex: 1,
+                    height: barHeight,
+                    backgroundColor: barColor,
+                    marginHorizontal: 0.3,
+                    borderTopLeftRadius: 1.5,
+                    borderTopRightRadius: 1.5,
+                    opacity: 0.85,
+                  }}
+                />
+              )
+            })}
+            
+            {/* Current position indicator line */}
+            {recordedDuration > 0 && (
+              <View style={{
+                position: 'absolute',
+                left: `${(currentTime / recordedDuration) * 100}%`,
+                top: 0,
+                bottom: 0,
+                width: 2,
+                backgroundColor: 'white',
+                zIndex: 10,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: 0.6,
+                shadowRadius: 3,
+                elevation: 5,
+              }}
+              />
+            )}
+          </View>
+        )}
+
+        {/* Video Progress Slider */}
+        <View style={{ marginBottom: 24 }}>
+          <Slider
+            style={{ width: '100%', height: 20 }}
+            minimumValue={0}
+            maximumValue={recordedDuration > 0 ? recordedDuration : 1}
+            value={Math.min(currentTime, recordedDuration > 0 ? recordedDuration : 1)}
+            onValueChange={onSeek}
+            onSlidingStart={onSeekStart}
+            onSlidingComplete={onSeekComplete}
+            minimumTrackTintColor={theme.colors.tint}
+            maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
+            thumbTintColor="white"
+            disabled={recordedDuration <= 0}
+          />
         </View>
 
         {/* Playback Controls */}
@@ -1837,6 +2000,156 @@ function ReviewDrawer({
             )}
           </TouchableOpacity>
         </View>
+        
+        {/* Export Options Modal */}
+        <Modal
+          visible={showExportOptions}
+          animationType="slide"
+          transparent={true}
+          onRequestClose={() => setShowExportOptions(false)}
+        >
+          <View style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}>
+            <View style={{
+              borderRadius: 24,
+              padding: 24,
+              width: SCREEN_WIDTH * 0.85,
+              maxWidth: 400,
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: theme.dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.1)',
+            }}>
+              {/* Blur Background (like ReviewDrawer) */}
+              {Platform.OS === 'ios' ? (
+                <BlurView
+                  tint={theme.dark ? "dark" : "light"}
+                  intensity={theme.dark ? 30 : 40}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                  }}
+                />
+              ) : (
+                <View style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: theme.dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.9)',
+                }} />
+              )}
+              
+              <Text style={{
+                color: theme.colors.text,
+                fontSize: 20,
+                fontWeight: '700',
+                marginBottom: 8,
+                textAlign: 'center',
+              }}>
+                Choose Export Option
+              </Text>
+              <Text style={{
+                color: theme.colors.textSecondary || theme.colors.textDim || (theme.dark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)'),
+                fontSize: 14,
+                marginBottom: 24,
+                textAlign: 'center',
+              }}>
+                Select how you want to export your video
+              </Text>
+              
+              {/* My Video Option */}
+              <TouchableOpacity
+                onPress={() => handleExportProcess(true)}
+                style={{
+                  backgroundColor: theme.dark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(16, 185, 129, 0.1)',
+                  borderRadius: 16,
+                  padding: 20,
+                  marginBottom: 12,
+                  borderWidth: 2,
+                  borderColor: 'rgba(16, 185, 129, 0.5)',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <MaterialIcons name="videocam" size={24} color="#10b981" />
+                  <Text style={{
+                    color: theme.colors.text,
+                    fontSize: 18,
+                    fontWeight: '600',
+                    marginLeft: 12,
+                  }}>
+                    My Video
+                  </Text>
+                </View>
+                <Text style={{
+                  color: theme.colors.textSecondary || theme.colors.textDim || (theme.dark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)'),
+                  fontSize: 13,
+                  marginTop: 4,
+                }}>
+                  Export only your recorded video with reference audio
+                </Text>
+              </TouchableOpacity>
+              
+              {/* Both Videos Side by Side Option */}
+              <TouchableOpacity
+                onPress={() => handleExportProcess(false)}
+                style={{
+                  backgroundColor: theme.dark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)',
+                  borderRadius: 16,
+                  padding: 20,
+                  marginBottom: 24,
+                  borderWidth: 2,
+                  borderColor: 'rgba(59, 130, 246, 0.5)',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <MaterialIcons name="view-column" size={24} color="#3b82f6" />
+                  <Text style={{
+                    color: theme.colors.text,
+                    fontSize: 18,
+                    fontWeight: '600',
+                    marginLeft: 12,
+                  }}>
+                    Both Videos Side by Side
+                  </Text>
+                </View>
+                <Text style={{
+                  color: theme.colors.textSecondary || theme.colors.textDim || (theme.dark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)'),
+                  fontSize: 13,
+                  marginTop: 4,
+                }}>
+                  Export your video and reference video side by side
+                </Text>
+              </TouchableOpacity>
+              
+              {/* Cancel Button */}
+              <TouchableOpacity
+                onPress={() => setShowExportOptions(false)}
+                style={{
+                  backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+                  borderRadius: 12,
+                  padding: 16,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  color: theme.colors.text,
+                  fontSize: 16,
+                  fontWeight: '600',
+                }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
         
         {/* Export Progress Modal (overlay on top) */}
         {isExporting && (
@@ -2170,7 +2483,7 @@ function ReviewDrawer({
                   color: 'rgba(255, 255, 255, 0.6)', 
                   fontSize: 11, 
                   marginTop: 6,
-                  textAlign: 'center',
+                  textAlign: 'left',
                 }}>
                   {(() => {
                     const roundedScore = Math.round(score.overall_similarity * 100)
@@ -2218,7 +2531,6 @@ function ReviewDrawer({
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
             onPress={() => {
-              console.log('❌ User closing review drawer')
               // Pause videos to release any locks (react-native-video doesn't need explicit unload)
               setIsPaused(true)
               
@@ -2245,7 +2557,6 @@ function ReviewDrawer({
 
           <TouchableOpacity
             onPress={() => {
-              console.log('🔄 User retaking recording')
               // Pause videos before retaking
               setIsPaused(true)
               

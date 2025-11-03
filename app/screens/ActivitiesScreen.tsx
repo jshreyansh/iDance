@@ -178,11 +178,6 @@ export const ActivitiesScreen = () => {
         const statsRes = await getUserStats(token)
         setUserStats(statsRes.data)
         
-        // Debug: Log stats to compare with activities count
-        console.log('🔍 getUserStats API Response:', {
-          totalActivities: statsRes.data?.totalActivities,
-          statsData: statsRes.data,
-        })
       } catch (err: any) {
         setStatsError('Failed to load user stats')
       }
@@ -238,22 +233,6 @@ export const ActivitiesScreen = () => {
 
       const res = await getUserHistory(token, page, 20, activityType)
       
-      // Debug: Log API response to understand the discrepancy
-      console.log('🔍 getUserHistory API Response:', {
-        activityType,
-        page,
-        total: res.data?.total,
-        activitiesCount: res.data?.activities?.length,
-        activities: res.data?.activities?.map((a: any) => ({
-          _id: a._id,
-          activityType: a.activityType,
-          hasPreviewImage: !!a.previewImage,
-          hasVideoThumbnailUrl: !!a.videoThumbnailUrl,
-          hasThumbnail: !!a.thumbnail,
-        })),
-        hasMore: res.data?.hasMore,
-        summary: res.data?.summary,
-      })
       
       if (isRefresh || page === 1) {
         setHistoryData(res.data)
@@ -321,7 +300,6 @@ export const ActivitiesScreen = () => {
         return
       }
       
-      console.log('🔄 Activities: Screen focused, refreshing user profile...')
       loadUserProfile(false) // Silent refresh
     }, [loadUserProfile])
   )
@@ -424,23 +402,6 @@ export const ActivitiesScreen = () => {
       activity.activityType === 'session'
     )
     
-    // Debug: Log filtered activities to identify rendering issues
-    console.log('🔍 filteredActivities:', {
-      total: historyData.total,
-      activitiesCount: historyData.activities.length,
-      sessionsCount: sessionsOnly.length,
-      activities: historyData.activities.map((a: any) => ({
-        _id: a._id,
-        activityType: a.activityType,
-      })),
-      filteredSessions: sessionsOnly.map((a: any) => ({
-        _id: a._id,
-        activityType: a.activityType,
-      })),
-      // Check for duplicate IDs which would cause FlatList issues
-      uniqueIds: new Set(sessionsOnly.map((a: any) => a._id)).size,
-      totalIds: sessionsOnly.length,
-    })
     
     return sessionsOnly
   }, [historyData?.activities, historyData?.total])
@@ -460,17 +421,46 @@ export const ActivitiesScreen = () => {
         // Navigate to VideoReel with user's activities
         const currentIndex = filteredActivities.findIndex((item: any) => item._id === activity._id)
         
+        // Map activities to userContent, filtering out items without actual video URLs
+        const validUserContent = filteredActivities
+          .map((item: any) => {
+            // Try multiple video URL sources in priority order
+            const videoUrl = item.playableVideoUrl || 
+                           item.processedVideoURL || 
+                           item.metadata?.playableUrl || 
+                           item.videoUrl ||
+                           null
+            
+            // Only include if we have a valid video URL (not previewImage)
+            // Check that it's not an image by verifying it's not previewImage
+            if (!videoUrl || videoUrl === item.previewImage) {
+              return null
+            }
+            
+            return {
+              id: item._id,
+              sessionId: item.sessionId || item._id,
+              videoUrl: videoUrl,
+              thumbnail: item.previewImage || item.videoThumbnailUrl,
+              caption: item.activityTitle,
+              user: { id: userData?.id || 'current-user', name: userData?.displayName || userData?.username || 'You', avatar: undefined },
+              metadata: item.metadata
+            }
+          })
+          .filter((item: any) => item !== null) // Remove null entries
+        
+        if (validUserContent.length === 0) {
+          Alert.alert('No Videos', 'This activity does not have a playable video.')
+          return
+        }
+        
+        // Find the correct index in filtered valid content
+        const validIndex = validUserContent.findIndex((item: any) => item.id === activity._id)
+        
         ;(navigation as any).navigate('VideoReel', {
           initialPostId: activity._id,
-          userContent: filteredActivities.map((item: any) => ({
-            id: item._id,
-            videoUrl: item.playableVideoUrl || item.metadata?.playableUrl || item.videoUrl || item.previewImage,
-            previewImage: item.previewImage,
-            title: item.activityTitle,
-            subtitle: item.activitySubtitle,
-            metadata: item.metadata
-          })),
-          currentIndex: currentIndex,
+          userContent: validUserContent,
+          currentIndex: validIndex >= 0 ? validIndex : 0,
           userId: userData?.id || 'current-user',
           userName: userData?.displayName || userData?.username || 'You',
           fromScreen: 'Activities'
@@ -499,17 +489,6 @@ export const ActivitiesScreen = () => {
 
   // Render grid card (Instagram-style)
   const renderGridCard = useCallback(({ item }: { item: any }) => {
-    // Debug logging for first item
-    if (filteredActivities.indexOf(item) === 0) {
-      console.log('First activity item:', {
-        id: item._id,
-        type: item.activityType,
-        previewImage: item.previewImage,
-        videoThumbnailUrl: item.videoThumbnailUrl,
-        thumbnail: item.thumbnail,
-      })
-    }
-    
     // Get thumbnail URL with fallback
     const thumbnailUrl = item.previewImage || item.videoThumbnailUrl || item.thumbnail || 'https://placehold.co/200x200?text=Video'
     
@@ -544,8 +523,7 @@ export const ActivitiesScreen = () => {
               borderRadius: 4
             }}
             onError={(error) => {
-              console.log('Thumbnail load error for', item._id, ':', error)
-              console.log('Attempted URL:', thumbnailUrl)
+              // Thumbnail load error - silently continue with fallback
             }}
           />
           
@@ -1075,8 +1053,8 @@ export const ActivitiesScreen = () => {
                     resizeMode={ResizeMode.CONTAIN}
                     onError={() => setModalVideoError(true)}
                     onLoad={() => setModalVideoLoading(false)}
-                    onDimensionsDetected={(detected: any) => {
-                      console.log('Modal video dimensions detected:', detected)
+                    onDimensionsDetected={() => {
+                      // Video dimensions detected
                     }}
                   />
                   {modalVideoLoading && (

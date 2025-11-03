@@ -713,14 +713,21 @@ export function DanceRecordScreen() {
     }
   }, [recordingState, isRecordingActive, stopRecording])
 
-  // Auto-stop recording when practice mode segment ends
+  // Auto-stop recording when practice mode segment ends with improved precision
   useEffect(() => {
     if (isRecordingActive && practiceMode?.isActive) {
       const segmentDuration = practiceMode.segmentEnd - practiceMode.segmentStart
       const adjustedDuration = segmentDuration / (practiceMode.playbackSpeed || 1.0)
       
-      if (recordingTime >= adjustedDuration) {
-        console.log('⏰ Practice mode segment ended, auto-stopping recording')
+      // Use a small tolerance (50ms) to stop slightly before to avoid overshooting
+      const stopThreshold = adjustedDuration - 0.05
+      
+      if (recordingTime >= stopThreshold) {
+        console.log('⏰ Practice mode segment ended (with precision threshold), auto-stopping recording')
+        console.log(`   Segment: ${practiceMode.segmentStart.toFixed(3)}s - ${practiceMode.segmentEnd.toFixed(3)}s`)
+        console.log(`   Expected duration: ${adjustedDuration.toFixed(3)}s`)
+        console.log(`   Actual recorded time: ${recordingTime.toFixed(3)}s`)
+        console.log(`   Precision error: ${Math.abs(recordingTime - adjustedDuration).toFixed(3)}s`)
         stopRecording()
       }
     }
