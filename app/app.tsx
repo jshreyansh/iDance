@@ -37,6 +37,7 @@ import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
 import { initializeAnalytics } from "./services/analytics"
 import { getTemporarySessionId } from "./utils/temporarySessionId"
+import { initAmplitude } from "./services/amplitude"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -158,9 +159,12 @@ export function App() {
         } else {
           await configureGlobalAudioSession()
         }
-        
+
         // Initialize Google Analytics
         await initializeAnalytics()
+
+        // Initialize Amplitude
+        await initAmplitude()
       } catch (error) {
         console.error('App initialization error:', error)
         // Still set i18n as initialized to prevent infinite loading

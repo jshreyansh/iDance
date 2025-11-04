@@ -2,6 +2,7 @@ import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo,
 import { useMMKVString, useMMKVObject } from "react-native-mmkv"
 import { removeUserData } from '@/infra/storage/tokenStorage'
 import { authEventEmitter } from '@/infra/api/api'
+import { identifyUser, resetUser } from '@/services/amplitude'
 
 // Enhanced user interface matching backend
 export interface User {
@@ -50,6 +51,8 @@ export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ childre
     setIsGoogleUser("false")
     setUser(undefined)
     removeUserData()
+    // Reset Amplitude user identity on logout
+    resetUser()
     // Note: Navigation will be handled automatically by the Stack Navigator
     // based on the isAuthenticated value changing to false
   }, [setAuthToken, setAuthEmail, setIsGoogleUser, setUser])
@@ -62,6 +65,28 @@ export const AuthProvider: FC<PropsWithChildren<AuthProviderProps>> = ({ childre
       authEventEmitter.off('logout', handler)
     }
   }, [logout])
+
+  // Identify user in Amplitude when they log in
+  useEffect(() => {
+    if (user && user.id) {
+      // Build properties object with only defined values
+      const properties: Record<string, any> = {
+        email: user.email,
+        email_verified: user.email_verified,
+        isGoogleUser: isGoogleUser === "true",
+      }
+
+      // Add optional properties only if they exist
+      if (user.name) properties.name = user.name
+      if (user.gender) properties.gender = user.gender
+      if (user.birthYear) properties.birthYear = user.birthYear
+      if (user.phone) properties.phone = user.phone
+      if (user.location?.city) properties.city = user.location.city
+      if (user.location?.country) properties.country = user.location.country
+
+      identifyUser(user.id, properties)
+    }
+  }, [user, isGoogleUser])
 
   const validationError = useMemo(() => {
     if (!authEmail || authEmail.length === 0) return "can't be blank"

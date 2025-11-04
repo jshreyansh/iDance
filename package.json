@@ -35,6 +35,8 @@
     "build:android:prod": "eas build --profile production --platform android --local"
   },
   "dependencies": {
+    "@amplitude/analytics-react-native": "^1.5.16",
+    "@amplitude/plugin-session-replay-react-native": "^0.4.3",
     "@daily-co/react-native-daily-js": "0.79.0",
     "@daily-co/react-native-webrtc": "118.0.3-daily.4",
     "@expo-google-fonts/space-grotesk": "^0.4.0",

@@ -11,6 +11,9 @@ export interface ConfigBaseProps {
     apiKey: string
     assistantId: string
   }
+  amplitude: {
+    apiKey: string
+  }
 }
 
 export type PersistNavigationConfig = ConfigBaseProps["persistNavigation"]
@@ -46,6 +49,13 @@ const BaseConfig: ConfigBaseProps = {
   vapi: {
     apiKey: process.env.EXPO_PUBLIC_VAPI_API_KEY || "",
     assistantId: process.env.EXPO_PUBLIC_VAPI_ASSISTANT_ID || "",
+  },
+
+  /**
+   * Amplitude Analytics configuration
+   */
+  amplitude: {
+    apiKey: process.env.EXPO_PUBLIC_AMPLITUDE_API_KEY || "",
   },
 }
 
