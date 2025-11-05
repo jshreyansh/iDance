@@ -29,6 +29,7 @@ import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { useLogo } from "@/utils/useLogo"
+import { NotificationBell } from "@/components/NotificationBell"
 import { GuestSignupModal } from '@/components/GuestSignupModal'
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
@@ -169,12 +170,21 @@ function DemoNavigatorContent() {
           {/* Sidebar */}
           <View style={themed($sidebar)}>
             <View style={themed($sidebarHeader)}>
-              <Image 
-                source={{ uri: logoUrl }}
-                style={themed($sidebarLogo)}
-                resizeMode="contain"
-              />
-              <Text style={themed($sidebarTitle)}>Dansync</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Image 
+                  source={{ uri: logoUrl }}
+                  style={themed($sidebarLogo)}
+                  resizeMode="contain"
+                />
+                <Text style={themed($sidebarTitle)}>Dansync</Text>
+              </View>
+              {!isGuest && (
+                <NotificationBell 
+                  onPress={() => (navigation as any).navigate('NotificationList')}
+                  size={22}
+                  color={colors.text}
+                />
+              )}
             </View>
             
             <View style={themed($sidebarContent)}>
