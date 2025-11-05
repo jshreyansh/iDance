@@ -1,6 +1,7 @@
 /**
  * AppleSignInButton.tsx
  * Apple Sign-In button component with proper styling and theming
+ * Note: Not rendered on web platform
  */
 
 import React from 'react'
@@ -57,6 +58,11 @@ export const AppleSignInButton: React.FC<AppleSignInButtonProps> = ({
   testID,
 }) => {
   const { theme } = useAppTheme()
+
+  // Skip rendering on web platform
+  if (Platform.OS === 'web') {
+    return null
+  }
 
   // Apple Sign-In is always available on iOS devices
 

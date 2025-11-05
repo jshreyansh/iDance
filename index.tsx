@@ -1,6 +1,9 @@
 import "@expo/metro-runtime" // this is for fast refresh on web w/o expo-router
 import { registerRootComponent } from "expo"
 
+// Setup reanimated for web platform
+import "@/utils/reanimatedSetup"
+
 import { App } from "@/app"
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
