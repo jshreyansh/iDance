@@ -39,6 +39,7 @@ import { initializeAnalytics } from "./services/analytics"
 import { getTemporarySessionId } from "./utils/temporarySessionId"
 import { updateService } from "./services/updates/UpdateService"
 import { Platform } from "react-native"
+import { initAmplitude } from "./services/amplitude"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -160,9 +161,12 @@ export function App() {
         } else {
           await configureGlobalAudioSession()
         }
-        
+
         // Initialize Google Analytics
         await initializeAnalytics()
+
+        // Initialize Amplitude
+        await initAmplitude()
 
         // Check for updates (production only, non-blocking)
         // This runs silently in the background and doesn't block app startup
