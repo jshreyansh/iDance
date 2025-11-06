@@ -6,8 +6,14 @@
   "orientation": "portrait",
   "userInterfaceStyle": "automatic",
   "icon": "./assets/images/app-icon-all.png",
+  "runtimeVersion": {
+    "policy": "appVersion"
+  },
   "updates": {
-    "fallbackToCacheTimeout": 0
+    "enabled": true,
+    "fallbackToCacheTimeout": 0,
+    "checkAutomatically": "ON_LOAD",
+    "url": "https://u.expo.dev/1083480f-edbe-49e4-97ba-b5dd0b7d698d"
   },
   "newArchEnabled": true,
   "jsEngine": "hermes",
@@ -28,7 +34,6 @@
     "icon": "./assets/images/app-icon-ios.png",
     "supportsTablet": false,
     "bundleIdentifier": "com.shreyansh.imove",
-    "buildNumber": "28",
     "privacyManifests": {
       "NSPrivacyAccessedAPITypes": [
         {

@@ -17,6 +17,15 @@ module.exports = ({ config }: ConfigContext): Partial<ExpoConfig> => {
 
   return {
     ...config,
+    runtimeVersion: {
+      policy: "appVersion",
+    },
+    updates: {
+      ...config.updates,
+      enabled: true,
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
     ios: {
       ...config.ios,
       // This privacyManifests is to get you started.

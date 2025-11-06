@@ -256,9 +256,9 @@ export function EnhancedWelcomeScreen({
 
 const features = [
   { id: '1', icon: 'track-changes', text: 'Learn any dance 10X faster.' },
-  { id: '2', icon: 'trending-up', text: 'Get inspired by trending dances.' },
-  { id: '3', icon: 'people', text: 'Connect and grow with dancers worldwide.'},
-  { id: '4', icon: 'auto-awesome', text: 'Earn doing what you love through dance.' },
+  { id: '2', icon: 'trending-up', text: 'Personalised dance learning' },
+  { id: '3', icon: 'people', text: 'Connect to dancers worldwide.'},
+  { id: '4', icon: 'auto-awesome', text: 'Earn with Dance' },
 ]
 
 const $container: ViewStyle = {

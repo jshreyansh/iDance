@@ -1,11 +1,13 @@
 {
   "cli": {
-    "version": ">= 3.15.1"
+    "version": ">= 3.15.1",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
       "extends": "production",
       "distribution": "internal",
+      "channel": "development",
       "android": {
         "gradleCommand": ":app:assembleDebug"
       },
@@ -25,6 +27,7 @@
     "preview": {
       "extends": "production",
       "distribution": "internal",
+      "channel": "preview",
       "ios": { "simulator": true },
       "android": { "buildType": "apk" }
     },
@@ -33,6 +36,7 @@
       "ios": { "simulator": false }
     },
     "production": {
+      "channel": "production",
       "ios": {
         "buildConfiguration": "Release",
         "distribution": "store"

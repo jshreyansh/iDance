@@ -37,6 +37,8 @@ import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
 import { initializeAnalytics } from "./services/analytics"
 import { getTemporarySessionId } from "./utils/temporarySessionId"
+import { updateService } from "./services/updates/UpdateService"
+import { Platform } from "react-native"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -161,6 +163,37 @@ export function App() {
         
         // Initialize Google Analytics
         await initializeAnalytics()
+
+        // Check for updates (production only, non-blocking)
+        // This runs silently in the background and doesn't block app startup
+        console.log(`🔍 Update check: __DEV__=${__DEV__}, Platform=${Platform.OS}`)
+        if (!__DEV__ && Platform.OS !== "web") {
+          console.log("🔄 Starting update check...")
+          updateService
+            .checkForUpdates()
+            .then((result) => {
+              console.log("📡 Update check result:", result)
+              if (result.isAvailable) {
+                console.log("📱 Update available, downloading...")
+                // Automatically download update in background
+                return updateService.fetchUpdate()
+              } else {
+                console.log("ℹ️ No update available")
+              }
+            })
+            .then((downloadResult) => {
+              if (downloadResult?.isNew) {
+                console.log("✅ Update downloaded, will apply on next app restart")
+              } else if (downloadResult) {
+                console.log("ℹ️ Update already downloaded or not new")
+              }
+            })
+            .catch((error) => {
+              console.error("❌ Update check failed:", error)
+            })
+        } else {
+          console.log("⏭️ Skipping update check (dev mode or web platform)")
+        }
       } catch (error) {
         console.error('App initialization error:', error)
         // Still set i18n as initialized to prevent infinite loading
