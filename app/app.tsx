@@ -18,7 +18,7 @@ if (__DEV__) {
 }
 import "./utils/gestureHandler"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useFonts } from "expo-font"
 import * as Linking from "expo-linking"
 import { KeyboardProvider } from "react-native-keyboard-controller"
@@ -27,6 +27,7 @@ import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-c
 import { AuthProvider, useAuth } from "./context/AuthContext"
 import { VapiProvider } from "./context/VapiContext"
 import { NotificationProvider } from "./context/NotificationContext"
+import { EnhancedOnboardingProvider, useEnhancedOnboarding } from "./context/EnhancedOnboardingContext"
 import { initI18n } from "./i18n"
 import { AppNavigator } from "./navigators/AppNavigator"
 import { useNavigationPersistence } from "./navigators/navigationUtilities"
@@ -233,19 +234,23 @@ export function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <KeyboardProvider>
         <AuthProvider>
-          <NotificationProviderWrapper>
-            <VapiProvider>
-              <TokenValidator>
-                <ThemeProvider initialContext="dark">
-                  <AppNavigator
-                    linking={linking}
-                    initialState={initialNavigationState}
-                    onStateChange={onNavigationStateChange}
-                  />
-                </ThemeProvider>
-              </TokenValidator>
-            </VapiProvider>
-          </NotificationProviderWrapper>
+          <EnhancedOnboardingProvider>
+            <OnboardingResetOnLogout>
+              <NotificationProviderWrapper>
+                <VapiProvider>
+                  <TokenValidator>
+                    <ThemeProvider initialContext="dark">
+                      <AppNavigator
+                        linking={linking}
+                        initialState={initialNavigationState}
+                        onStateChange={onNavigationStateChange}
+                      />
+                    </ThemeProvider>
+                  </TokenValidator>
+                </VapiProvider>
+              </NotificationProviderWrapper>
+            </OnboardingResetOnLogout>
+          </EnhancedOnboardingProvider>
         </AuthProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
@@ -261,4 +266,30 @@ const NotificationProviderWrapper = ({ children }: { children: React.ReactNode }
       {children}
     </NotificationProvider>
   )
+}
+
+// Component to reset onboarding when user logs out
+const OnboardingResetOnLogout = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated } = useAuth()
+  const { resetOnboarding } = useEnhancedOnboarding()
+  const prevAuthStateRef = useRef<boolean | null>(null)
+
+  useEffect(() => {
+    // Skip on initial mount
+    if (prevAuthStateRef.current === null) {
+      prevAuthStateRef.current = isAuthenticated
+      return
+    }
+
+    // If user just logged out (transitioned from true to false)
+    if (prevAuthStateRef.current && !isAuthenticated) {
+      console.log('🔄 User logged out - resetting onboarding state')
+      resetOnboarding()
+    }
+
+    // Update previous auth state
+    prevAuthStateRef.current = isAuthenticated
+  }, [isAuthenticated, resetOnboarding])
+
+  return <>{children}</>
 }

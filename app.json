@@ -95,6 +95,15 @@
         "photosPermission": "We need access to your photo library to save your recorded dance videos",
         "savePhotosPermission": "We need permission to save your recorded dance videos to your photo library"
       }
+    ],
+    [
+      "expo-notifications",
+      {
+        "icon": "./assets/images/app-icon-all.png",
+        "color": "#000000",
+        "sounds": [],
+        "mode": "production"
+      }
     ]
   ],
   "experiments": {

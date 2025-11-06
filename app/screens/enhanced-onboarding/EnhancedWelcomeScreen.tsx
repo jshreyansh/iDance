@@ -19,7 +19,8 @@ import { useAuth } from '@/context/AuthContext'
 
 export function EnhancedWelcomeScreen({
   onNext,
-  onSkip
+  onSkip,
+  onSkipToLogin
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   const { setAuthToken } = useAuth()
@@ -236,7 +237,7 @@ export function EnhancedWelcomeScreen({
           
           {/* Secondary CTA */}
           <TouchableOpacity
-            onPress={onSkip}
+            onPress={onSkipToLogin}
             style={$secondaryButtonContainer}
             activeOpacity={0.7}
           >

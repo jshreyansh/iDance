@@ -1,5 +1,6 @@
 import { api } from '../api'
 import { EnhancedOnboardingData, MusicGenreType } from '@/types/onboarding.types'
+import { getToken } from '@/infra/storage/tokenStorage'
 
 // Valid music genre types that match backend enum
 const VALID_MUSIC_GENRES: MusicGenreType[] = [
@@ -23,43 +24,78 @@ function filterValidMusicPreferences(preferences: string[]): MusicGenreType[] {
 
 /**
  * Save onboarding data to backend before authentication
- * @param onboardingData - Complete onboarding data object
+ * Supports partial data - all fields are optional except temporary_session_id
+ * @param onboardingData - Partial or complete onboarding data object
  * @param temporarySessionId - UUID for linking data before/after auth
+ * @param isPartial - Whether this is a partial save (skip scenario)
  */
 export const saveOnboardingData = async (
   onboardingData: EnhancedOnboardingData,
-  temporarySessionId: string
+  temporarySessionId: string,
+  isPartial: boolean = false
 ) => {
   try {
-    // Validate name is not empty
-    if (!onboardingData.name || onboardingData.name.trim().length === 0) {
-      throw new Error('Name is required and must not be empty')
-    }
-
     // Filter out invalid music preferences
-    const validMusicPreferences = filterValidMusicPreferences(onboardingData.musicPreferences)
+    const validMusicPreferences = filterValidMusicPreferences(onboardingData.musicPreferences || [])
     
-    if (validMusicPreferences.length === 0 && onboardingData.musicPreferences.length > 0) {
+    if (validMusicPreferences.length === 0 && (onboardingData.musicPreferences?.length || 0) > 0) {
       console.warn('⚠️ All music preferences were invalid, using empty array')
-    } else if (validMusicPreferences.length < onboardingData.musicPreferences.length) {
+    } else if (validMusicPreferences.length < (onboardingData.musicPreferences?.length || 0)) {
       console.warn('⚠️ Some music preferences were filtered out:', {
         original: onboardingData.musicPreferences,
         valid: validMusicPreferences
       })
     }
 
-    const response = await api.post('/api/onboarding/save', {
+    // Build payload with only provided fields (null for missing fields in partial saves)
+    const payload: any = {
       temporary_session_id: temporarySessionId,
-      name: onboardingData.name.trim(), // Trim whitespace
-      goals: onboardingData.goals,
-      obstacles: onboardingData.obstacles,
-      comfortLevel: onboardingData.comfortLevel,
-      musicPreferences: validMusicPreferences, // Use filtered valid preferences
-      timeCommitment: onboardingData.timeCommitment,
-      hasCommitted: onboardingData.hasCommitted,
-      personalizedPlan: onboardingData.personalizedPlan,
-      dynamicValueProps: onboardingData.dynamicValueProps,
-    })
+    }
+
+    // Only include fields that have values, or null if partial save
+    if (isPartial) {
+      // Partial save: include all fields, use null for missing ones
+      payload.name = onboardingData.name?.trim() || null
+      payload.goals = onboardingData.goals?.length > 0 ? onboardingData.goals : null
+      payload.obstacles = onboardingData.obstacles?.length > 0 ? onboardingData.obstacles : null
+      payload.comfortLevel = onboardingData.comfortLevel || null
+      payload.musicPreferences = validMusicPreferences.length > 0 ? validMusicPreferences : null
+      payload.timeCommitment = onboardingData.timeCommitment || null
+      payload.hasCommitted = onboardingData.hasCommitted || false
+      payload.personalizedPlan = onboardingData.personalizedPlan || null
+      payload.dynamicValueProps = onboardingData.dynamicValueProps || null
+    } else {
+      // Complete save: only include fields that have values
+      if (onboardingData.name?.trim()) {
+        payload.name = onboardingData.name.trim()
+      }
+      if (onboardingData.goals?.length > 0) {
+        payload.goals = onboardingData.goals
+      }
+      if (onboardingData.obstacles?.length > 0) {
+        payload.obstacles = onboardingData.obstacles
+      }
+      if (onboardingData.comfortLevel) {
+        payload.comfortLevel = onboardingData.comfortLevel
+      }
+      if (validMusicPreferences.length > 0) {
+        payload.musicPreferences = validMusicPreferences
+      }
+      if (onboardingData.timeCommitment) {
+        payload.timeCommitment = onboardingData.timeCommitment
+      }
+      if (onboardingData.hasCommitted !== undefined) {
+        payload.hasCommitted = onboardingData.hasCommitted
+      }
+      if (onboardingData.personalizedPlan) {
+        payload.personalizedPlan = onboardingData.personalizedPlan
+      }
+      if (onboardingData.dynamicValueProps) {
+        payload.dynamicValueProps = onboardingData.dynamicValueProps
+      }
+    }
+
+    const response = await api.post('/api/onboarding/save', payload)
     return response.data
   } catch (error: any) {
     console.error('Save onboarding data error:', error)
@@ -77,6 +113,95 @@ export const getOnboardingData = async (temporarySessionId: string) => {
     return response.data
   } catch (error: any) {
     console.error('Get onboarding data error:', error)
+    throw error
+  }
+}
+
+/**
+ * Update onboarding data for authenticated users
+ * Uses JWT token for authentication (no temporary_session_id needed)
+ * Supports partial updates - only provided fields are updated
+ * @param onboardingData - Partial or complete onboarding data object
+ * @param isPartial - Whether this is a partial update (skip scenario)
+ */
+export const updateOnboardingData = async (
+  onboardingData: EnhancedOnboardingData,
+  isPartial: boolean = false
+) => {
+  try {
+    // Get authentication token
+    const token = await getToken()
+    if (!token) {
+      throw new Error('Authentication token not found. Please log in again.')
+    }
+
+    // Filter out invalid music preferences
+    const validMusicPreferences = filterValidMusicPreferences(onboardingData.musicPreferences || [])
+    
+    if (validMusicPreferences.length === 0 && (onboardingData.musicPreferences?.length || 0) > 0) {
+      console.warn('⚠️ All music preferences were invalid, using empty array')
+    } else if (validMusicPreferences.length < (onboardingData.musicPreferences?.length || 0)) {
+      console.warn('⚠️ Some music preferences were filtered out:', {
+        original: onboardingData.musicPreferences,
+        valid: validMusicPreferences
+      })
+    }
+
+    // Build payload with only provided fields (null for missing fields in partial updates)
+    const payload: any = {}
+
+    // Only include fields that have values, or null if partial update
+    if (isPartial) {
+      // Partial update: include all fields, use null for missing ones
+      payload.name = onboardingData.name?.trim() || null
+      payload.goals = onboardingData.goals?.length > 0 ? onboardingData.goals : null
+      payload.obstacles = onboardingData.obstacles?.length > 0 ? onboardingData.obstacles : null
+      payload.comfortLevel = onboardingData.comfortLevel || null
+      payload.musicPreferences = validMusicPreferences.length > 0 ? validMusicPreferences : null
+      payload.timeCommitment = onboardingData.timeCommitment || null
+      payload.hasCommitted = onboardingData.hasCommitted || false
+      payload.personalizedPlan = onboardingData.personalizedPlan || null
+      payload.dynamicValueProps = onboardingData.dynamicValueProps || null
+    } else {
+      // Complete update: only include fields that have values
+      if (onboardingData.name?.trim()) {
+        payload.name = onboardingData.name.trim()
+      }
+      if (onboardingData.goals?.length > 0) {
+        payload.goals = onboardingData.goals
+      }
+      if (onboardingData.obstacles?.length > 0) {
+        payload.obstacles = onboardingData.obstacles
+      }
+      if (onboardingData.comfortLevel) {
+        payload.comfortLevel = onboardingData.comfortLevel
+      }
+      if (validMusicPreferences.length > 0) {
+        payload.musicPreferences = validMusicPreferences
+      }
+      if (onboardingData.timeCommitment) {
+        payload.timeCommitment = onboardingData.timeCommitment
+      }
+      if (onboardingData.hasCommitted !== undefined) {
+        payload.hasCommitted = onboardingData.hasCommitted
+      }
+      if (onboardingData.personalizedPlan) {
+        payload.personalizedPlan = onboardingData.personalizedPlan
+      }
+      if (onboardingData.dynamicValueProps) {
+        payload.dynamicValueProps = onboardingData.dynamicValueProps
+      }
+    }
+
+    const response = await api.put('/api/user/onboarding/update', payload, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+    return response.data
+  } catch (error: any) {
+    console.error('Update onboarding data error:', error)
     throw error
   }
 }

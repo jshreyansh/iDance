@@ -53,7 +53,8 @@ const testimonials: Testimonial[] = [
 ]
 
 export function SocialProofScreen({
-  onNext
+  onNext,
+  onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   
@@ -206,27 +207,49 @@ export function SocialProofScreen({
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
-        <Button
-          text="Continue"
-          preset="filled"
-          onPress={onNext}
-          style={[
-            $continueButton,
-            { 
-              backgroundColor: colors.palette.neutral900,
-              shadowColor: colors.palette.neutral900,
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.3,
-              shadowRadius: 12,
-              elevation: 6,
-            }
-          ]}
-          textStyle={{ 
-            color: colors.palette.neutral100,
-            fontSize: 16,
-            fontWeight: 'bold'
-          }}
-        />
+        <View style={$buttonRow}>
+          {onSkip && (
+            <Button
+              text="Skip"
+              preset="default"
+              onPress={onSkip}
+              style={[
+                $skipButton,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: 'transparent',
+                }
+              ]}
+              textStyle={{
+                color: colors.textDim,
+                fontSize: 16,
+                fontWeight: '600'
+              }}
+            />
+          )}
+          <Button
+            text="Continue"
+            preset="filled"
+            onPress={onNext}
+            style={[
+              $continueButton,
+              { 
+                backgroundColor: colors.palette.neutral900,
+                shadowColor: colors.palette.neutral900,
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.3,
+                shadowRadius: 12,
+                elevation: 6,
+                flex: 1,
+              }
+            ]}
+            textStyle={{ 
+              color: colors.palette.neutral100,
+              fontSize: 16,
+              fontWeight: 'bold'
+            }}
+          />
+        </View>
       </Animated.View>
     </View>
   )
@@ -353,7 +376,21 @@ const $bottomContainer: ViewStyle = {
   backgroundColor: 'transparent',
 }
 
+const $buttonRow: ViewStyle = {
+  flexDirection: 'row',
+  gap: 12,
+  alignItems: 'center',
+}
+
+const $skipButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+  borderWidth: 1,
+  paddingHorizontal: 24,
+}
+
 const $continueButton: ViewStyle = {
   minHeight: 56,
   borderRadius: 16,
+  flex: 1,
 }

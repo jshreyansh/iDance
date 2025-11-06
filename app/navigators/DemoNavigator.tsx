@@ -25,9 +25,11 @@ import { VideoReelScreen } from '@/screens/VideoReelScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
+import { MyPlanScreen } from '@/screens/MyPlanScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 import { useGuestAuth } from '@/hooks/useGuestAuth'
+import { AddContentModal } from '@/components/AddContentModal'
 import { useLogo } from "@/utils/useLogo"
 import { NotificationBell } from "@/components/NotificationBell"
 import { GuestSignupModal } from '@/components/GuestSignupModal'
@@ -43,6 +45,7 @@ export type DemoTabParamList = {
   Record: undefined
   DanceLibrary: undefined
   Upload: undefined
+  MyPlan: undefined
 }
 
 /**
@@ -65,6 +68,11 @@ const DebugWrapper = () => <ActivitiesScreen />
 // Basic wrappers for screens that need navigation props
 const CommunityWrapper = () => <DemoCommunityScreen navigation={{} as any} route={{} as any} />
 const PodcastWrapper = () => <DemoPodcastListScreen navigation={{} as any} route={{} as any} />
+
+// Desktop navigation wrapper for My Plan
+const MyPlanWrapper = () => {
+  return <MyPlanScreen />
+}
 
 // Desktop navigation wrapper for Dance Library
 const DanceLibraryWrapper = () => {
@@ -97,6 +105,7 @@ function DemoNavigatorContent() {
   const { activeTab, setActiveTab } = useDesktopNavigation()
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [showGuestModal, setShowGuestModal] = useState(false)
+  const [showAddContentModal, setShowAddContentModal] = useState(false)
   const tabNavigatorRef = useRef(null)
   const { user, logout } = useAuth()
   const { isGuest } = useGuestAuth()
@@ -260,7 +269,8 @@ function DemoNavigatorContent() {
                 ]}>AI Coach</Text>
               </TouchableOpacity> */}
               
-              <TouchableOpacity
+              {/* Learn - Commented out, now accessible via Add -> Link */}
+              {/* <TouchableOpacity
                 style={[
                   themed($sidebarItem),
                   activeTab === 'DemoPodcastList' && themed($sidebarItemActive)
@@ -276,6 +286,24 @@ function DemoNavigatorContent() {
                   themed($sidebarItemText),
                   activeTab === 'DemoPodcastList' && themed($sidebarItemTextActive)
                 ]}>Learn</Text>
+              </TouchableOpacity> */}
+              
+              <TouchableOpacity
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'MyPlan' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('MyPlan')}
+              >
+                <MaterialIcons
+                  name="calendar-today"
+                  color={activeTab === 'MyPlan' ? colors.palette.neutral900 : colors.tintInactive}
+                  size={24}
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'MyPlan' && themed($sidebarItemTextActive)
+                ]}>My Plan</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 
@@ -362,6 +390,7 @@ function DemoNavigatorContent() {
             {/* {activeTab === 'Record' && <RecordWrapper />} */}
             {activeTab === 'DemoPodcastList' && <PodcastWrapper />}
             {activeTab === 'DanceLibrary' && <DanceLibraryWrapper />}
+            {activeTab === 'MyPlan' && <MyPlanWrapper />}
             {activeTab === 'DemoDebug' && <DebugWrapper />}
           </View>
         </View>
@@ -436,12 +465,11 @@ function DemoNavigatorContent() {
           component={View}
           listeners={() => ({
             tabPress: (e) => {
+              e.preventDefault()
               if (isGuest) {
-                e.preventDefault()
                 setShowGuestModal(true)
               } else {
-                e.preventDefault()
-                ;(navigation as any).navigate('AdminPost')
+                setShowAddContentModal(true)
               }
             },
           })}
@@ -453,7 +481,8 @@ function DemoNavigatorContent() {
           }}
         />
 
-        <Tab.Screen
+        {/* Learn Tab - Commented out, now accessible via Add -> Link */}
+        {/* <Tab.Screen
           name="DemoPodcastList"
           component={DemoPodcastListScreen}
           listeners={() => ({
@@ -464,6 +493,20 @@ function DemoNavigatorContent() {
             tabBarLabel: translate("demoNavigator:podcastListTab"),
             tabBarIcon: ({ focused }) => (
               <MaterialIcons name="link" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+            ),
+          }}
+        /> */}
+
+        <Tab.Screen
+          name="MyPlan"
+          component={MyPlanScreen}
+          listeners={() => ({
+            tabPress: handleGuestNavigation,
+          })}
+          options={{
+            tabBarLabel: 'My Plan',
+            tabBarIcon: ({ focused }) => (
+              <MaterialIcons name={focused ? "calendar-today" : "calendar-today"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -488,6 +531,19 @@ function DemoNavigatorContent() {
         visible={showGuestModal}
         onClose={() => setShowGuestModal(false)}
         message="Sign up or log in to access this feature!"
+      />
+
+      {/* Add Content Modal */}
+      <AddContentModal
+        visible={showAddContentModal}
+        onClose={() => setShowAddContentModal(false)}
+        onVideoPress={() => {
+          ;(navigation as any).navigate('AdminPost')
+        }}
+        onLinkPress={() => {
+          // Navigate to LearnFromLink screen (full screen, no bottom nav)
+          ;(navigation as any).navigate('LearnFromLink')
+        }}
       />
     </EpisodeProvider>
   )

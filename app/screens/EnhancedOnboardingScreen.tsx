@@ -1,32 +1,40 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { View, ViewStyle, Pressable } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { AppStackScreenProps } from '@/navigators/AppNavigator'
 import { Screen } from '@/components/Screen'
 import { useEnhancedOnboarding } from '@/context/EnhancedOnboardingContext'
+import { EnhancedOnboardingProvider } from '@/context/EnhancedOnboardingContext'
 import { OnboardingProgressBar } from '@/components/OnboardingProgressBar'
 import { Text } from '@/components/Text'
 import { useAppTheme } from '@/theme/context'
+import { saveOnboardingData } from '@/infra/api/endpoints/onboarding.api'
+import { getTemporarySessionId } from '@/utils/temporarySessionId'
+import { getToken } from '@/infra/storage/tokenStorage'
+import { getCurrentUser } from '@/infra/api/endpoints/user.api'
+import { EnhancedOnboardingData } from '@/types/onboarding.types'
 
 // Import all enhanced onboarding screens
 import { EnhancedWelcomeScreen } from './enhanced-onboarding/EnhancedWelcomeScreen'
 import { GoalSelectionScreen } from './enhanced-onboarding/GoalSelectionScreen'
 import { SocialProofScreen } from './enhanced-onboarding/SocialProofScreen'
 import { ObstacleIdentificationScreen } from './enhanced-onboarding/ObstacleIdentificationScreen'
-import { NameInputScreen } from './enhanced-onboarding/NameInputScreen'
+// import { NameInputScreen } from './enhanced-onboarding/NameInputScreen' // Commented out - may be restored later
 import { ComfortLevelScreen } from './enhanced-onboarding/ComfortLevelScreen'
 import { MusicGenreScreen } from './enhanced-onboarding/MusicGenreScreen'
 import { TimeCommitmentScreen } from './enhanced-onboarding/TimeCommitmentScreen'
-import { DynamicValuePropositionScreen } from './enhanced-onboarding/DynamicValuePropositionScreen'
-import { MotivationLayerScreen } from './enhanced-onboarding/MotivationLayerScreen'
+// import { DynamicValuePropositionScreen } from './enhanced-onboarding/DynamicValuePropositionScreen' // Commented out - may be restored later
+// import { MotivationLayerScreen } from './enhanced-onboarding/MotivationLayerScreen' // Commented out - may be restored later
 import { CommitmentScreen } from './enhanced-onboarding/CommitmentScreen'
 import { LoadingScreen } from './enhanced-onboarding/LoadingScreen'
 import { Day1PlanScreen } from './enhanced-onboarding/Day1PlanScreen'
 
-interface EnhancedOnboardingScreenProps extends AppStackScreenProps<"Onboarding"> {}
+interface EnhancedOnboardingScreenProps extends AppStackScreenProps<"Onboarding" | "CompleteOnboarding"> {}
 
-export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) {
+// Inner component that uses the context
+function EnhancedOnboardingScreenContent() {
   const navigation = useNavigation()
+  const route = useRoute()
   const { theme: { colors } } = useAppTheme()
   const {
     currentStep,
@@ -38,19 +46,41 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
     updateData,
     completeOnboarding,
     onboardingData,
-    canProceed
+    canProceed,
+    skipStep,
+    minStep
   } = useEnhancedOnboarding()
+
+  // Check if this is authenticated flow (CompleteOnboarding route)
+  const isAuthenticatedFlow = route.name === 'CompleteOnboarding'
+  const routeParams = route.params as { resumeStep?: number; returnTo?: string } | undefined
+  const returnTo = routeParams?.returnTo
 
   // Handle completion - wait for user interaction instead of auto-navigation
   // Removed automatic timer - user must click CTA to proceed
 
-  const handleNext = () => {
-    if (currentStep === totalSteps - 1) { // Final screen (Day-1 Plan at step 12)
-      // Final screen (Day-1 Plan) - navigate to SignUp when user clicks CTA
-      ;(navigation as any).navigate('SignUp')
-    } else if (currentStep === totalSteps - 2) { // Second to last step (LoadingScreen at step 11)
-      // Second to last step - complete onboarding and go to final screen
-      completeOnboarding()
+  const handleNext = async () => {
+    if (currentStep === totalSteps - 1) { // Final screen (Day-1 Plan)
+      // Final screen (Day-1 Plan) - only shown in unauthenticated flow
+      // Authenticated flow skips this screen
+      if (isAuthenticatedFlow && returnTo) {
+        // This shouldn't happen in authenticated flow, but handle it just in case
+        navigation.goBack()
+      } else {
+        // Unauthenticated flow: navigate to SignUp
+        ;(navigation as any).navigate('SignUp')
+      }
+    } else if (currentStep === totalSteps - 2) { // Second to last step (LoadingScreen)
+      // Second to last step - complete onboarding
+      if (isAuthenticatedFlow && returnTo) {
+        // Authenticated flow: complete onboarding, save data, then close modal and return
+        await completeOnboarding()
+        // Close the modal and return to previous screen (MyPlanScreen)
+        navigation.goBack()
+      } else {
+        // Unauthenticated flow: complete onboarding and go to final screen (Day1PlanScreen)
+        completeOnboarding()
+      }
     } else {
       nextStep()
     }
@@ -64,6 +94,22 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
     ;(navigation as any).navigate('Login')
   }
 
+  const handleSkip = async () => {
+    // Save partial onboarding data to backend (current data + null for remaining fields)
+    try {
+      const temporarySessionId = getTemporarySessionId()
+      console.log('⏭️ Skipping onboarding - saving partial data with session ID:', temporarySessionId)
+      await saveOnboardingData(onboardingData, temporarySessionId, true) // true = isPartial
+      console.log('✅ Partial onboarding data saved successfully')
+    } catch (error: any) {
+      console.error('❌ Failed to save partial onboarding data:', error)
+      // Don't block user flow if save fails - data will be saved on auth attempt
+    }
+    
+    // Navigate directly to SignUp screen (end of journey)
+    ;(navigation as any).navigate('SignUp')
+  }
+
   const renderStep = () => {
     const commonProps = {
       onNext: handleNext,
@@ -71,7 +117,10 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
       onUpdate: updateData,
       currentData: onboardingData,
       canProceed: canProceed(),
-      onSkip: handleSkipToLogin,
+      // Only show skip button in unauthenticated flow (initial onboarding)
+      // Hide skip button in authenticated flow (completing profile)
+      onSkip: isAuthenticatedFlow ? undefined : handleSkip,
+      onSkipToLogin: isAuthenticatedFlow ? undefined : handleSkipToLogin,
     }
 
     switch (currentStep) {
@@ -83,23 +132,23 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
         return <SocialProofScreen {...commonProps} />
       case 3:
         return <ObstacleIdentificationScreen {...commonProps} />
+      // case 4:
+      //   return <NameInputScreen {...commonProps} /> // Commented out - may be restored later
       case 4:
-        return <NameInputScreen {...commonProps} />
-      case 5:
         return <ComfortLevelScreen {...commonProps} />
-      case 6:
+      case 5:
         return <MusicGenreScreen {...commonProps} />
-      case 7:
+      case 6:
         return <TimeCommitmentScreen {...commonProps} />
-      case 8:
-        return <DynamicValuePropositionScreen {...commonProps} />
-      case 9:
-        return <MotivationLayerScreen {...commonProps} />
-      case 10:
+      // case 8:
+      //   return <DynamicValuePropositionScreen {...commonProps} /> // Commented out - may be restored later
+      // case 9:
+      //   return <MotivationLayerScreen {...commonProps} /> // Commented out - may be restored later
+      case 7:
         return <CommitmentScreen {...commonProps} />
-      case 11:
+      case 8:
         return <LoadingScreen {...commonProps} />
-      case 12:
+      case 9:
         return <Day1PlanScreen {...commonProps} />
       default:
         return <EnhancedWelcomeScreen {...commonProps} />
@@ -111,9 +160,10 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
 
   return (
     <Screen 
-      preset="fixed"
+      preset="scroll"
       style={[$container, { backgroundColor: colors.background }]}
       safeAreaEdges={["top"]}
+      contentContainerStyle={{ flexGrow: 1 }}
     >
       {/* Progress Bar - Hide on specific screens */}
       {!hideProgressBar && (
@@ -121,8 +171,8 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
           <OnboardingProgressBar
             progress={getProgress()}
             currentStep={currentStep + 1} // Convert 0-based to 1-based for display
-            totalSteps={totalSteps - 1} // Total steps excluding welcome (13 steps: 1-13)
-            onBack={handlePrevious}
+            totalSteps={totalSteps - 1} // Total steps excluding welcome
+            onBack={currentStep > (minStep ?? 0) ? handlePrevious : undefined}
           />
         </View>
       )}
@@ -166,5 +216,87 @@ const $centralSkipButton: ViewStyle = {
 
 const $contentContainer: ViewStyle = {
   flex: 1,
+}
+
+// Main component that handles authenticated vs unauthenticated flow
+export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) {
+  const route = useRoute()
+  const [loading, setLoading] = useState(false)
+  const [initialData, setInitialData] = useState<EnhancedOnboardingData | undefined>()
+  const [initialStep, setInitialStep] = useState<number | undefined>()
+
+  // Check if this is authenticated flow (CompleteOnboarding route)
+  const isAuthenticatedFlow = route.name === 'CompleteOnboarding'
+  const routeParams = route.params as { resumeStep?: number; returnTo?: string } | undefined
+
+  // Load user data if in authenticated flow
+  useEffect(() => {
+    const loadAuthenticatedData = async () => {
+      if (!isAuthenticatedFlow) return
+
+      try {
+        setLoading(true)
+        const token = await getToken()
+        if (!token) {
+          console.error('No token available for authenticated onboarding flow')
+          return
+        }
+
+        const response = await getCurrentUser(token)
+        const userData = response.data
+
+        // Convert user data to EnhancedOnboardingData format
+        const onboardingData: EnhancedOnboardingData = {
+          name: userData.name || userData.profile?.displayName || '',
+          goals: userData.onboarding?.goals || userData.goals || [],
+          obstacles: userData.onboarding?.obstacles || userData.obstacles || [],
+          comfortLevel: userData.onboarding?.comfortLevel || userData.comfortLevel || null,
+          musicPreferences: userData.onboarding?.musicPreferences || userData.musicPreferences || [],
+          timeCommitment: userData.onboarding?.timeCommitment || userData.timeCommitment || null,
+          hasCommitted: userData.onboarding?.hasCommitted || false,
+          personalizedPlan: userData.onboarding?.personalizedPlan || userData.personalizedPlan || userData.day1Plan,
+          dynamicValueProps: userData.onboarding?.dynamicValueProps,
+        }
+
+        setInitialData(onboardingData)
+        setInitialStep(routeParams?.resumeStep ?? 1) // Default to step 1 if not specified
+      } catch (error: any) {
+        console.error('Error loading user data for onboarding completion:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadAuthenticatedData()
+  }, [isAuthenticatedFlow, routeParams?.resumeStep])
+
+  // If authenticated flow and still loading, show loading state
+  if (isAuthenticatedFlow && loading) {
+    return (
+      <Screen preset="fixed" style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Text text="Loading..." />
+      </Screen>
+    )
+  }
+
+  // Wrap in provider with authenticated flow props if needed
+  if (isAuthenticatedFlow && initialData !== undefined) {
+    // In authenticated flow, prevent going back beyond step 1 (first question screen - Goals)
+    // Step 0 is welcome screen, which we skip in authenticated flow
+    const minStep = 1
+    return (
+      <EnhancedOnboardingProvider
+        initialData={initialData}
+        initialStep={initialStep}
+        isAuthenticatedFlow={true}
+        minStep={minStep}
+      >
+        <EnhancedOnboardingScreenContent />
+      </EnhancedOnboardingProvider>
+    )
+  }
+
+  // Unauthenticated flow - use existing provider from app.tsx
+  return <EnhancedOnboardingScreenContent />
 }
 

@@ -4,7 +4,7 @@
  * Generally speaking, it will contain an auth flow (registration, login, forgot password)
  * and a "main" flow which the user will use once logged in.
  */
-import { ComponentProps, useRef } from "react"
+import { ComponentProps, useRef, useEffect } from "react"
 import { Platform } from "react-native"
 import { NavigationContainer, NavigatorScreenParams } from "@react-navigation/native"
 import { createNativeStackNavigator, NativeStackScreenProps } from "@react-navigation/native-stack"
@@ -33,9 +33,10 @@ import { EditPostScreen } from "@/screens/EditPostScreen"
 import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
 import { UserSearchScreen } from "@/screens/UserSearchScreen"
 import { NotificationListScreen } from "@/screens/NotificationListScreen"
+import { DemoPodcastListScreen } from "@/screens/DemoPodcastListScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
-import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
+import { navigationRef, useBackButtonHandler, resetRoot } from "./navigationUtilities"
 import { GlobalBottomDrawer, GlobalBottomDrawerRef } from '@/components/GlobalBottomDrawer'
 import { GlobalBottomDrawerProvider, useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
 import { EnhancedOnboardingProvider } from '@/context/EnhancedOnboardingContext'
@@ -80,6 +81,8 @@ export type AppStackParamList = {
   PublicUserProfile: { userId: string } // <-- Public user profile screen
   UserSearch: undefined // <-- User search screen
   NotificationList: undefined // <-- Notification list screen
+  LearnFromLink: undefined // <-- Learn from Instagram/YouTube link screen (full screen, no bottom nav)
+  CompleteOnboarding: { resumeStep?: number; returnTo?: string } // <-- Complete onboarding flow for authenticated users
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -100,6 +103,7 @@ const Stack = createNativeStackNavigator<AppStackParamList>()
 
 const AppStack = () => {
   const { isAuthenticated } = useAuth()
+  const prevAuthStateRef = useRef<boolean | null>(null)
 
   const {
     theme: { colors },
@@ -120,6 +124,55 @@ const AppStack = () => {
     // Web browser: show landing screen
     return "Landing"
   }
+
+  // Reset navigation when authentication state changes
+  useEffect(() => {
+    // Skip on initial mount (prevAuthStateRef is null)
+    if (prevAuthStateRef.current === null) {
+      prevAuthStateRef.current = isAuthenticated
+      return
+    }
+
+    // If user just became authenticated (transitioned from false to true)
+    if (!prevAuthStateRef.current && isAuthenticated) {
+      // Wait for navigation to be ready, then reset to Demo screen
+      const checkAndReset = () => {
+        if (navigationRef.isReady()) {
+          console.log('🔄 User authenticated - resetting navigation to Demo')
+          resetRoot({
+            index: 0,
+            routes: [{ name: 'Demo' }],
+          })
+        } else {
+          // If not ready, try again after a short delay
+          setTimeout(checkAndReset, 100)
+        }
+      }
+      checkAndReset()
+    }
+
+    // If user just logged out (transitioned from true to false)
+    if (prevAuthStateRef.current && !isAuthenticated) {
+      // Wait for navigation to be ready, then reset to starting screen
+      const checkAndReset = () => {
+        if (navigationRef.isReady()) {
+          console.log('🔄 User logged out - resetting navigation to starting screen')
+          const startingRoute = Platform.OS !== 'web' ? 'Onboarding' : 'Landing'
+          resetRoot({
+            index: 0,
+            routes: [{ name: startingRoute }],
+          })
+        } else {
+          // If not ready, try again after a short delay
+          setTimeout(checkAndReset, 100)
+        }
+      }
+      checkAndReset()
+    }
+
+    // Update previous auth state
+    prevAuthStateRef.current = isAuthenticated
+  }, [isAuthenticated])
 
   return (
     <Stack.Navigator
@@ -235,6 +288,26 @@ const AppStack = () => {
             component={NotificationListScreen}
             options={{ 
               presentation: 'card',
+              headerShown: false
+            }}
+          />
+
+          {/* Learn From Link Screen - Full screen without bottom nav */}
+          <Stack.Screen
+            name="LearnFromLink"
+            component={DemoPodcastListScreen}
+            options={{
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+          
+          {/* Complete Onboarding Screen - For authenticated users to complete their profile */}
+          <Stack.Screen
+            name="CompleteOnboarding"
+            component={EnhancedOnboardingScreen}
+            options={{
+              presentation: 'modal',
               headerShown: false
             }}
           />

@@ -11,7 +11,7 @@ import {
   DynamicValueProps,
   PersonalizedPlan
 } from '@/types/onboarding.types'
-import { saveOnboardingData } from '@/infra/api/endpoints/onboarding.api'
+import { saveOnboardingData, updateOnboardingData } from '@/infra/api/endpoints/onboarding.api'
 import { getTemporarySessionId } from '@/utils/temporarySessionId'
 
 // Default enhanced onboarding data structure
@@ -31,18 +31,48 @@ const EnhancedOnboardingContext = createContext<EnhancedOnboardingContextType | 
 
 interface EnhancedOnboardingProviderProps {
   children: ReactNode
+  // Optional props for authenticated flow
+  initialData?: EnhancedOnboardingData
+  initialStep?: number
+  isAuthenticatedFlow?: boolean
+  minStep?: number // Minimum step user can go back to (prevents going back beyond this)
 }
 
-export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProps> = ({ children }) => {
+export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProps> = ({ 
+  children,
+  initialData,
+  initialStep,
+  isAuthenticatedFlow = false,
+  minStep = 0 // Default to 0 (allow going back to welcome screen in unauthenticated flow)
+}) => {
   const [onboardingData, setOnboardingData] = useMMKVObject<EnhancedOnboardingData>('enhanced_onboarding.data')
   const [isOnboardingComplete, setIsOnboardingComplete] = useMMKVBoolean('enhanced_onboarding.complete')
-  const [currentStep, setCurrentStep] = useState(0)
+  const [currentStep, setCurrentStep] = useState(initialStep ?? 0)
+  const [isAuthFlow, setIsAuthFlow] = useState(isAuthenticatedFlow)
+  // Local state for authenticated flow (to avoid MMKV writes)
+  const [authFlowData, setAuthFlowData] = useState<EnhancedOnboardingData | undefined>(initialData)
 
-  const totalSteps = 13 // Enhanced flow with 13 screens (added name input screen)
+  const totalSteps = 10 // Enhanced flow with 10 screens (NameInput, DynamicValueProposition, and MotivationLayer commented out)
 
-  // Initialize data if not exists
-  const data = onboardingData || defaultEnhancedOnboardingData
+  // Initialize data: use authFlowData if in authenticated flow, otherwise use MMKV or default
+  const data = isAuthenticatedFlow && authFlowData 
+    ? authFlowData 
+    : (onboardingData || defaultEnhancedOnboardingData)
   const isComplete = isOnboardingComplete || false
+
+  // Update step if initialStep changes (for authenticated flow)
+  React.useEffect(() => {
+    if (isAuthenticatedFlow && initialStep !== undefined) {
+      setCurrentStep(initialStep)
+    }
+  }, [isAuthenticatedFlow, initialStep])
+
+  // Update authFlowData when initialData changes
+  React.useEffect(() => {
+    if (isAuthenticatedFlow && initialData) {
+      setAuthFlowData(initialData)
+    }
+  }, [isAuthenticatedFlow, initialData])
 
   const nextStep = useCallback(() => {
     if (currentStep < totalSteps - 1) {
@@ -51,15 +81,22 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
   }, [currentStep, totalSteps])
 
   const previousStep = useCallback(() => {
-    if (currentStep > 0) {
+    // Prevent going back beyond minStep
+    if (currentStep > minStep) {
       setCurrentStep(prev => prev - 1)
     }
-  }, [currentStep])
+  }, [currentStep, minStep])
 
   const updateData = useCallback((key: keyof EnhancedOnboardingData, value: any) => {
     const updatedData = { ...data, [key]: value }
-    setOnboardingData(updatedData)
-  }, [data, setOnboardingData])
+    if (isAuthFlow) {
+      // Authenticated flow: update local state
+      setAuthFlowData(updatedData)
+    } else {
+      // Unauthenticated flow: update MMKV
+      setOnboardingData(updatedData)
+    }
+  }, [data, setOnboardingData, isAuthFlow])
 
   const updateName = useCallback((name: string) => {
     updateData('name', name)
@@ -143,6 +180,30 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     }
   }, [data, generateValueProps])
 
+  const skipStep = useCallback(async () => {
+    // Save partial onboarding data to backend (current data + null for remaining fields)
+    try {
+      if (isAuthFlow) {
+        // Authenticated flow: use updateOnboardingData
+        console.log('⏭️ Skipping step - updating onboarding data (authenticated)')
+        await updateOnboardingData(data, true) // true = isPartial
+        console.log('✅ Partial onboarding data updated successfully')
+      } else {
+        // Unauthenticated flow: use saveOnboardingData with temporary_session_id
+        const temporarySessionId = getTemporarySessionId()
+        console.log('⏭️ Skipping step - saving partial onboarding data with session ID:', temporarySessionId)
+        await saveOnboardingData(data, temporarySessionId, true) // true = isPartial
+        console.log('✅ Partial onboarding data saved successfully')
+      }
+    } catch (error: any) {
+      console.error('❌ Failed to save/update partial onboarding data:', error)
+      // Don't block user flow if save fails
+    }
+    
+    // Move to next step
+    nextStep()
+  }, [data, nextStep, isAuthFlow])
+
   const completeOnboarding = useCallback(async () => {
     // Generate dynamic value props and personalized plan
     const valueProps = generateValueProps()
@@ -155,23 +216,37 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
       hasCommitted: true
     }
     
-    setOnboardingData(finalData)
-    setIsOnboardingComplete(true)
-    
-    // Save onboarding data to backend
-    try {
-      const temporarySessionId = getTemporarySessionId()
-      console.log('💾 Saving onboarding data with session ID:', temporarySessionId)
-      await saveOnboardingData(finalData, temporarySessionId)
-      console.log('✅ Onboarding data saved successfully')
-    } catch (error: any) {
-      console.error('❌ Failed to save onboarding data:', error)
-      // Don't block user flow if save fails - data will be saved on auth attempt
-      // Error handling: If save fails, we'll retry when user signs up/logs in
+    // Only update MMKV if not in authenticated flow (to avoid overwriting server data)
+    if (!isAuthFlow) {
+      setOnboardingData(finalData)
+      setIsOnboardingComplete(true)
     }
     
-    setCurrentStep(totalSteps - 1) // Go to final screen
-  }, [data, generateValueProps, generatePersonalizedPlan, setOnboardingData, setIsOnboardingComplete, totalSteps])
+    // Save/update onboarding data to backend
+    try {
+      if (isAuthFlow) {
+        // Authenticated flow: use updateOnboardingData
+        console.log('💾 Updating onboarding data (authenticated)')
+        await updateOnboardingData(finalData, false) // false = complete update
+        console.log('✅ Onboarding data updated successfully')
+      } else {
+        // Unauthenticated flow: use saveOnboardingData with temporary_session_id
+        const temporarySessionId = getTemporarySessionId()
+        console.log('💾 Saving onboarding data with session ID:', temporarySessionId)
+        await saveOnboardingData(finalData, temporarySessionId, false) // false = complete save
+        console.log('✅ Onboarding data saved successfully')
+      }
+    } catch (error: any) {
+      console.error('❌ Failed to save/update onboarding data:', error)
+      // Don't block user flow if save fails
+    }
+    
+    // Only go to final screen (Day1PlanScreen) in unauthenticated flow
+    // In authenticated flow, we'll navigate directly back to MyPlanScreen
+    if (!isAuthFlow) {
+      setCurrentStep(totalSteps - 1) // Go to final screen (Day1PlanScreen)
+    }
+  }, [data, generateValueProps, generatePersonalizedPlan, setOnboardingData, setIsOnboardingComplete, totalSteps, isAuthFlow])
 
   const resetOnboarding = useCallback(() => {
     setOnboardingData(defaultEnhancedOnboardingData)
@@ -181,7 +256,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
 
   const getProgress = useCallback(() => {
     // Calculate progress excluding welcome screen (step 0)
-    // Progress is shown from step 1 to step 11 (10 steps total)
+    // Progress is shown from step 1 to step 9 (9 steps total)
     if (currentStep === 0) return 0 // Welcome screen
     return Math.round((currentStep / (totalSteps - 1)) * 100)
   }, [currentStep, totalSteps])
@@ -192,27 +267,27 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
         return true
       case 1: // Goals
         return data.goals.length > 0
-      case 2: // Social Proof (new screen)
+      case 2: // Social Proof
         return true
       case 3: // Obstacles
         return data.obstacles.length > 0
-      case 4: // Name Input
-        return data.name.trim().length > 0
-      case 5: // Comfort Level
+      // case 4: // Name Input - Commented out
+      //   return data.name.trim().length > 0
+      case 4: // Comfort Level
         return data.comfortLevel !== null
-      case 6: // Music Genre
+      case 5: // Music Genre
         return data.musicPreferences.length > 0
-      case 7: // Time Commitment
+      case 6: // Time Commitment
         return data.timeCommitment !== null
-      case 8: // Dynamic Value Proposition
-        return true
-      case 9: // Motivation Layer
-        return true
-      case 10: // Commitment Screen
+      // case 8: // Dynamic Value Proposition - Commented out
+      //   return true
+      // case 9: // Motivation Layer - Commented out
+      //   return true
+      case 7: // Commitment Screen
         return data.hasCommitted
-      case 11: // Loading
+      case 8: // Loading
         return true
-      case 12: // Day-1 Plan
+      case 9: // Day-1 Plan
         return true
       default:
         return false
@@ -223,6 +298,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     currentStep,
     totalSteps,
     onboardingData: data,
+    minStep, // Expose minStep so screens can check if back button should be shown
     isComplete,
     nextStep,
     previousStep,
@@ -231,6 +307,7 @@ export const EnhancedOnboardingProvider: React.FC<EnhancedOnboardingProviderProp
     toggleGoal,
     toggleObstacle,
     toggleMusicGenre,
+    skipStep,
     completeOnboarding,
     resetOnboarding,
     getProgress,

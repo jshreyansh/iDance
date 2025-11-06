@@ -86,6 +86,7 @@ export interface EnhancedOnboardingContextType {
   totalSteps: number
   onboardingData: EnhancedOnboardingData
   isComplete: boolean
+  minStep?: number // Minimum step user can go back to (for authenticated flow)
   
   // Navigation
   nextStep: () => void
@@ -99,6 +100,7 @@ export interface EnhancedOnboardingContextType {
   toggleMusicGenre: (genre: MusicGenreType) => void
   
   // Flow control
+  skipStep: () => void
   completeOnboarding: () => void
   resetOnboarding: () => void
   getProgress: () => number
@@ -117,6 +119,7 @@ export interface EnhancedOnboardingScreenProps {
   currentData: EnhancedOnboardingData
   canProceed: boolean
   onSkip?: () => void
+  onSkipToLogin?: () => void
 }
 
 // Option card interface for reusable components

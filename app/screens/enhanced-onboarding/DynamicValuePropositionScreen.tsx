@@ -15,7 +15,8 @@ import { valuePropositionTemplates } from '@/data/enhancedOnboardingData'
 import { useEnhancedOnboarding } from '@/context/EnhancedOnboardingContext'
 
 export function DynamicValuePropositionScreen({
-  onNext
+  onNext,
+  onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   const { onboardingData, generateValueProps } = useEnhancedOnboarding()
@@ -183,27 +184,49 @@ export function DynamicValuePropositionScreen({
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
-        <Button
-          text="I'm Ready for This!"
-          preset="filled"
-          onPress={onNext}
-          style={[
-            $continueButton,
-            { 
-              backgroundColor: colors.palette.neutral900,
-              shadowColor: colors.palette.neutral900,
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.3,
-              shadowRadius: 16,
-              elevation: 8,
-            }
-          ]}
-          textStyle={{ 
-            color: colors.palette.neutral100,
-            fontSize: 18,
-            fontWeight: 'bold'
-          }}
-        />
+        <View style={$buttonRow}>
+          {onSkip && (
+            <Button
+              text="Skip"
+              preset="default"
+              onPress={onSkip}
+              style={[
+                $skipButton,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: 'transparent',
+                }
+              ]}
+              textStyle={{
+                color: colors.textDim,
+                fontSize: 16,
+                fontWeight: '600'
+              }}
+            />
+          )}
+          <Button
+            text="I'm Ready for This!"
+            preset="filled"
+            onPress={onNext}
+            style={[
+              $continueButton,
+              { 
+                backgroundColor: colors.palette.neutral900,
+                shadowColor: colors.palette.neutral900,
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.3,
+                shadowRadius: 16,
+                elevation: 8,
+                flex: 1,
+              }
+            ]}
+            textStyle={{ 
+              color: colors.palette.neutral100,
+              fontSize: 18,
+              fontWeight: 'bold'
+            }}
+          />
+        </View>
       </Animated.View>
     </View>
   )
@@ -309,8 +332,22 @@ const $bottomContainer: ViewStyle = {
   paddingBottom: 32,
 }
 
+const $buttonRow: ViewStyle = {
+  flexDirection: 'row',
+  gap: 12,
+  alignItems: 'center',
+}
+
+const $skipButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+  borderWidth: 1,
+  paddingHorizontal: 24,
+}
+
 const $continueButton: ViewStyle = {
   minHeight: 64,
   borderRadius: 16,
+  flex: 1,
 }
 

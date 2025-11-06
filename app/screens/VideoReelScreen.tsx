@@ -1739,17 +1739,20 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       {!practiceOn && (
         <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-            {item.user?.avatar ? (
-              <TouchableOpacity
-                onPress={() => {
-                  const targetUserId = item.user?.id || profileUserIdFromRoute
-                  if (targetUserId) (navigation as any).navigate('PublicUserProfile', { userId: targetUserId })
-                }}
-                activeOpacity={0.8}
-              >
-                <Image source={{ uri: item.user.avatar }} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} />
-              </TouchableOpacity>
-            ) : null}
+            <TouchableOpacity
+              onPress={() => {
+                const targetUserId = item.user?.id || profileUserIdFromRoute
+                if (targetUserId) (navigation as any).navigate('PublicUserProfile', { userId: targetUserId })
+              }}
+              activeOpacity={0.8}
+            >
+              <Image 
+                source={{ 
+                  uri: item.user?.avatar || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg' 
+                }} 
+                style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8 }} 
+              />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
                 const targetUserId = item.user?.id || profileUserIdFromRoute

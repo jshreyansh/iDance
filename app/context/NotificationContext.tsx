@@ -5,8 +5,10 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { AppState, AppStateStatus } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import NotificationManager from '@/services/notifications/NotificationManager'
+import { navigationRef } from '@/navigators/navigationUtilities'
 import type {
   Notification,
   NotificationHistoryResponse,
@@ -76,13 +78,17 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
           const token = NotificationManager.getPushToken()
           setExpoPushToken(token)
           setIsInitialized(true)
-          console.log('✅ Notifications initialized')
+          console.log('✅ Notifications initialized successfully')
+          console.log('✅ Push token:', token)
           
           // Load notification history
           await refreshHistory()
+        } else {
+          console.warn('⚠️  Notification initialization returned false - check logs above for details')
         }
       } catch (error) {
         console.error('❌ Error initializing notifications:', error)
+        console.error('❌ Error details:', JSON.stringify(error, null, 2))
       }
     }
 
@@ -126,6 +132,26 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
       responseListener.current?.remove()
     }
   }, [isInitialized])
+
+  // Refresh token when app comes to foreground
+  useEffect(() => {
+    if (!isInitialized || !authToken) return
+
+    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active') {
+        console.log('🔄 App came to foreground, checking token...')
+        await NotificationManager.refreshTokenIfNeeded(authToken)
+        // Also refresh notification history
+        await refreshHistory()
+      }
+    }
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange)
+
+    return () => {
+      subscription.remove()
+    }
+  }, [isInitialized, authToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshHistory = async () => {
     if (!authToken) return
@@ -225,8 +251,68 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
 
   const handleDeepLink = (deepLink: string) => {
     console.log('🔗 Handling deep link:', deepLink)
-    // TODO: Implement deep link navigation
-    // Example: idance://profile/user123 -> Navigate to profile screen
+    
+    try {
+      // Parse deep link format: idance://profile/user123, dansync://challenge/456, etc.
+      // Also support full URLs
+      let path = deepLink
+      
+      // Extract path from full URL if needed
+      if (deepLink.includes('://')) {
+        const urlParts = deepLink.split('://')
+        if (urlParts.length > 1) {
+          path = urlParts[1]
+        }
+      }
+      
+      // Remove leading slash if present
+      path = path.replace(/^\//, '')
+      
+      const parts = path.split('/')
+      const route = parts[0]
+      const param = parts[1]
+      
+      // Use navigationRef to navigate (works outside component context)
+      if (!navigationRef.isReady()) {
+        console.warn('⚠️ Navigation not ready, cannot handle deep link')
+        return
+      }
+      
+      switch (route) {
+        case 'profile':
+          if (param) {
+            navigationRef.navigate('PublicUserProfile', { userId: param })
+            console.log('✅ Navigated to profile:', param)
+          }
+          break
+          
+        case 'challenge':
+          if (param) {
+            // Navigate to challenge details - you may need to add this route
+            console.log('📍 Navigate to challenge:', param)
+            // navigationRef.navigate('ChallengeDetails', { challengeId: param })
+          }
+          break
+          
+        case 'post':
+        case 'video':
+          if (param) {
+            navigationRef.navigate('VideoReel', { initialPostId: param })
+            console.log('✅ Navigated to video reel:', param)
+          }
+          break
+          
+        case 'notifications':
+          navigationRef.navigate('NotificationList')
+          console.log('✅ Navigated to notifications')
+          break
+          
+        default:
+          console.log('⚠️ Unknown deep link route:', route)
+      }
+    } catch (error) {
+      console.error('❌ Error handling deep link:', error)
+    }
   }
 
   const value: NotificationContextValue = {

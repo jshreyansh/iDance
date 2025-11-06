@@ -16,7 +16,8 @@ import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
 import { motivationData } from '@/data/enhancedOnboardingData'
 
 export function MotivationLayerScreen({
-  onNext
+  onNext,
+  onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   
@@ -282,27 +283,49 @@ export function MotivationLayerScreen({
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
-        <Button
-          text="Let's Make the Switch!"
-          preset="filled"
-          onPress={onNext}
-          style={[
-            $continueButton,
-            { 
-              backgroundColor: motivationData.dancing.color,
-              shadowColor: motivationData.dancing.color,
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.3,
-              shadowRadius: 16,
-              elevation: 8,
-            }
-          ]}
-          textStyle={{ 
-            color: colors.palette.neutral100,
-            fontSize: 18,
-            fontWeight: 'bold'
-          }}
-        />
+        <View style={$buttonRow}>
+          {onSkip && (
+            <Button
+              text="Skip"
+              preset="default"
+              onPress={onSkip}
+              style={[
+                $skipButton,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: 'transparent',
+                }
+              ]}
+              textStyle={{
+                color: colors.textDim,
+                fontSize: 16,
+                fontWeight: '600'
+              }}
+            />
+          )}
+          <Button
+            text="Let's Make the Switch!"
+            preset="filled"
+            onPress={onNext}
+            style={[
+              $continueButton,
+              { 
+                backgroundColor: motivationData.dancing.color,
+                shadowColor: motivationData.dancing.color,
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.3,
+                shadowRadius: 16,
+                elevation: 8,
+                flex: 1,
+              }
+            ]}
+            textStyle={{ 
+              color: colors.palette.neutral100,
+              fontSize: 18,
+              fontWeight: 'bold'
+            }}
+          />
+        </View>
       </Animated.View>
     </View>
   )
@@ -497,8 +520,22 @@ const $bottomContainer: ViewStyle = {
   paddingBottom: 32,
 }
 
+const $buttonRow: ViewStyle = {
+  flexDirection: 'row',
+  gap: 12,
+  alignItems: 'center',
+}
+
+const $skipButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+  borderWidth: 1,
+  paddingHorizontal: 24,
+}
+
 const $continueButton: ViewStyle = {
   minHeight: 64,
   borderRadius: 16,
+  flex: 1,
 }
 

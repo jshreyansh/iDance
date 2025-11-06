@@ -32,6 +32,16 @@ Notifications.setNotificationHandler({
 
 export class NotificationManager {
   private static pushToken: string | null = null
+  private static tokenRegistrationRetries = 0
+  private static readonly MAX_RETRIES = 3
+  private static readonly RETRY_DELAY = 2000 // 2 seconds
+
+  /**
+   * Validate Expo Push Token format
+   */
+  private static isValidTokenFormat(token: string): boolean {
+    return token.startsWith('ExponentPushToken[') && token.endsWith(']')
+  }
 
   /**
    * Initialize and register for push notifications
@@ -41,41 +51,107 @@ export class NotificationManager {
     try {
       console.log('🔔 Initializing notifications...')
       
-      // Check if running on physical device
+      // Allow emulator testing in development mode
       if (!Device.isDevice) {
-        console.warn('⚠️  Notifications only work on physical devices')
-        return false
+        if (__DEV__) {
+          console.warn('⚠️  Running on emulator - notifications may be limited, but continuing for testing...')
+        } else {
+          console.warn('⚠️  Notifications only work on physical devices')
+          return false
+        }
       }
 
       // Request permission
+      console.log('📋 Checking notification permissions...')
       const { status: existingStatus } = await Notifications.getPermissionsAsync()
+      console.log('📋 Current permission status:', existingStatus)
       let finalStatus = existingStatus
 
       if (existingStatus !== 'granted') {
+        console.log('📋 Requesting notification permissions...')
         const { status } = await Notifications.requestPermissionsAsync()
         finalStatus = status
+        console.log('📋 Permission request result:', status)
       }
 
       if (finalStatus !== 'granted') {
-        console.warn('⚠️  Notification permission not granted')
+        console.warn('⚠️  Notification permission not granted. Status:', finalStatus)
         return false
       }
+      
+      console.log('✅ Notification permissions granted')
 
       // Get Expo push token
       try {
-        const pushToken = await Notifications.getExpoPushTokenAsync({
-          projectId: Constants.expoConfig?.extra?.eas?.projectId,
-        })
+        console.log('🔑 Getting Expo push token...')
+        const projectId = Constants.expoConfig?.extra?.eas?.projectId
+        console.log('🔑 Project ID:', projectId || 'NOT FOUND')
         
-        this.pushToken = pushToken.data
+        let tokenString: string
+        
+        // On simulator, use a mock token for testing
+        if (!Device.isDevice && __DEV__) {
+          console.log('📱 Simulator detected - using mock token for testing')
+          tokenString = `ExponentPushToken[MOCK_SIMULATOR_TOKEN_${Date.now()}]`
+          console.log('🔑 Mock token created:', tokenString)
+          console.log('ℹ️  Note: Push notifications won\'t work on simulator, but local notifications will')
+        } else {
+          // Add timeout for token retrieval (10 seconds)
+          const tokenPromise = Notifications.getExpoPushTokenAsync({
+            projectId: projectId,
+          })
+          
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Token retrieval timeout after 10 seconds')), 10000)
+          )
+          
+          console.log('⏳ Waiting for push token...')
+          const pushToken = await Promise.race([tokenPromise, timeoutPromise]) as Notifications.ExpoPushToken
+          tokenString = pushToken.data
+          console.log('🔑 Raw token received:', tokenString)
+        }
+        
+        // Validate token format
+        if (!this.isValidTokenFormat(tokenString)) {
+          console.error('❌ Invalid token format:', tokenString)
+          return false
+        }
+        
+        // Check if token changed
+        const tokenChanged = this.pushToken !== null && this.pushToken !== tokenString
+        if (tokenChanged) {
+          console.log('🔄 Token changed, re-registering...')
+          this.tokenRegistrationRetries = 0 // Reset retries for new token
+        }
+        
+        this.pushToken = tokenString
         console.log('✅ Got push token:', this.pushToken)
 
-        // Register token with backend
-        await this.registerToken(token)
-        
-        return true
-      } catch (error) {
+        // Register token with backend (skip on simulator)
+        if (!Device.isDevice && __DEV__) {
+          console.log('⚠️  Skipping backend registration on simulator (mock token)')
+          console.log('✅ Notification system initialized for simulator testing')
+          console.log('ℹ️  Local notifications will work, but push notifications require a physical device')
+          return true // Return true so the system initializes
+        } else {
+          // Register token with backend (with retry logic)
+          const registered = await this.registerTokenWithRetry(token)
+          return registered
+        }
+      } catch (error: any) {
         console.error('❌ Error getting push token:', error)
+        console.error('❌ Error message:', error?.message || 'Unknown error')
+        
+        // On simulator, fallback to mock token for testing
+        if (!Device.isDevice && __DEV__) {
+          console.warn('⚠️  Push token retrieval failed, using mock token for simulator testing')
+          const mockToken = `ExponentPushToken[MOCK_SIMULATOR_TOKEN_${Date.now()}]`
+          this.pushToken = mockToken
+          console.log('✅ Mock token set for simulator:', mockToken)
+          console.log('ℹ️  Local notifications will work, push notifications require physical device')
+          return true // Return true so the system initializes
+        }
+        
         return false
       }
     } catch (error) {
@@ -85,12 +161,53 @@ export class NotificationManager {
   }
 
   /**
+   * Register device token with backend (with retry logic)
+   */
+  private static async registerTokenWithRetry(authToken: string): Promise<boolean> {
+    for (let attempt = 0; attempt <= this.MAX_RETRIES; attempt++) {
+      try {
+        const success = await this.registerToken(authToken)
+        if (success) {
+          this.tokenRegistrationRetries = 0 // Reset on success
+          return true
+        }
+        
+        // If not last attempt, wait before retrying
+        if (attempt < this.MAX_RETRIES) {
+          console.log(`⏳ Retrying token registration (attempt ${attempt + 1}/${this.MAX_RETRIES})...`)
+          await new Promise(resolve => setTimeout(resolve, this.RETRY_DELAY * (attempt + 1))) // Exponential backoff
+        }
+      } catch (error) {
+        console.error(`❌ Token registration attempt ${attempt + 1} failed:`, error)
+        if (attempt < this.MAX_RETRIES) {
+          await new Promise(resolve => setTimeout(resolve, this.RETRY_DELAY * (attempt + 1)))
+        }
+      }
+    }
+    
+    console.error(`❌ Failed to register token after ${this.MAX_RETRIES + 1} attempts`)
+    return false
+  }
+
+  /**
    * Register device token with backend
    */
   static async registerToken(authToken: string): Promise<boolean> {
     try {
       if (!this.pushToken) {
         console.error('❌ No push token available')
+        return false
+      }
+
+      // Skip registration for mock tokens (simulator)
+      if (this.pushToken.includes('MOCK_SIMULATOR_TOKEN')) {
+        console.log('⚠️  Skipping backend registration for mock token (simulator)')
+        return true
+      }
+
+      // Validate token format before sending
+      if (!this.isValidTokenFormat(this.pushToken)) {
+        console.error('❌ Invalid token format:', this.pushToken)
         return false
       }
 
@@ -122,6 +239,45 @@ export class NotificationManager {
       }
     } catch (error) {
       console.error('❌ Error registering token:', error)
+      return false
+    }
+  }
+
+  /**
+   * Refresh token if it has changed
+   * Call this periodically or when app comes to foreground
+   */
+  static async refreshTokenIfNeeded(authToken: string): Promise<boolean> {
+    try {
+      if (!authToken) {
+        return false
+      }
+
+      // Get current token
+      const currentToken = await Notifications.getExpoPushTokenAsync({
+        projectId: Constants.expoConfig?.extra?.eas?.projectId,
+      })
+
+      const tokenString = currentToken.data
+
+      // Check if token changed
+      if (this.pushToken !== tokenString) {
+        console.log('🔄 Token changed, refreshing registration...')
+        this.pushToken = tokenString
+        
+        // Validate format
+        if (!this.isValidTokenFormat(tokenString)) {
+          console.error('❌ Invalid token format after refresh:', tokenString)
+          return false
+        }
+
+        // Re-register with backend
+        return await this.registerTokenWithRetry(authToken)
+      }
+
+      return true
+    } catch (error) {
+      console.error('❌ Error refreshing token:', error)
       return false
     }
   }

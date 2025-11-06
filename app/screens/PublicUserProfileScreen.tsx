@@ -5,7 +5,7 @@ import { Screen } from '@/components/Screen'
 import { Header } from '@/components/Header'
 import { useAppTheme } from '@/theme/context'
 import { getPublicProfile } from '@/infra/api/endpoints/user.api'
-import { followUser, unfollowUser } from '@/infra/api/endpoints/follow.api'
+import { followUser, unfollowUser, getFollowStats } from '@/infra/api/endpoints/follow.api'
 import { getToken, getUserData } from '@/infra/storage/tokenStorage'
 import { AutoImage } from '@/components/AutoImage'
 import { Icon } from '@/components/Icon'
@@ -146,6 +146,33 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
     navigation.goBack()
   }
 
+  // Refresh follow stats without reloading entire profile
+  const refreshFollowStats = async () => {
+    try {
+      const token = await getToken()
+      if (!token) return
+
+      const statsResponse = await getFollowStats(userId, token)
+      const stats = statsResponse.data
+
+      if (typeof stats.followersCount === 'number') {
+        setFollowersCount(stats.followersCount)
+      }
+      if (typeof stats.followingCount === 'number') {
+        setFollowingCount(stats.followingCount)
+      }
+      if (typeof stats.isFollowing !== 'undefined') {
+        setIsFollowing(!!stats.isFollowing)
+      }
+      if (typeof stats.isFollower !== 'undefined') {
+        setIsFollower(!!stats.isFollower)
+      }
+    } catch (err) {
+      console.error('Error refreshing follow stats:', err)
+      // Silently fail - don't disrupt user experience
+    }
+  }
+
   const handleFollowPress = async () => {
     try {
       const token = await getToken()
@@ -165,9 +192,11 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
                 try {
                   await unfollowUser(userId, token)
                   setIsFollowing(false)
-                  // isFollower remains as is; optionally refresh
+                  // Refresh follow stats to update counts
+                  await refreshFollowStats()
                 } catch (e) {
-                  // optionally show error
+                  console.error('Error unfollowing user:', e)
+                  Alert.alert('Error', 'Failed to unfollow user. Please try again.')
                 }
               }
             },
@@ -179,9 +208,11 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
       // Not following -> follow
       await followUser(userId, token)
       setIsFollowing(true)
-      // If they already followed us, keep isFollower true; otherwise unchanged
+      // Refresh follow stats to update counts
+      await refreshFollowStats()
     } catch (e) {
-      // optionally show error
+      console.error('Error following user:', e)
+      Alert.alert('Error', 'Failed to follow user. Please try again.')
     }
   }
 

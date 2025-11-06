@@ -11,8 +11,10 @@ import {
   ActivityIndicator,
   Platform,
   Modal,
+  StyleSheet,
 } from "react-native"
 import * as DocumentPicker from 'expo-document-picker'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
@@ -73,8 +75,9 @@ interface TrendyVideo {
 }
 
 export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = (_props) => {
-  const { themed } = useAppTheme()
+  const { themed, theme } = useAppTheme()
   const navigation = useNavigation()
+  const insets = useSafeAreaInsets()
   const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   
   // State for dance learning features
@@ -541,12 +544,32 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   ]
 
   return (
-    <Screen 
-      preset="scroll" 
-      safeAreaEdges={["top"]}
-      contentContainerStyle={{ paddingBottom: 100 }}
-    >
-      {/* Screen Loading Modal */}
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Header */}
+      <View style={[styles.header, { 
+        paddingTop: insets.top,
+        borderBottomColor: theme.colors.background 
+      }]}> 
+        <TouchableOpacity 
+          style={styles.backButton} 
+          onPress={() => navigation.goBack()}
+        >
+          <MaterialIcons 
+            name="arrow-back" 
+            size={24} 
+            color={theme.colors.text} 
+          />
+        </TouchableOpacity>
+        {/* <Text style={[styles.headerTitle, { color: theme.colors.text }]}>Learn Dance From Videos</Text> */}
+        <View style={styles.placeholder} />
+      </View>
+
+      <Screen 
+        preset="scroll" 
+        safeAreaEdges={[]}
+        contentContainerStyle={{ paddingBottom: 100 }}
+      >
+        {/* Screen Loading Modal */}
       <Modal
         visible={screenLoading}
         transparent={true}
@@ -645,7 +668,8 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         }}
         errorMessage={errorMessage}
       />
-    </Screen>
+      </Screen>
+    </View>
   )
 }
 
@@ -1486,6 +1510,31 @@ const $analysisProgressText: ThemedStyle<TextStyle> = ({ colors, spacing }) => (
   marginTop: spacing.xs,
 })
 
-
+// Header Styles
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+  },
+  backButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    flex: 1,
+    textAlign: 'center',
+  },
+  placeholder: {
+    width: 40, // Same width as back button to center the title
+  },
+})
 
 // #endregion

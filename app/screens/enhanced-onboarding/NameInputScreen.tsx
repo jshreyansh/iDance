@@ -16,7 +16,8 @@ import { useEnhancedOnboarding } from '@/context/EnhancedOnboardingContext'
 
 export function NameInputScreen({
   onNext,
-  canProceed
+  canProceed,
+  onSkip
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   const { onboardingData, updateName } = useEnhancedOnboarding()
@@ -115,29 +116,51 @@ export function NameInputScreen({
 
       {/* Continue Button */}
       <Animated.View style={[buttonStyle, $bottomContainer]}>
-        <Button
-          text="Continue"
-          preset="filled"
-          onPress={onNext}
-          disabled={!canProceed}
-          style={[
-            $continueButton,
-            { 
-              backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
-              opacity: canProceed ? 1 : 0.6,
-              shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: canProceed ? 0.3 : 0,
-              shadowRadius: 12,
-              elevation: canProceed ? 6 : 0,
-            }
-          ]}
-          textStyle={{ 
-            color: canProceed ? colors.palette.neutral100 : colors.textDim,
-            fontSize: 16,
-            fontWeight: 'bold'
-          }}
-        />
+        <View style={$buttonRow}>
+          {onSkip && (
+            <Button
+              text="Skip"
+              preset="default"
+              onPress={onSkip}
+              style={[
+                $skipButton,
+                {
+                  borderColor: colors.border,
+                  backgroundColor: 'transparent',
+                }
+              ]}
+              textStyle={{
+                color: colors.textDim,
+                fontSize: 16,
+                fontWeight: '600'
+              }}
+            />
+          )}
+          <Button
+            text="Continue"
+            preset="filled"
+            onPress={onNext}
+            disabled={!canProceed}
+            style={[
+              $continueButton,
+              { 
+                backgroundColor: canProceed ? colors.palette.neutral900 : colors.palette.neutral300,
+                opacity: canProceed ? 1 : 0.6,
+                shadowColor: canProceed ? colors.palette.neutral900 : 'transparent',
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: canProceed ? 0.3 : 0,
+                shadowRadius: 12,
+                elevation: canProceed ? 6 : 0,
+                flex: 1,
+              }
+            ]}
+            textStyle={{ 
+              color: canProceed ? colors.palette.neutral100 : colors.textDim,
+              fontSize: 16,
+              fontWeight: 'bold'
+            }}
+          />
+        </View>
       </Animated.View>
     </View>
   )
@@ -202,7 +225,21 @@ const $bottomContainer: ViewStyle = {
   borderTopColor: 'rgba(0,0,0,0.08)',
 }
 
+const $buttonRow: ViewStyle = {
+  flexDirection: 'row',
+  gap: 12,
+  alignItems: 'center',
+}
+
+const $skipButton: ViewStyle = {
+  minHeight: 56,
+  borderRadius: 16,
+  borderWidth: 1,
+  paddingHorizontal: 24,
+}
+
 const $continueButton: ViewStyle = {
   minHeight: 56,
   borderRadius: 16,
+  flex: 1,
 }
