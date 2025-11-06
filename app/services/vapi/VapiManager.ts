@@ -1,18 +1,14 @@
 /**
  * VapiManager.ts
  * Vapi integration wrapper class for voice AI
- * Platform-agnostic implementation (supports both web and React Native)
+ * React Native implementation (for iOS/Android)
  */
 
 import { Platform, AppState, AppStateStatus } from 'react-native'
 import Config from '../../config'
 
-// Import SDKs
-import VapiWeb from '@vapi-ai/web'
+// Import React Native SDK only
 import VapiNative from '@vapi-ai/react-native'
-
-// Select SDK based on platform
-const Vapi = Platform.OS === 'web' ? VapiWeb : VapiNative
 import type {
   VapiState,
   VapiStartOptions,
@@ -57,12 +53,12 @@ class VapiManager implements IVapiManager {
 
   private setupVapiInstance() {
     // Create Vapi instance with API key
-    console.log('Vapi Config:', {
+    console.log('Vapi Config (Native):', {
       platform: Platform.OS,
       apiKey: Config.vapi.apiKey ? `${Config.vapi.apiKey.substring(0, 10)}...` : 'MISSING',
       assistantId: Config.vapi.assistantId || 'MISSING'
     })
-    this.vapi = new Vapi(Config.vapi.apiKey)
+    this.vapi = new VapiNative(Config.vapi.apiKey)
 
     // Set up event listeners
     this.setupEventListeners()
@@ -238,21 +234,9 @@ class VapiManager implements IVapiManager {
     try {
       const assistantId = options?.assistantId || Config.vapi.assistantId
 
-      if (Platform.OS === 'web') {
-        // Web SDK: vapi.start(assistantId, assistantOverrides)
-        const assistantOverrides = {
-          ...options?.assistantOverrides,
-          variableValues: {
-            user_id: this.userId,
-            ...options?.assistantOverrides?.variableValues,
-          },
-        }
-        await this.vapi.start(assistantId, assistantOverrides)
-      } else {
-        // React Native SDK: vapi.start(assistantId)
-        // The React Native SDK just takes assistantId as first parameter
-        await this.vapi.start(assistantId)
-      }
+      // React Native SDK: vapi.start(assistantId)
+      // The React Native SDK just takes assistantId as first parameter
+      await this.vapi.start(assistantId)
     } catch (error) {
       console.error('Failed to start call:', error)
       this.updateState({

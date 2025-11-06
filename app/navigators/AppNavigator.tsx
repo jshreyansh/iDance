@@ -32,6 +32,7 @@ import { AdminPostScreen } from "@/screens/AdminPostScreen"
 import { EditPostScreen } from "@/screens/EditPostScreen"
 import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
 import { UserSearchScreen } from "@/screens/UserSearchScreen"
+import { NotificationListScreen } from "@/screens/NotificationListScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -78,6 +79,7 @@ export type AppStackParamList = {
   EditPost: { sessionData: any } // <-- Added EditPost screen for editing existing posts
   PublicUserProfile: { userId: string } // <-- Public user profile screen
   UserSearch: undefined // <-- User search screen
+  NotificationList: undefined // <-- Notification list screen
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -221,6 +223,16 @@ const AppStack = () => {
           <Stack.Screen 
             name="UserSearch" 
             component={UserSearchScreen}
+            options={{ 
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+
+          {/* Notification List Screen */}
+          <Stack.Screen 
+            name="NotificationList" 
+            component={NotificationListScreen}
             options={{ 
               presentation: 'card',
               headerShown: false

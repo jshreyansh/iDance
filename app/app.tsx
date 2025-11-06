@@ -26,6 +26,7 @@ import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-c
 
 import { AuthProvider, useAuth } from "./context/AuthContext"
 import { VapiProvider } from "./context/VapiContext"
+import { NotificationProvider } from "./context/NotificationContext"
 import { initI18n } from "./i18n"
 import { AppNavigator } from "./navigators/AppNavigator"
 import { useNavigationPersistence } from "./navigators/navigationUtilities"
@@ -232,19 +233,32 @@ export function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <KeyboardProvider>
         <AuthProvider>
-          <VapiProvider>
-            <TokenValidator>
-              <ThemeProvider initialContext="dark">
-                <AppNavigator
-                  linking={linking}
-                  initialState={initialNavigationState}
-                  onStateChange={onNavigationStateChange}
-                />
-              </ThemeProvider>
-            </TokenValidator>
-          </VapiProvider>
+          <NotificationProviderWrapper>
+            <VapiProvider>
+              <TokenValidator>
+                <ThemeProvider initialContext="dark">
+                  <AppNavigator
+                    linking={linking}
+                    initialState={initialNavigationState}
+                    onStateChange={onNavigationStateChange}
+                  />
+                </ThemeProvider>
+              </TokenValidator>
+            </VapiProvider>
+          </NotificationProviderWrapper>
         </AuthProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
+  )
+}
+
+// Wrapper to pass auth context to NotificationProvider
+const NotificationProviderWrapper = ({ children }: { children: React.ReactNode }) => {
+  const { authToken, isAuthenticated } = useAuth()
+  
+  return (
+    <NotificationProvider authToken={authToken} isAuthenticated={isAuthenticated}>
+      {children}
+    </NotificationProvider>
   )
 }

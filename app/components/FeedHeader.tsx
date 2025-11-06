@@ -10,6 +10,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { FeedProfileSection } from './FeedProfileSection'
 import { Switch } from '@/components/Toggle/Switch'
 import { Text } from '@/components/Text'
+import { NotificationBell } from './NotificationBell'
+import { useAuth } from '@/context/AuthContext'
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>
 
@@ -20,6 +22,7 @@ interface FeedHeaderProps {
 export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed = [] }) => {
   const { theme } = useAppTheme()
   const navigation = useNavigation<NavigationProp>()
+  const { isAuthenticated } = useAuth()
   const primary = theme.colors.tint
   const background = theme.colors.background
   const insets = useSafeAreaInsets()
@@ -100,6 +103,14 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed = [] }) => {
           )}
           
           <View style={styles.buttonSection}>
+            {/* Notification Bell */}
+            {isAuthenticated && (
+              <NotificationBell 
+                onPress={() => navigation.navigate('NotificationList')}
+                size={28}
+                color={theme.colors.text}
+              />
+            )}
             {/* <TouchableOpacity 
               style={styles.iconButton}
               onPress={() => navigation.navigate('AdminPost')}

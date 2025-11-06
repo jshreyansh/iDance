@@ -37,7 +37,7 @@ const IS_LIVE = false  // Change this to switch between live and test - SET TO F
 
 // URLs
 const LIVE_URL = 'https://movesai.club'
-const TEST_URL = 'http://127.0.0.1:8000'  // Updated to match your API endpoint
+const TEST_URL = 'http://10.26.1.144:8001'  // Updated to match your local backend IP and port
 
 // Get API URL based on config
 const getApiUrl = () => {
