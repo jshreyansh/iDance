@@ -302,7 +302,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          {/* <Button
+          <Button
             testID="google-signin-button"
             text="Continue with Google"
             style={themed($googleButton)}
@@ -313,9 +313,9 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             LeftAccessory={googleLoading ? (props) => (
               <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
             ) : (props) => (
-              <Image 
-                source={require("@assets/images/googlelogo.png")} 
-                style={{ width: 20, height: 20, marginRight: 8 }} 
+              <Image
+                source={require("@assets/images/googlelogo.png")}
+                style={{ width: 20, height: 20, marginRight: 8 }}
                 resizeMode="contain"
               />
             )}
@@ -323,21 +323,19 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
 
           <AppleSignInButton
             testID="apple-signin-button"
-            text="Continue with Apple" 
+            text="Continue with Apple"
             loading={appleLoading}
             disabled={googleLoading || appleLoading}
             onPress={onApplePress}
             style={themed($appleButton)}
             variant="primary"
-          /> */}
+          />
 
-          
-
-          {/* <View style={themed($dividerContainer)}>
+          <View style={themed($dividerContainer)}>
             <View style={themed($divider)} />
             <Text text="or sign in manually" style={themed($dividerText)} />
             <View style={themed($divider)} />
-          </View> */}
+          </View>
 
           <View style={themed($inputContainer)}>
             <View style={themed($inputWrapper)}>
