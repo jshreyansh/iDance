@@ -70,6 +70,12 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
         return
       }
 
+      // Skip notifications for guest users
+      if (authToken === 'guest_token') {
+        console.log('👤 Guest user - skipping notification initialization')
+        return
+      }
+
       try {
         console.log('🔔 Initializing notifications...')
         const success = await NotificationManager.initialize(authToken)
@@ -155,6 +161,9 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
 
   const refreshHistory = async () => {
     if (!authToken) return
+    
+    // Skip for guest users
+    if (authToken === 'guest_token') return
 
     try {
       const history = await NotificationManager.getHistory(
@@ -176,7 +185,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   }
 
   const markAsRead = async (notificationId: string) => {
-    if (!authToken) return
+    if (!authToken || authToken === 'guest_token') return
 
     try {
       const success = await NotificationManager.markAsRead(
@@ -193,7 +202,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   }
 
   const markAllAsRead = async () => {
-    if (!authToken) return
+    if (!authToken || authToken === 'guest_token') return
 
     try {
       const success = await NotificationManager.markAllAsRead(
@@ -209,7 +218,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   }
 
   const deleteNotification = async (notificationId: string) => {
-    if (!authToken) return
+    if (!authToken || authToken === 'guest_token') return
 
     try {
       const success = await NotificationManager.deleteNotification(
@@ -226,7 +235,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   }
 
   const updatePreferences = async (preferences: any) => {
-    if (!authToken) return
+    if (!authToken || authToken === 'guest_token') return
 
     try {
       await NotificationManager.updatePreferences(
@@ -239,7 +248,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   }
 
   const getPreferences = async (): Promise<UserNotificationSettings | null> => {
-    if (!authToken) return null
+    if (!authToken || authToken === 'guest_token') return null
 
     try {
       return await NotificationManager.getPreferences(authToken)

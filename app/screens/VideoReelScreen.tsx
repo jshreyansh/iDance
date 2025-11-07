@@ -6,7 +6,7 @@ import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
-import { getDanceBreakdown, getSessionBreakdown } from '@/infra/api/endpoints/auth.api'
+import { getDanceBreakdown, getSessionBreakdown, getBreakdownById } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
 import { Icon } from '@/components/Icon'
@@ -33,6 +33,8 @@ type ReelItem = {
   caption?: string
   user?: { id?: string; name?: string; avatar?: string }
   likes?: number
+  video_type?: 'session' | 'breakdown'  // NEW: Video type to determine which API to use
+  breakdown_id?: string  // NEW: Breakdown ID for video_type === "breakdown"
 }
 
 export const VideoReelScreen = () => {
@@ -276,6 +278,8 @@ export const VideoReelScreen = () => {
           caption: p.highlightText,
           user: { id: p.userId || p.userProfile?.id, name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
           likes: p.likesCount,
+          video_type: p.video_type || p.videoType, // NEW: Extract video_type from feed post
+          breakdown_id: p.breakdown_id || p.breakdownId, // NEW: Extract breakdown_id from feed post
         }))
         .filter((i: ReelItem) => !!i.videoUrl)
       
@@ -786,7 +790,7 @@ export const VideoReelScreen = () => {
           return
         }
 
-        // Otherwise, fetch breakdown data using new session-based API
+        // Otherwise, fetch breakdown data using video_type to route to correct API
         ;(async () => {
           setLoadingBreakdown(true)
 
@@ -794,9 +798,60 @@ export const VideoReelScreen = () => {
             const token = await getToken()
             if (!token) throw new Error('Please login to use this feature')
             
-            // Check if we have sessionId for new architecture
-            if (item.sessionId) {
-              // NEW: Use session-based breakdown API
+            // Route based on video_type
+            // When video_type === "breakdown", the video_id IS the breakdown_id
+            // When video_type === "session", use sessionId (or id as fallback)
+            if (item.video_type === 'breakdown') {
+              // NEW: Use breakdown ID API for video_type === "breakdown"
+              // The item.id (video_id) IS the breakdown_id when video_type === "breakdown"
+              const breakdownId = item.breakdown_id || item.id
+              console.log('🔍 Fetching breakdown by ID (video_type=breakdown):', breakdownId)
+              const response = await getBreakdownById(token, breakdownId)
+              
+              if (response.data?.success) {
+                setLoadingBreakdown(false)
+                setBreakdownData(response.data)
+                // Auto-open steps list after loading
+                setShowStepsList(true)
+              } else {
+                setLoadingBreakdown(false)
+                console.error('❌ Breakdown by ID failed:', response.data?.error_message)
+              }
+            } else if (item.video_type === 'session') {
+              // NEW: Use session-based breakdown API for video_type === "session"
+              // Use sessionId if available, otherwise fallback to id
+              const sessionId = item.sessionId || item.id
+              console.log('🔍 Fetching session breakdown (video_type=session):', sessionId)
+              const response = await getSessionBreakdown(token, sessionId)
+              
+              if (response.data?.success) {
+                setLoadingBreakdown(false)
+                setBreakdownData(response.data)
+                // Auto-open steps list after loading
+                setShowStepsList(true)
+              } else {
+                setLoadingBreakdown(false)
+                console.error('❌ Session breakdown failed:', response.data?.error_message)
+                // Check if backend returned helpful error about wrong endpoint
+                if (response.data?.message?.includes('breakdown ID')) {
+                  console.warn('⚠️ Backend suggests this might be a breakdown ID. Trying breakdown endpoint...')
+                  // Try breakdown endpoint as fallback
+                  try {
+                    const breakdownResponse = await getBreakdownById(token, item.id)
+                    if (breakdownResponse.data?.success) {
+                      setLoadingBreakdown(false)
+                      setBreakdownData(breakdownResponse.data)
+                      setShowStepsList(true)
+                      return
+                    }
+                  } catch (e) {
+                    console.error('❌ Breakdown endpoint also failed:', e)
+                  }
+                }
+              }
+            } else if (item.sessionId) {
+              // FALLBACK: If no video_type but has sessionId, use session API
+              console.log('🔍 Fallback: Fetching session breakdown (no video_type, has sessionId):', item.sessionId)
               const response = await getSessionBreakdown(token, item.sessionId)
               
               if (response.data?.success) {
@@ -807,9 +862,26 @@ export const VideoReelScreen = () => {
               } else {
                 setLoadingBreakdown(false)
                 console.error('❌ Session breakdown failed:', response.data?.error_message)
+                // Check if backend returned helpful error about wrong endpoint
+                if (response.data?.message?.includes('breakdown ID')) {
+                  console.warn('⚠️ Backend suggests this might be a breakdown ID. Trying breakdown endpoint...')
+                  // Try breakdown endpoint as fallback
+                  try {
+                    const breakdownResponse = await getBreakdownById(token, item.id)
+                    if (breakdownResponse.data?.success) {
+                      setLoadingBreakdown(false)
+                      setBreakdownData(breakdownResponse.data)
+                      setShowStepsList(true)
+                      return
+                    }
+                  } catch (e) {
+                    console.error('❌ Breakdown endpoint also failed:', e)
+                  }
+                }
               }
             } else {
               // FALLBACK: Use old video URL-based API for backward compatibility
+              console.log('🔍 Fallback: Using video URL-based breakdown API')
               const response = await getDanceBreakdown(token, {
                 video_url: item.videoUrl,
                 target_difficulty: 'beginner',

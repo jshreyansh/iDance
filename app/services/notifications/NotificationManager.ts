@@ -35,12 +35,50 @@ export class NotificationManager {
   private static tokenRegistrationRetries = 0
   private static readonly MAX_RETRIES = 3
   private static readonly RETRY_DELAY = 2000 // 2 seconds
+  private static readonly TOKEN_TIMEOUT_MS = 20000 // 20 seconds for physical devices
+  private static readonly MAX_TOKEN_ATTEMPTS = 3 // retry token fetch up to 3 times
 
   /**
    * Validate Expo Push Token format
    */
   private static isValidTokenFormat(token: string): boolean {
     return token.startsWith('ExponentPushToken[') && token.endsWith(']')
+  }
+
+  /**
+   * Attempt to get the Expo push token with retry + timeout logic
+   */
+  private static async fetchExpoPushToken(projectId?: string): Promise<string> {
+    let lastError: any = null
+
+    const attempts = Device.isDevice ? this.MAX_TOKEN_ATTEMPTS : 1
+
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        console.log(`🔑 Fetching Expo push token (attempt ${attempt}/${attempts})...`)
+        const tokenPromise = Notifications.getExpoPushTokenAsync({ projectId })
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(
+            () => reject(new Error(`Token retrieval timeout after ${this.TOKEN_TIMEOUT_MS / 1000} seconds`)),
+            this.TOKEN_TIMEOUT_MS
+          )
+        )
+
+        const pushToken = await Promise.race([tokenPromise, timeoutPromise]) as Notifications.ExpoPushToken
+        console.log('🔑 Raw token received:', pushToken.data)
+        return pushToken.data
+      } catch (error) {
+        lastError = error
+        console.error(`❌ Token retrieval attempt ${attempt} failed:`, error)
+
+        if (attempt < attempts) {
+          console.log('⏳ Waiting before retrying token fetch...')
+          await new Promise(resolve => setTimeout(resolve, 1500 * attempt))
+        }
+      }
+    }
+
+    throw lastError || new Error('Failed to retrieve Expo push token')
   }
 
   /**
@@ -96,19 +134,7 @@ export class NotificationManager {
           console.log('🔑 Mock token created:', tokenString)
           console.log('ℹ️  Note: Push notifications won\'t work on simulator, but local notifications will')
         } else {
-          // Add timeout for token retrieval (10 seconds)
-          const tokenPromise = Notifications.getExpoPushTokenAsync({
-            projectId: projectId,
-          })
-          
-          const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Token retrieval timeout after 10 seconds')), 10000)
-          )
-          
-          console.log('⏳ Waiting for push token...')
-          const pushToken = await Promise.race([tokenPromise, timeoutPromise]) as Notifications.ExpoPushToken
-          tokenString = pushToken.data
-          console.log('🔑 Raw token received:', tokenString)
+          tokenString = await this.fetchExpoPushToken(projectId)
         }
         
         // Validate token format
@@ -141,6 +167,14 @@ export class NotificationManager {
       } catch (error: any) {
         console.error('❌ Error getting push token:', error)
         console.error('❌ Error message:', error?.message || 'Unknown error')
+        
+        // Provide actionable guidance for physical device testing
+        if (Device.isDevice) {
+          console.warn('⚠️  Push token retrieval failed on physical device. Make sure:')
+          console.warn('   • The device has an active internet connection')
+          console.warn('   • You are logged into Expo (expo login) and the app.json has a valid projectId')
+          console.warn('   • You are not behind a restrictive firewall/VPN blocking Expo push services')
+        }
         
         // On simulator, fallback to mock token for testing
         if (!Device.isDevice && __DEV__) {

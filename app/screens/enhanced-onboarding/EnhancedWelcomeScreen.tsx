@@ -93,7 +93,7 @@ export function EnhancedWelcomeScreen({
       {/* Skip Button - Top Right */}
       <View style={$skipButtonContainer}>
         <Button
-          text="Skip"
+          text="Guest"
           preset="default"
           onPress={handleGuestLogin}
           style={[
@@ -107,7 +107,7 @@ export function EnhancedWelcomeScreen({
           textStyle={[
             { 
               color: colors.textDim,
-              fontWeight: '500',
+              fontWeight: '100',
               fontSize: 14,
             }
           ]}

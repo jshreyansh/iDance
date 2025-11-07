@@ -28,6 +28,9 @@ const normalizeRecommendationPost = (post: any): any => {
     userId: post.userId || post.creator_id,
     // Map title to highlightText if highlightText is missing
     highlightText: post.highlightText || post.title || '',
+    // NEW: Normalize video_type and breakdown_id for breakdown routing
+    video_type: post.video_type || post.videoType,
+    breakdown_id: post.breakdown_id || post.breakdownId,
     // Keep original fields for backward compatibility
     video_id: post.video_id || post._id || post.id,
     creator_id: post.creator_id || post.userId,

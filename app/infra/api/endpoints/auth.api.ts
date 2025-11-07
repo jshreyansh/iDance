@@ -113,6 +113,17 @@ export const getSessionBreakdown = async (token: string, sessionId: string) => {
   })
 }
 
+// NEW: Get breakdown by breakdown ID (for video_type === "breakdown")
+export const getBreakdownById = async (token: string, breakdownId: string) => {
+  return api.get(`/api/ai/dance-breakdown/${breakdownId}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
+  })
+}
+
 export const getDanceBreakdowns = async (token: string) => {
   return api.get('/api/ai/dance-breakdowns/videos', {
     headers: {

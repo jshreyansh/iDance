@@ -239,7 +239,7 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
                   {Platform.OS === 'ios' ? (
                     <BlurView
                       tint={theme.dark ? "dark" : "light"}
-                      intensity={theme.dark ? 30 : 40}
+                      intensity={theme.dark ? 60 : 60}
                       style={{
                         position: 'absolute',
                         top: 0,
@@ -284,8 +284,8 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
                       styles.stepItem,
                       {
                         backgroundColor: isCurrentlyPlaying ? theme.colors.tint : 'transparent',
-                        borderColor: isSelected ? theme.colors.tint : theme.colors.separator,
-                        borderWidth: isSelected ? 1.5 : 0.5,
+                        borderColor: isSelected ? theme.colors.tint : theme.colors.textDim,
+                        borderWidth: isSelected ? 1.5 : 1,
                       },
                     ]}
                     onPress={() => {
@@ -306,7 +306,7 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
                         styles.checkbox,
                         {
                           backgroundColor: isSelected ? theme.colors.tint : 'transparent',
-                          borderColor: isSelected ? theme.colors.tint : theme.colors.separator,
+                          borderColor: isSelected ? theme.colors.tint : theme.colors.textDim,
                         }
                       ]}
                       onPress={(e) => {
@@ -344,7 +344,7 @@ export const StepsListModal: React.FC<StepsListModalProps> = ({
                       </Text>
                       <Text style={[
                         styles.stepTime,
-                        { color: isCurrentlyPlaying ? theme.colors.background : theme.colors.textDim }
+                        { color: isCurrentlyPlaying ? theme.colors.background : theme.colors.text }
                       ]}>
                         {formatTime(startTime)} - {formatTime(endTime)}
                       </Text>
