@@ -1318,6 +1318,35 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         </View>
       )}
 
+      {/* Trim Mode Chip - shown when trim mode is enabled */}
+      {practiceOn && showTrimMode && (
+        <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
+          <BlurView
+            intensity={30}
+            tint="light"
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(0, 0, 0, 0)',
+            }}
+          >
+            <Text style={{
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: '600',
+              letterSpacing: 0.3,
+            }}>
+              Trim & Loop Mode On
+            </Text>
+          </BlurView>
+        </View>
+      )}
+
+      {/* Loop Mode Chip - shown when loop mode is enabled */}
+      
+
       {/* Right action rail (raised a bit) - hidden in practice mode */}
       {!practiceOn && (
         <View style={{ position: 'absolute', right: 20, bottom: 180, alignItems: 'center' }}>
@@ -1725,7 +1754,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Bottom action CTAs: Learn button and Dance button */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 100 }}>
           {/* Learn button - Primary action */}
           <TouchableOpacity
             activeOpacity={0.9}
@@ -1740,7 +1769,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               backgroundColor: 'rgba(255,255,255,0.8)',
             }}
           >
-            <MaterialIcons name="build" size={20} color={theme.colors.palette.neutral100} style={{ marginRight: 8 }} />
+            <MaterialIcons name="auto-awesome" size={20} color={theme.colors.palette.neutral100} style={{ marginRight: 8 }} />
             <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Learn</Text>
           </TouchableOpacity>
 

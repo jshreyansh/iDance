@@ -42,6 +42,7 @@ import { getTemporarySessionId } from "./utils/temporarySessionId"
 import { updateService } from "./services/updates/UpdateService"
 import { Platform } from "react-native"
 import { initAmplitude } from "./services/amplitude"
+import * as Notifications from "expo-notifications"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -170,6 +171,22 @@ export function App() {
         // Initialize Amplitude
         await initAmplitude()
 
+        // Request notification permissions early (once at app start)
+        // This ensures permissions are requested before onboarding, avoiding duplicate requests
+        try {
+          const { status } = await Notifications.getPermissionsAsync()
+          if (status === 'undetermined') {
+            console.log('📋 Requesting notification permissions at app start...')
+            await Notifications.requestPermissionsAsync()
+            console.log('✅ Notification permission requested')
+          } else {
+            console.log(`📋 Notification permission status: ${status}`)
+          }
+        } catch (error) {
+          console.warn('⚠️  Could not request notification permissions:', error)
+          // Don't block app startup
+        }
+
         // Check for updates (production only, non-blocking)
         // This runs silently in the background and doesn't block app startup
         console.log(`🔍 Update check: __DEV__=${__DEV__}, Platform=${Platform.OS}`)
@@ -185,6 +202,7 @@ export function App() {
                 return updateService.fetchUpdate()
               } else {
                 console.log("ℹ️ No update available")
+                return null
               }
             })
             .then((downloadResult) => {

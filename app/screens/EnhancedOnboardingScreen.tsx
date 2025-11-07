@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { View, ViewStyle, Pressable } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { AppStackScreenProps } from '@/navigators/AppNavigator'
@@ -13,6 +13,8 @@ import { getTemporarySessionId } from '@/utils/temporarySessionId'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { getCurrentUser } from '@/infra/api/endpoints/user.api'
 import { EnhancedOnboardingData } from '@/types/onboarding.types'
+import NotificationManager from '@/services/notifications/NotificationManager'
+import * as Notifications from 'expo-notifications'
 
 // Import all enhanced onboarding screens
 import { EnhancedWelcomeScreen } from './enhanced-onboarding/EnhancedWelcomeScreen'
@@ -50,6 +52,9 @@ function EnhancedOnboardingScreenContent() {
     skipStep,
     minStep
   } = useEnhancedOnboarding()
+  
+  // Guard to prevent multiple calls to completeOnboarding
+  const isCompletingRef = React.useRef(false)
 
   // Check if this is authenticated flow (CompleteOnboarding route)
   const isAuthenticatedFlow = route.name === 'CompleteOnboarding'
@@ -59,7 +64,84 @@ function EnhancedOnboardingScreenContent() {
   // Handle completion - wait for user interaction instead of auto-navigation
   // Removed automatic timer - user must click CTA to proceed
 
+  // Helper function to send onboarding notifications
+  const sendOnboardingNotification = async (message: string, stepName: string) => {
+    try {
+      // Check if permission is already granted (requested at app start)
+      // Don't request again - permission was already requested
+      const { status } = await Notifications.getPermissionsAsync()
+
+      // Only send notification if permissions are granted
+      if (status === 'granted') {
+        // For immediate notifications on iOS physical devices, use presentNotificationAsync
+        // This ensures the notification shows even when app is in foreground
+        try {
+          await Notifications.presentNotificationAsync({
+            title: message,
+            body: '',
+            data: { type: 'onboarding', step: stepName },
+            sound: 'default',
+          })
+          console.log(`✅ Onboarding notification sent for step ${currentStep}: ${message}`)
+        } catch (presentError) {
+          // Fallback to scheduled notification if present fails
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: message,
+                body: '',
+                data: { type: 'onboarding', step: stepName },
+                sound: 'default',
+              },
+              trigger: null, // null = immediate notification
+            })
+            console.log(`✅ Onboarding notification scheduled for step ${currentStep}: ${message}`)
+          } catch (scheduleError) {
+            console.error(`❌ Failed to send notification for step ${currentStep}:`, scheduleError)
+          }
+        }
+      } else {
+        console.log(`ℹ️  Skipping notification for step ${currentStep} - permission not granted`)
+      }
+    } catch (error) {
+      // Silently fail - don't block user flow
+      console.log(`ℹ️  Could not send notification for step ${currentStep}:`, error)
+    }
+  }
+
+  // Notification messages for each onboarding step
+  // Note: 
+  // - Step 0 (Welcome) sends notification in EnhancedWelcomeScreen when "Start My Journey" is clicked
+  // - Step 7 (Commitment) sends notification in CommitmentScreen when commitment completes
+  // - Step 8 (LoadingScreen) sends notification when screen appears
+  // - Step 9 (Day1Plan) sends notification when screen appears
+  const onboardingNotifications: Record<number, string> = {
+    3: "No Stress , I'll Help you with that.",
+    5: "Nice. You've got good taste.",
+  }
+
   const handleNext = async () => {
+    // Send notification for current step if message exists
+    // Skip steps 0, 7, 8, 9 as they handle notifications themselves
+    if (![0, 7, 8, 9].includes(currentStep)) {
+      const notificationMessage = onboardingNotifications[currentStep]
+      if (notificationMessage) {
+        const stepNames = [
+          'welcome_completed', // Step 0 - handled in EnhancedWelcomeScreen
+          'goals_completed',
+          'social_proof_completed',
+          'obstacles_completed',
+          'comfort_level_completed',
+          'music_genre_completed',
+          'time_commitment_completed',
+          'commitment_completed', // Step 7 - handled in CommitmentScreen
+          'loading_completed', // Step 8 - handled in LoadingScreen
+          'day1_plan_completed', // Step 9 - handled in Day1PlanScreen
+        ]
+        await sendOnboardingNotification(notificationMessage, stepNames[currentStep])
+      }
+    }
+
     if (currentStep === totalSteps - 1) { // Final screen (Day-1 Plan)
       // Final screen (Day-1 Plan) - only shown in unauthenticated flow
       // Authenticated flow skips this screen
@@ -72,14 +154,33 @@ function EnhancedOnboardingScreenContent() {
       }
     } else if (currentStep === totalSteps - 2) { // Second to last step (LoadingScreen)
       // Second to last step - complete onboarding
-      if (isAuthenticatedFlow && returnTo) {
-        // Authenticated flow: complete onboarding, save data, then close modal and return
-        await completeOnboarding()
-        // Close the modal and return to previous screen (MyPlanScreen)
-        navigation.goBack()
-      } else {
-        // Unauthenticated flow: complete onboarding and go to final screen (Day1PlanScreen)
-        completeOnboarding()
+      // Note: completeOnboarding() internally sets currentStep to totalSteps - 1 (Day1PlanScreen)
+      // So we don't need to call nextStep() here
+      
+      // Guard to prevent multiple calls
+      if (isCompletingRef.current) {
+        console.log('⏭️ Already completing onboarding, skipping duplicate call')
+        return
+      }
+      
+      isCompletingRef.current = true
+      console.log('🔄 Starting onboarding completion from LoadingScreen...')
+      
+      try {
+        if (isAuthenticatedFlow && returnTo) {
+          // Authenticated flow: complete onboarding, save data, then close modal and return
+          await completeOnboarding()
+          console.log('✅ Onboarding completed, navigating back')
+          // Close the modal and return to previous screen (MyPlanScreen)
+          navigation.goBack()
+        } else {
+          // Unauthenticated flow: complete onboarding (it will navigate to Day1PlanScreen internally)
+          await completeOnboarding()
+          console.log('✅ Onboarding completed, should be on Day1PlanScreen now')
+        }
+      } catch (error) {
+        console.error('❌ Error completing onboarding:', error)
+        isCompletingRef.current = false // Reset on error so user can retry
       }
     } else {
       nextStep()
@@ -253,6 +354,7 @@ export function EnhancedOnboardingScreen(_props: EnhancedOnboardingScreenProps) 
           comfortLevel: userData.onboarding?.comfortLevel || userData.comfortLevel || null,
           musicPreferences: userData.onboarding?.musicPreferences || userData.musicPreferences || [],
           timeCommitment: userData.onboarding?.timeCommitment || userData.timeCommitment || null,
+          wantsReminders: userData.onboarding?.wantsReminders || false,
           hasCommitted: userData.onboarding?.hasCommitted || false,
           personalizedPlan: userData.onboarding?.personalizedPlan || userData.personalizedPlan || userData.day1Plan,
           dynamicValueProps: userData.onboarding?.dynamicValueProps,

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { View, ViewStyle } from 'react-native'
 import Animated, { 
   useSharedValue, 
@@ -21,7 +21,7 @@ export function LoadingScreen({
   onNext
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
-  const { onboardingData } = useEnhancedOnboarding()
+  const { onboardingData, currentStep } = useEnhancedOnboarding()
   
   // Animation values
   const logoScale = useSharedValue(0.8)
@@ -71,9 +71,29 @@ export function LoadingScreen({
   ]
 
   const [currentStage, setCurrentStage] = React.useState(0)
+  const hasProceededRef = useRef(false)
+  const onNextRef = useRef(onNext)
+  const currentStepRef = useRef(currentStep)
+
+  // Keep refs updated
+  useEffect(() => {
+    onNextRef.current = onNext
+    currentStepRef.current = currentStep
+  }, [onNext, currentStep])
 
   // Start animations and stage progression
   useEffect(() => {
+    // Only proceed if we're on step 8 (LoadingScreen) when component mounts
+    if (currentStep !== 8) {
+      console.log(`⏭️ LoadingScreen: Skipping setup - currentStep is ${currentStep}, not 8`)
+      return
+    }
+    
+    console.log('🔄 LoadingScreen: Setting up animations and timer for step 8')
+    
+    // Reset flag when component mounts
+    hasProceededRef.current = false
+    
     // Initial animations
     logoScale.value = withSpring(1, { duration: 800 })
     titleOpacity.value = withDelay(300, withSpring(1, { duration: 800 }))
@@ -113,14 +133,25 @@ export function LoadingScreen({
 
     // Auto-proceed after loading simulation
     const proceedTimer = setTimeout(() => {
-      onNext()
+      // Use ref to get current value (not stale closure)
+      const currentStepValue = currentStepRef.current
+      // Double-check we're still on step 8 before proceeding
+      if (!hasProceededRef.current && currentStepValue === 8) {
+        console.log('✅ LoadingScreen: Timer fired, proceeding to next step')
+        hasProceededRef.current = true
+        onNextRef.current()
+      } else {
+        console.log(`⏭️ LoadingScreen: Timer fired but skipping - hasProceeded: ${hasProceededRef.current}, currentStep: ${currentStepValue}`)
+      }
     }, 8000) // 8 seconds total loading time
 
     return () => {
+      console.log('🧹 LoadingScreen: Cleaning up timers')
       clearInterval(stageInterval)
       clearTimeout(proceedTimer)
     }
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Only run once on mount - use refs to check current step in timer
 
   const getPersonalizedTitle = () => {
     return "Building your personalized dance path…"

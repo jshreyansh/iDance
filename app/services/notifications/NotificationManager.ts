@@ -19,15 +19,18 @@ import type {
 
 /**
  * Configure how notifications are displayed when app is in foreground
+ * This MUST be set before any notifications are sent
  */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async () => {
+    console.log('📬 Notification handler called - displaying notification')
+    return {
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }
+  },
 })
 
 export class NotificationManager {
@@ -35,7 +38,7 @@ export class NotificationManager {
   private static tokenRegistrationRetries = 0
   private static readonly MAX_RETRIES = 3
   private static readonly RETRY_DELAY = 2000 // 2 seconds
-  private static readonly TOKEN_TIMEOUT_MS = 20000 // 20 seconds for physical devices
+  private static readonly TOKEN_TIMEOUT_MS = 30000 // 30 seconds for physical devices (increased from 20s)
   private static readonly MAX_TOKEN_ATTEMPTS = 3 // retry token fetch up to 3 times
 
   /**
@@ -53,9 +56,30 @@ export class NotificationManager {
 
     const attempts = Device.isDevice ? this.MAX_TOKEN_ATTEMPTS : 1
 
+    // Log network status for diagnostics (if available)
+    // Note: expo-network is optional - check network status if package is available
+    try {
+      // Try to import and use expo-network if available
+      const Network = require('expo-network')
+      if (Network && Network.getNetworkStateAsync) {
+        const networkState = await Network.getNetworkStateAsync()
+        console.log('🌐 Network status:', {
+          isConnected: networkState.isConnected,
+          isInternetReachable: networkState.isInternetReachable,
+          type: networkState.type,
+        })
+      }
+    } catch (networkError) {
+      // expo-network not available or failed - skip network check
+      console.log('ℹ️  Network status check skipped (expo-network not available)')
+    }
+
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         console.log(`🔑 Fetching Expo push token (attempt ${attempt}/${attempts})...`)
+        console.log(`🔍 Project ID: ${projectId || 'NOT PROVIDED'}`)
+        console.log(`⏱️  Timeout: ${this.TOKEN_TIMEOUT_MS / 1000} seconds`)
+        
         const tokenPromise = Notifications.getExpoPushTokenAsync({ projectId })
         const timeoutPromise = new Promise((_, reject) =>
           setTimeout(
@@ -70,6 +94,16 @@ export class NotificationManager {
       } catch (error) {
         lastError = error
         console.error(`❌ Token retrieval attempt ${attempt} failed:`, error)
+        
+        // Provide diagnostic information on timeout
+        if (error instanceof Error && error.message.includes('timeout')) {
+          console.warn('💡 Token fetch timeout - possible causes:')
+          console.warn('   1. Network/firewall blocking Expo services (exp.host)')
+          console.warn('   2. VPN or corporate network restrictions')
+          console.warn('   3. Poor internet connection')
+          console.warn('   4. Expo service outage (check https://status.expo.dev/)')
+          console.warn('   5. Expo account not logged in (run: expo login)')
+        }
 
         if (attempt < attempts) {
           console.log('⏳ Waiting before retrying token fetch...')
@@ -99,33 +133,44 @@ export class NotificationManager {
         }
       }
 
-      // Request permission
+      // Check permission status (don't request again - should be requested during onboarding)
       console.log('📋 Checking notification permissions...')
       const { status: existingStatus } = await Notifications.getPermissionsAsync()
       console.log('📋 Current permission status:', existingStatus)
-      let finalStatus = existingStatus
 
-      if (existingStatus !== 'granted') {
-        console.log('📋 Requesting notification permissions...')
+      // Only request if status is 'undetermined' (never asked before)
+      // If user already granted/denied during onboarding, respect that decision
+      let finalStatus = existingStatus
+      
+      if (existingStatus === 'undetermined') {
+        console.log('📋 Permission never requested - requesting now...')
         const { status } = await Notifications.requestPermissionsAsync()
         finalStatus = status
         console.log('📋 Permission request result:', status)
+      } else if (existingStatus === 'granted') {
+        console.log('✅ Notification permissions already granted (from onboarding)')
+      } else {
+        console.warn('⚠️  Notification permission was denied. Status:', existingStatus)
+        console.warn('ℹ️  User can enable in Settings. Continuing without push notifications...')
+        // Don't return false - allow app to continue, just won't have push notifications
       }
 
       if (finalStatus !== 'granted') {
         console.warn('⚠️  Notification permission not granted. Status:', finalStatus)
-        return false
+        console.warn('ℹ️  Local notifications may still work, but push notifications require permission')
+        // Continue anyway - don't block app initialization
+        // Push token registration will fail gracefully
+      } else {
+        console.log('✅ Notification permissions granted')
       }
-      
-      console.log('✅ Notification permissions granted')
 
-      // Get Expo push token
+      // Get Expo push token (non-blocking - local notifications work without it)
       try {
         console.log('🔑 Getting Expo push token...')
         const projectId = Constants.expoConfig?.extra?.eas?.projectId
         console.log('🔑 Project ID:', projectId || 'NOT FOUND')
         
-        let tokenString: string
+        let tokenString: string | null = null
         
         // On simulator, use a mock token for testing
         if (!Device.isDevice && __DEV__) {
@@ -134,39 +179,129 @@ export class NotificationManager {
           console.log('🔑 Mock token created:', tokenString)
           console.log('ℹ️  Note: Push notifications won\'t work on simulator, but local notifications will')
         } else {
-          tokenString = await this.fetchExpoPushToken(projectId)
+          // Try to get token, but don't block if it fails
+          // Local notifications work without push token
+          try {
+            tokenString = await this.fetchExpoPushToken(projectId)
+          } catch (tokenError) {
+            console.warn('⚠️  Could not fetch Expo push token:', tokenError)
+            console.warn('ℹ️  Will retry token fetch in background, but continuing initialization...')
+            // Don't return early - continue to registration attempt
+            // We'll try to register later when token is available
+            tokenString = null
+          }
         }
         
-        // Validate token format
-        if (!this.isValidTokenFormat(tokenString)) {
-          console.error('❌ Invalid token format:', tokenString)
-          return false
-        }
-        
-        // Check if token changed
-        const tokenChanged = this.pushToken !== null && this.pushToken !== tokenString
-        if (tokenChanged) {
-          console.log('🔄 Token changed, re-registering...')
-          this.tokenRegistrationRetries = 0 // Reset retries for new token
-        }
-        
-        this.pushToken = tokenString
-        console.log('✅ Got push token:', this.pushToken)
+        // Only proceed with registration if we have a valid token
+        if (tokenString) {
+          // Validate token format
+          if (!this.isValidTokenFormat(tokenString)) {
+            console.error('❌ Invalid token format:', tokenString)
+            console.warn('ℹ️  Continuing anyway - local notifications don\'t need push token')
+            // Don't register invalid token, but continue initialization
+            tokenString = null
+          } else {
+            // Check if token changed
+            const tokenChanged = this.pushToken !== null && this.pushToken !== tokenString
+            if (tokenChanged) {
+              console.log('🔄 Token changed, re-registering...')
+              this.tokenRegistrationRetries = 0 // Reset retries for new token
+            }
+            
+            this.pushToken = tokenString
+            console.log('✅ Got push token:', this.pushToken)
 
-        // Register token with backend (skip on simulator)
-        if (!Device.isDevice && __DEV__) {
-          console.log('⚠️  Skipping backend registration on simulator (mock token)')
-          console.log('✅ Notification system initialized for simulator testing')
-          console.log('ℹ️  Local notifications will work, but push notifications require a physical device')
-          return true // Return true so the system initializes
-        } else {
-          // Register token with backend (with retry logic)
-          const registered = await this.registerTokenWithRetry(token)
-          return registered
+            // Register token with backend (skip on simulator)
+            if (!Device.isDevice && __DEV__) {
+              console.log('⚠️  Skipping backend registration on simulator (mock token)')
+              console.log('✅ Notification system initialized for simulator testing')
+              console.log('ℹ️  Local notifications will work, but push notifications require a physical device')
+              return true // Return true so the system initializes
+            } else {
+              // Register token with backend (with retry logic) - don't block if this fails
+              // Pass authToken (not tokenString) to registerTokenWithRetry
+              try {
+                const registered = await this.registerTokenWithRetry(token)
+                if (!registered) {
+                  console.warn('⚠️  Token registration failed, but local notifications will still work')
+                  console.warn('ℹ️  Will retry registration when token becomes available')
+                } else {
+                  console.log('✅ Device token successfully registered with backend')
+                }
+                return true // Always return true - local notifications work regardless
+              } catch (regError) {
+                console.warn('⚠️  Error registering token with backend:', regError)
+                console.warn('ℹ️  Local notifications will still work')
+                console.warn('ℹ️  Will retry registration when token becomes available')
+                return true // Don't block - local notifications work without backend registration
+              }
+            }
+          }
         }
+        
+        // If we don't have a token yet, still return true and schedule a retry
+        if (!tokenString) {
+          console.warn('ℹ️  No push token available yet, but continuing initialization')
+          console.warn('ℹ️  Will attempt to fetch token in background...')
+          
+          // Schedule a background retry to fetch token and register
+          // Capture token and projectId in closure for background retry
+          const authTokenForRetry = token
+          const projectIdForRetry = projectId
+          setTimeout(async () => {
+            try {
+              console.log('🔄 Retrying token fetch in background...')
+              const retryToken = await this.fetchExpoPushToken(projectIdForRetry)
+              if (retryToken && this.isValidTokenFormat(retryToken)) {
+                this.pushToken = retryToken
+                console.log('✅ Got push token in background:', retryToken)
+                // Try to register now
+                try {
+                  await this.registerTokenWithRetry(authTokenForRetry)
+                  console.log('✅ Device token registered after background retry')
+                } catch (regError) {
+                  console.warn('⚠️  Background registration failed:', regError)
+                }
+              }
+            } catch (retryError) {
+              console.warn('⚠️  Background token fetch failed:', retryError)
+            }
+          }, 5000) // Retry after 5 seconds
+          
+          return true // Return true so initialization succeeds
+        }
+        
+        return true
       } catch (error: any) {
         console.error('❌ Error getting push token:', error)
         console.error('❌ Error message:', error?.message || 'Unknown error')
+        
+        // CRITICAL: Always return true and schedule background retry, even on error
+        // This ensures the app continues working and token registration happens eventually
+        console.warn('ℹ️  Token fetch failed, but scheduling background retry...')
+        
+        // Schedule background retry even if there was an unexpected error
+        const authTokenForRetry = token
+        const projectIdForRetry = Constants.expoConfig?.extra?.eas?.projectId
+        setTimeout(async () => {
+          try {
+            console.log('🔄 Retrying token fetch in background (after error)...')
+            const retryToken = await this.fetchExpoPushToken(projectIdForRetry)
+            if (retryToken && this.isValidTokenFormat(retryToken)) {
+              this.pushToken = retryToken
+              console.log('✅ Got push token in background:', retryToken)
+              // Try to register now
+              try {
+                await this.registerTokenWithRetry(authTokenForRetry)
+                console.log('✅ Device token registered after background retry')
+              } catch (regError) {
+                console.warn('⚠️  Background registration failed:', regError)
+              }
+            }
+          } catch (retryError) {
+            console.warn('⚠️  Background token fetch failed:', retryError)
+          }
+        }, 5000) // Retry after 5 seconds
         
         // Provide actionable guidance for physical device testing
         if (Device.isDevice) {
@@ -174,6 +309,10 @@ export class NotificationManager {
           console.warn('   • The device has an active internet connection')
           console.warn('   • You are logged into Expo (expo login) and the app.json has a valid projectId')
           console.warn('   • You are not behind a restrictive firewall/VPN blocking Expo push services')
+          console.warn('ℹ️  Continuing without push token - local notifications will still work')
+          console.warn('ℹ️  Background retry scheduled - token will be registered when available')
+          // ALWAYS return true - don't block initialization
+          return true
         }
         
         // On simulator, fallback to mock token for testing
@@ -186,11 +325,44 @@ export class NotificationManager {
           return true // Return true so the system initializes
         }
         
-        return false
+        // Fallback: Always return true to ensure initialization succeeds
+        console.warn('ℹ️  Continuing without push token - local notifications will still work')
+        console.warn('ℹ️  Background retry scheduled - token will be registered when available')
+        return true
       }
     } catch (error) {
       console.error('❌ Error initializing notifications:', error)
-      return false
+      
+      // CRITICAL: Even if there's an unexpected error, schedule background retry
+      // This ensures token registration happens eventually
+      console.warn('ℹ️  Unexpected error during initialization, but scheduling background retry...')
+      
+      // Schedule background retry
+      const authTokenForRetry = token
+      const projectIdForRetry = Constants.expoConfig?.extra?.eas?.projectId
+      setTimeout(async () => {
+        try {
+          console.log('🔄 Retrying token fetch in background (after unexpected error)...')
+          const retryToken = await this.fetchExpoPushToken(projectIdForRetry)
+          if (retryToken && this.isValidTokenFormat(retryToken)) {
+            this.pushToken = retryToken
+            console.log('✅ Got push token in background:', retryToken)
+            // Try to register now
+            try {
+              await this.registerTokenWithRetry(authTokenForRetry)
+              console.log('✅ Device token registered after background retry')
+            } catch (regError) {
+              console.warn('⚠️  Background registration failed:', regError)
+            }
+          }
+        } catch (retryError) {
+          console.warn('⚠️  Background token fetch failed:', retryError)
+        }
+      }, 5000) // Retry after 5 seconds
+      
+      // ALWAYS return true - don't block app initialization
+      console.warn('ℹ️  Returning true to allow app to continue - background retry scheduled')
+      return true
     }
   }
 

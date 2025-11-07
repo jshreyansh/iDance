@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { View, ViewStyle, Pressable } from 'react-native'
+import React, { useEffect, useState, useRef } from 'react'
+import { View, ViewStyle, Pressable, Vibration, Platform } from 'react-native'
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -9,14 +9,17 @@ import Animated, {
   withTiming,
   runOnJS,
   useAnimatedGestureHandler,
-  Easing
+  Easing,
+  withSequence
 } from 'react-native-reanimated'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
 import { MaterialIcons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
 import { useEnhancedOnboarding } from '@/context/EnhancedOnboardingContext'
+import * as Notifications from 'expo-notifications'
 
 export function CommitmentScreen({
   onNext
@@ -24,6 +27,7 @@ export function CommitmentScreen({
   const { theme: { colors, spacing } } = useAppTheme()
   const { onboardingData, updateData } = useEnhancedOnboarding()
   const [isCommitted, setIsCommitted] = useState(false)
+  const progressHapticTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   
   // Animation values
   const headerOpacity = useSharedValue(0)
@@ -53,7 +57,13 @@ export function CommitmentScreen({
     opacity: commitButtonOpacity.value,
     transform: [
       { scale: commitButtonScale.value },
-      { translateY: interpolate(commitButtonOpacity.value, [0, 1], [30, 0]) }
+      { 
+        translateY: interpolate(
+          commitButtonOpacity.value, 
+          [0, 1], 
+          [30, 0]
+        ) - (commitButtonScale.value < 1 ? 8 : 0) // Bubble up effect when pressed
+      }
     ]
   }))
 
@@ -74,13 +84,65 @@ export function CommitmentScreen({
     contentOpacity.value = withDelay(400, withSpring(1, { duration: 800 }))
     commitButtonOpacity.value = withDelay(600, withSpring(1, { duration: 800 }))
     commitButtonScale.value = withDelay(600, withSpring(1, { duration: 800 }))
+    
+    // Cleanup timeout on unmount
+    return () => {
+      if (progressHapticTimeoutRef.current) {
+        clearTimeout(progressHapticTimeoutRef.current)
+      }
+    }
   }, [])
 
-  const handleCommitmentComplete = () => {
+  const handleCommitmentComplete = async () => {
     setIsCommitted(true)
     updateData('hasCommitted', true)
     
-    // Show success animation
+    // Strong haptic feedback on completion
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    } catch (error) {
+      // Fallback to vibration if haptics fail
+      if (Platform.OS === 'android') {
+        Vibration.vibrate(100)
+      }
+    }
+    
+    // Send notification when commitment completes (only if permission already granted)
+    try {
+      const { status } = await Notifications.getPermissionsAsync()
+      if (status === 'granted') {
+        try {
+          await Notifications.presentNotificationAsync({
+            title: "Done. You're all in now.",
+            body: '',
+            data: { type: 'onboarding', step: 'commitment_completed' },
+            sound: 'default',
+          })
+        } catch (presentError) {
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: "Done. You're all in now.",
+                body: '',
+                data: { type: 'onboarding', step: 'commitment_completed' },
+                sound: 'default',
+              },
+              trigger: null,
+            })
+          } catch (scheduleError) {
+            // Silently fail
+          }
+        }
+      }
+    } catch (error) {
+      // Silently fail - don't block user flow
+    }
+    
+    // Show success animation with bubble up effect
+    commitButtonScale.value = withSequence(
+      withSpring(1.1, { damping: 8, stiffness: 200 }), // Bubble up
+      withSpring(1, { damping: 12, stiffness: 150 }) // Settle back
+    )
     successOpacity.value = withSpring(1, { duration: 800 })
     
     // Auto-proceed after success animation
@@ -89,10 +151,30 @@ export function CommitmentScreen({
     }, 2000)
   }
 
+  const triggerHapticFeedback = () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    } catch (error) {
+      // Fallback to vibration if haptics fail
+      if (Platform.OS === 'android') {
+        Vibration.vibrate(50)
+      }
+    }
+  }
+
   const handlePressIn = () => {
     if (isCommitted) return
     
-    commitButtonScale.value = withSpring(0.95)
+    // Haptic feedback on press
+    triggerHapticFeedback()
+    
+    // Bubble up animation - scale down slightly then spring back up
+    commitButtonScale.value = withSequence(
+      withSpring(0.92, { damping: 15, stiffness: 300 }), // Press down
+      withSpring(1.05, { damping: 10, stiffness: 200 }) // Bubble up
+    )
+    
+    // Progress animation
     holdProgress.value = withTiming(1, { 
       duration: 2000,
       easing: Easing.out(Easing.quad)
@@ -101,12 +183,38 @@ export function CommitmentScreen({
         runOnJS(handleCommitmentComplete)()
       }
     })
+    
+    // Additional haptic feedback at 50% progress
+    if (progressHapticTimeoutRef.current) {
+      clearTimeout(progressHapticTimeoutRef.current)
+    }
+    progressHapticTimeoutRef.current = setTimeout(() => {
+      if (!isCommitted) {
+        try {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        } catch (error) {
+          if (Platform.OS === 'android') {
+            Vibration.vibrate(30)
+          }
+        }
+      }
+    }, 1000)
   }
 
   const handlePressOut = () => {
     if (isCommitted) return
     
-    commitButtonScale.value = withSpring(1)
+    // Clear haptic timeout if user releases early
+    if (progressHapticTimeoutRef.current) {
+      clearTimeout(progressHapticTimeoutRef.current)
+      progressHapticTimeoutRef.current = null
+    }
+    
+    // Spring back to normal with bounce
+    commitButtonScale.value = withSpring(1, { 
+      damping: 12, 
+      stiffness: 200 
+    })
     holdProgress.value = withTiming(0, { duration: 300 })
   }
 

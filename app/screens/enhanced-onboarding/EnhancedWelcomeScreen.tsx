@@ -16,6 +16,7 @@ import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
 import { useAuth } from '@/context/AuthContext'
+import * as Notifications from 'expo-notifications'
 
 export function EnhancedWelcomeScreen({
   onNext,
@@ -34,6 +35,43 @@ export function EnhancedWelcomeScreen({
     } catch (error) {
       console.error('Guest login error:', error)
     }
+  }
+
+  const handleStart = async () => {
+    // Check if notification permission is already granted (requested at app start)
+    // If not granted, we'll just skip sending notification (permission was already requested)
+    try {
+      const { status } = await Notifications.getPermissionsAsync()
+      if (status === 'granted') {
+        try {
+          await Notifications.presentNotificationAsync({
+            title: "Let's get to know you.",
+            body: '',
+            data: { type: 'onboarding', step: 'welcome_completed' },
+            sound: 'default',
+          })
+        } catch (presentError) {
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: "Let's get to know you.",
+                body: '',
+                data: { type: 'onboarding', step: 'welcome_completed' },
+                sound: 'default',
+              },
+              trigger: null,
+            })
+          } catch (scheduleError) {
+            // Silently fail
+          }
+        }
+      }
+    } catch (error) {
+      // Silently fail - don't block user flow
+    }
+    
+    // Proceed to next step
+    onNext()
   }
   
   // Animation values
@@ -214,7 +252,7 @@ export function EnhancedWelcomeScreen({
           <Button
             text="Start My Journey"
             preset="filled"
-            onPress={onNext}
+            onPress={handleStart}
             style={[
               $primaryButton, 
               { 
