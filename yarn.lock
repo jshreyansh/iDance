@@ -4754,6 +4754,11 @@ expect@^29.0.0, expect@^29.7.0:
     jest-message-util "^29.7.0"
     jest-util "^29.7.0"
 
+expo-apple-authentication@~7.2.4:
+  version "7.2.4"
+  resolved "https://registry.npmjs.org/expo-apple-authentication/-/expo-apple-authentication-7.2.4.tgz"
+  integrity sha512-T2agaLLPT4Ax97FeXImB7BCCEzEJ0gB+ZwlFa/FXBtbp6WFKcGRlTVKiX2YPYLZzN5QjXcmQ9HHJ17jRthNHMg==
+
 expo-application@~6.1.4, expo-application@~6.1.5:
   version "6.1.5"
   resolved "https://registry.npmjs.org/expo-application/-/expo-application-6.1.5.tgz"
@@ -4968,7 +4973,7 @@ expo-modules-core@2.5.0:
   dependencies:
     invariant "^2.2.4"
 
-expo-notifications@~0.31.4:
+expo-notifications@^0.31.4:
   version "0.31.4"
   resolved "https://registry.npmjs.org/expo-notifications/-/expo-notifications-0.31.4.tgz"
   integrity sha512-NnGKIFGpgZU66qfiFUyjEBYsS77VahURpSSeWEOLt+P1zOaUFlgx2XqS+dxH3/Bn1Vm7TMj04qKsK5KvzR/8Lw==
