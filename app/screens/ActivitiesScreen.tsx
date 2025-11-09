@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions, FlatList, Dimensions, Modal, StyleSheet, Alert, TouchableWithoutFeedback } from 'react-native'
+import { View, ActivityIndicator, Animated, LayoutAnimation, Platform, TextStyle, ViewStyle, useColorScheme, ScrollView, RefreshControl, useWindowDimensions, FlatList, Dimensions, Modal, StyleSheet, Alert, TouchableWithoutFeedback, Linking } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
@@ -25,10 +25,12 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { TouchableOpacity } from 'react-native'
 import { VideoPlayer } from '@/components/VideoPlayer.native'
-import { ResizeMode } from 'expo-av'
+import { ResizeMode, Video, AVPlaybackStatus } from 'expo-av'
 import { VideoDimensions } from '@/utils/videoHelpers'
+import { AutoCutJobResponse, listAutoCutJobs } from '@/infra/api/endpoints/autocut.api'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
+const AUTO_CUT_PAGE_SIZE = 20
 
 // Helper function to get optimal modal size based on video dimensions (copied from FeedCard)
 const getVideoModalStyle = (videoDimensions?: VideoDimensions) => {
@@ -86,7 +88,7 @@ const getVideoModalStyle = (videoDimensions?: VideoDimensions) => {
 export const ActivitiesScreen = () => {
   const windowDimensions = useWindowDimensions()
   const isDesktop = windowDimensions.width >= 1024
-  const [tab, setTab] = useState(0) // 0: Progress, 1: Activities
+  const [tab, setTab] = useState(0) // 0: Progress, 1: Activities, 2: AutoCut
   const [userData, setUserData] = useState<any | null>(null)
   const [userStats, setUserStats] = useState<any | null>(null)
   const [statsError, setStatsError] = useState<string | null>(null)
@@ -110,6 +112,13 @@ export const ActivitiesScreen = () => {
   const [followModalLoading, setFollowModalLoading] = useState(false)
   const [followModalError, setFollowModalError] = useState<string | null>(null)
   const [followUsers, setFollowUsers] = useState<any[]>([])
+  const [autoCutJobs, setAutoCutJobs] = useState<AutoCutJobResponse[]>([])
+  const [autoCutLoading, setAutoCutLoading] = useState(false)
+  const [autoCutLoadingMore, setAutoCutLoadingMore] = useState(false)
+  const [autoCutRefreshing, setAutoCutRefreshing] = useState(false)
+  const [autoCutError, setAutoCutError] = useState<string | null>(null)
+  const [autoCutHasMore, setAutoCutHasMore] = useState(true)
+  const [autoCutLoaded, setAutoCutLoaded] = useState(false)
   const sheetTranslateY = useRef(new Animated.Value(0)).current
   const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.8 // cap at 4/5 of screen height
   const CLOSE_THRESHOLD = 100
@@ -311,6 +320,13 @@ export const ActivitiesScreen = () => {
     loadSectionHistory('session', 1, true)
   }, [tab, loadSectionHistory])
 
+  useEffect(() => {
+    if (tab !== 2) return
+    if (!autoCutLoaded) {
+      loadAutoCutJobs()
+    }
+  }, [tab, autoCutLoaded, loadAutoCutJobs])
+
   // Load more activities for current section
   const loadMoreActivities = useCallback(async () => {
     if (!hasMore || historyLoading) return
@@ -391,6 +407,159 @@ export const ActivitiesScreen = () => {
     setSelectedActivityType(sectionType)
     loadSectionHistory(sectionType, 1, true)
   }, [loadSectionHistory])
+
+  const openVideoModalByUrl = useCallback((videoUrl: string) => {
+    if (!videoUrl) return
+    if (Platform.OS === 'web') {
+      window.open(videoUrl, '_blank')
+      return
+    }
+
+    setSelectedVideo({ videoUrl })
+    setShowVideo(true)
+    setModalVideoError(false)
+    setModalVideoLoading(true)
+    setPaused(false)
+    setMuted(false)
+  }, [])
+
+  const openExternalLink = useCallback(async (url: string, fallbackTitle: string) => {
+    if (!url) return
+    if (Platform.OS === 'web') {
+      window.open(url, '_blank')
+      return
+    }
+
+    try {
+      const supported = await Linking.canOpenURL(url)
+      if (supported) {
+        await Linking.openURL(url)
+      } else {
+        Alert.alert(fallbackTitle, 'Copy this link:\n' + url)
+      }
+    } catch {
+      Alert.alert(fallbackTitle, 'Copy this link:\n' + url)
+    }
+  }, [])
+
+  const renderPreviewTile = useCallback(
+    ({
+      label,
+      url,
+    }: {
+      label: string
+      url?: string | null
+    }) => {
+      const hasVideo = !!url
+      return (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => hasVideo && openVideoModalByUrl(url!)}
+          disabled={!hasVideo}
+          style={{
+            flex: 1,
+            borderRadius: 16,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: theme.colors.separator,
+            backgroundColor: theme.colors.background,
+          }}
+        >
+          <View style={{ aspectRatio: 16 / 9, backgroundColor: theme.colors.palette.neutral800 + '15' }}>
+            {hasVideo ? (
+              <Video
+                source={{ uri: url! }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay={false}
+                isLooping={false}
+                isMuted
+              />
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <MaterialIcons name="video-library" size={28} color={theme.colors.textDim} />
+                <Text style={{ color: theme.colors.textDim, fontSize: 12 }}>Preview unavailable</Text>
+              </View>
+            )}
+            <View
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: theme.colors.background + 'CC',
+              }}
+            >
+              <Text style={{ color: theme.colors.text, fontSize: 11, fontWeight: '600' }}>{label}</Text>
+            </View>
+            {hasVideo && (
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 8,
+                  right: 8,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: theme.colors.overlay50,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <MaterialIcons name="play-arrow" size={20} color="#fff" />
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      )
+    },
+    [openVideoModalByUrl, theme.colors.background, theme.colors.overlay50, theme.colors.palette.neutral800, theme.colors.separator, theme.colors.text, theme.colors.textDim]
+  )
+
+  const loadAutoCutJobs = useCallback(async ({ refresh = false }: { refresh?: boolean } = {}) => {
+    if (autoCutLoading || autoCutLoadingMore || autoCutRefreshing) {
+      if (!refresh) return
+    }
+
+    const skip = refresh ? 0 : autoCutJobs.length
+
+    try {
+      if (refresh) {
+        setAutoCutRefreshing(true)
+      } else if (skip === 0) {
+        setAutoCutLoading(true)
+      } else {
+        setAutoCutLoadingMore(true)
+      }
+
+      setAutoCutError(null)
+      const response = await listAutoCutJobs({ skip, limit: AUTO_CUT_PAGE_SIZE })
+      const { jobs, total } = response
+
+      setAutoCutJobs(prev => refresh ? jobs : [...prev, ...jobs])
+      const nextCount = skip + jobs.length
+      setAutoCutHasMore(nextCount < total)
+      setAutoCutLoaded(true)
+    } catch (err: any) {
+      console.error('Failed to load AutoCut jobs:', err)
+      setAutoCutError(err?.message || 'Failed to load AutoCut history')
+    } finally {
+      setAutoCutLoading(false)
+      setAutoCutLoadingMore(false)
+      setAutoCutRefreshing(false)
+    }
+  }, [autoCutJobs.length, autoCutLoading, autoCutLoadingMore, autoCutRefreshing])
+
+  const loadMoreAutoCutJobs = useCallback(() => {
+    if (!autoCutHasMore || autoCutLoadingMore || autoCutLoading || autoCutRefreshing) return
+    loadAutoCutJobs()
+  }, [autoCutHasMore, autoCutLoadingMore, autoCutLoading, autoCutRefreshing, loadAutoCutJobs])
+
+  const refreshAutoCutJobs = useCallback(async () => {
+    await loadAutoCutJobs({ refresh: true })
+  }, [loadAutoCutJobs])
 
   // Get activities for current section - filter to only show sessions
   const filteredActivities = useMemo(() => {
@@ -564,6 +733,14 @@ export const ActivitiesScreen = () => {
       setRefreshing(false)
     }
   }, [selectedActivityType, loadSectionHistory, loadActivityCounts])
+
+  const onAutoCutRefresh = useCallback(async () => {
+    try {
+      await refreshAutoCutJobs()
+    } catch (err: any) {
+      console.error('Failed to refresh autocut jobs:', err)
+    }
+  }, [refreshAutoCutJobs])
 
   // Navigation to settings
   const navigateToSettings = useCallback(() => {
@@ -763,7 +940,7 @@ export const ActivitiesScreen = () => {
         
         {/* Tabs */}
         <View style={{ paddingTop: 2 }}>
-          <Tabs tabs={["Progress", "Activities"]} current={tab} onTabPress={setTab} />
+          <Tabs tabs={["Progress", "Activities", "AutoCut"]} current={tab} onTabPress={setTab} />
         </View>
 
         {/* Tab Content - Different rendering based on tab */}
@@ -904,7 +1081,7 @@ export const ActivitiesScreen = () => {
             </View> */}
           </View>
           </Animated.ScrollView>
-        ) : (
+        ) : tab === 1 ? (
           // Activities Tab - Using FlatList directly (not in ScrollView)
           <View style={{ flex: 1 }}>
             {/* Sub-tabs removed - directly showing sessions */}
@@ -1025,6 +1202,277 @@ export const ActivitiesScreen = () => {
                 )}
               />
             )}
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <FlatList
+              data={autoCutJobs}
+              keyExtractor={(item, index) => item.task_id ? `${item.task_id}-${index}` : `autocut-${index}`}
+              renderItem={({ item, index }) => {
+                const status = item.status || 'queued'
+                const statusTheme = (() => {
+                  switch (status) {
+                    case 'completed':
+                      return {
+                        label: 'Completed',
+                        text: theme.colors.success,
+                        background: theme.colors.success + '20',
+                        border: theme.colors.success,
+                        icon: 'check-circle',
+                      }
+                    case 'failed':
+                      return {
+                        label: 'Failed',
+                        text: theme.colors.error,
+                        background: theme.colors.errorBackground || theme.colors.error + '15',
+                        border: theme.colors.error,
+                        icon: 'error-outline',
+                      }
+                    case 'processing':
+                      return {
+                        label: 'Processing',
+                        text: theme.colors.tint,
+                        background: theme.colors.tint + '15',
+                        border: theme.colors.tint,
+                        icon: 'auto-awesome-motion',
+                      }
+                    case 'queued':
+                    default:
+                      return {
+                        label: 'Queued',
+                        text: theme.colors.textDim,
+                        background: theme.colors.background,
+                        border: theme.colors.separator,
+                        icon: 'schedule',
+                      }
+                  }
+                })()
+
+                const createdAt = item.created_at ? new Date(item.created_at) : null
+                const completedAt = item.completed_at ? new Date(item.completed_at) : null
+                const updatedAt = item.updated_at ? new Date(item.updated_at) : null
+                const timestampLabel = createdAt
+                  ? completedAt
+                    ? `${createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${completedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : createdAt.toLocaleString()
+                  : null
+                const originalUrl = item.video_url || item.metadata?.original_url
+                const processedUrl = status === 'completed' ? item.result_url : undefined
+                const canViewComparison = !!originalUrl && !!processedUrl
+                const cardTitle =
+                  (item.metadata?.stepName as string) ||
+                  (item.metadata?.title as string) ||
+                  'AutoCut Clip'
+
+                return (
+                  <View
+                    style={{
+                      marginHorizontal: 16,
+                      marginBottom: index === autoCutJobs.length - 1 ? 24 : 16,
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: theme.colors.separator,
+                      backgroundColor: theme.colors.background,
+                      padding: 16,
+                      shadowColor: theme.colors.palette.neutral900,
+                      shadowOpacity: 0.05,
+                      shadowRadius: 6,
+                      shadowOffset: { width: 0, height: 3 },
+                      elevation: 2,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flex: 1, marginRight: 12 }}>
+                        <Text style={{ color: theme.colors.text, fontWeight: '700', fontSize: 16 }} numberOfLines={1}>
+                          {cardTitle}
+                        </Text>
+                        {timestampLabel && (
+                          <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 4 }}>
+                            {timestampLabel}
+                          </Text>
+                        )}
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: statusTheme.border,
+                          backgroundColor: statusTheme.background,
+                        }}
+                      >
+                        <MaterialIcons name={statusTheme.icon as any} size={16} color={statusTheme.text} style={{ marginRight: 6 }} />
+                        <Text style={{ color: statusTheme.text, fontWeight: '600', fontSize: 12 }}>
+                          {statusTheme.label}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+                      {renderPreviewTile({
+                        label: 'Original',
+                        url: originalUrl,
+                      })}
+                      {renderPreviewTile({
+                        label: 'AutoCut',
+                        url: processedUrl,
+                      })}
+                    </View>
+
+                    {status === 'processing' || status === 'queued' ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+                        <ActivityIndicator size="small" color={theme.colors.tint} style={{ marginRight: 8 }} />
+                        <Text style={{ color: theme.colors.textDim }}>
+                          We’ll let you know when the AutoCut version is ready.
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {status === 'failed' && (
+                      <View style={{ marginTop: 16, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.error }}>
+                        <Text style={{ color: theme.colors.error, fontWeight: '600' }}>AutoCut failed</Text>
+                        <Text style={{ color: theme.colors.error, marginTop: 4, fontSize: 12 }}>
+                          {item.message || 'Try re-running this clip from the AutoCut screen.'}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => processedUrl && openExternalLink(processedUrl, 'Download AutoCut')}
+                        disabled={!processedUrl}
+                        style={{
+                          flex: 1,
+                          borderRadius: 12,
+                          paddingVertical: 12,
+                          paddingHorizontal: 16,
+                          borderWidth: 1,
+                          borderColor: processedUrl ? theme.colors.separator : theme.colors.palette.neutral400,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          backgroundColor: theme.colors.background,
+                          opacity: processedUrl ? 1 : 0.6,
+                        }}
+                      >
+                        <MaterialIcons name="file-download" size={18} color={theme.colors.text} />
+                        <Text style={{ color: theme.colors.text, fontWeight: '600' }}>Download</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => originalUrl && openExternalLink(originalUrl, 'Original upload')}
+                        disabled={!originalUrl}
+                        style={{
+                          flex: 1,
+                          borderRadius: 12,
+                          paddingVertical: 12,
+                          paddingHorizontal: 16,
+                          borderWidth: 1,
+                          borderColor: originalUrl ? theme.colors.separator : theme.colors.palette.neutral400,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          backgroundColor: theme.colors.background,
+                          opacity: originalUrl ? 1 : 0.6,
+                        }}
+                      >
+                        <MaterialIcons name="link" size={18} color={theme.colors.text} />
+                        <Text style={{ color: theme.colors.text, fontWeight: '600' }}>Original</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {!!item.message && status !== 'failed' && (
+                      <Text style={{ color: theme.colors.textDim, fontSize: 12, marginTop: 16 }}>
+                        {item.message}
+                      </Text>
+                    )}
+                    {updatedAt && (
+                      <Text style={{ color: theme.colors.textDim, fontSize: 11, marginTop: 6 }}>
+                        Last updated {updatedAt.toLocaleString()}
+                      </Text>
+                    )}
+                  </View>
+                )
+              }}
+              contentContainerStyle={{
+                paddingTop: 12,
+                paddingBottom: 20,
+              }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={autoCutRefreshing}
+                  onRefresh={onAutoCutRefresh}
+                  colors={[theme.colors.tint]}
+                  tintColor={theme.colors.tint}
+                />
+              }
+              ListHeaderComponent={() => (
+                <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+                  <Text style={{ color: theme.colors.text, fontSize: 18, fontWeight: '700' }}>
+                    AutoCut Jobs
+                  </Text>
+                  <Text style={{ color: theme.colors.textDim, marginTop: 4 }}>
+                    Track every AutoCut you’ve run. Completed clips are ready to play or download.
+                  </Text>
+                  {autoCutError && (
+                    <View
+                      style={{
+                        marginTop: 12,
+                        padding: 12,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: theme.colors.error,
+                      }}
+                    >
+                      <Text style={{ color: theme.colors.error, textAlign: 'center' }}>{autoCutError}</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              ListEmptyComponent={() => (
+                <View style={{ alignItems: 'center', paddingVertical: 80, paddingHorizontal: 32 }}>
+                  {autoCutLoading ? (
+                    <>
+                      <ActivityIndicator size="large" color={theme.colors.tint} />
+                      <Text style={{ color: theme.colors.textDim, marginTop: 16 }}>
+                        Loading AutoCut history…
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <MaterialIcons name="smart-display" size={48} color={theme.colors.textDim} />
+                      <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: 'bold', marginTop: 16 }}>
+                        No AutoCut jobs yet
+                      </Text>
+                      <Text style={{ color: theme.colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 }}>
+                        Run AutoCut on any clip to see it appear here alongside its finished version.
+                      </Text>
+                    </>
+                  )}
+                </View>
+              )}
+              onEndReached={loadMoreAutoCutJobs}
+              onEndReachedThreshold={0.6}
+              ListFooterComponent={() => (
+                <>
+                  {autoCutLoadingMore && (
+                    <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                      <ActivityIndicator size="small" color={theme.colors.tint} />
+                      <Text style={{ color: theme.colors.textDim, marginTop: 8 }}>Loading more clips…</Text>
+                    </View>
+                  )}
+                  {!autoCutHasMore && autoCutJobs.length > 0 && (
+                    <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                      <Text style={{ color: theme.colors.textDim }}>You’ve reached the end</Text>
+                    </View>
+                  )}
+                </>
+              )}
+            />
           </View>
         )}
 
