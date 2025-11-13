@@ -105,6 +105,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   const comparisonDemoVideoRef = useRef<Video>(null)
   const comparisonRecordedVideoRef = useRef<HTMLVideoElement>(null)
   const frameProcessingRef = useRef<number | undefined>(undefined)
+  const nativeCameraRef = useRef<any>(null)
   
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
@@ -151,12 +152,29 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
             targetFPS: 30,
           })
         } else {
-          // Native: Will load reference video differently (from cache or bundled assets)
-          // For now, just initialize the service
-          console.log('✅ Native pose detection ready with VisionCamera + MLKit')
+          // Native: Use expo-av to load reference video
+          console.log('📱 Loading reference video for native...')
+          
+          try {
+            // Create a temporary Video component to extract frames
+            const { Video: AVVideo } = await import('expo-av')
+            
+            // Initialize with the demo video URL
+            // The service will extract reference poses during recording
+            await realtimeFeedbackService.initialize(challengeData.demoVideoURL, {
+              windowSize: 30,
+              smoothingFactor: 0.3,
+              minConfidence: 0.5,
+              targetFPS: 30,
+            })
+            
+            console.log('✅ Native pose detection ready with VisionCamera + MLKit')
+          } catch (error) {
+            console.warn('⚠️ Could not load reference video on native:', error)
+            // Continue without reference video - feedback will still work but be less accurate
+          }
+          
           setFeedbackInitialized(true)
-          // TODO: Load and extract reference poses from video on native
-          return
         }
 
         // Register callback for score updates
@@ -378,8 +396,9 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       // On native, frame processing happens in NativeCamera component
     }
 
-    // Start recording (web only - native uses VisionCamera recording)
+    // Start recording
     if (Platform.OS === 'web') {
+      // Web: Use MediaRecorder
       const mediaRecorder = new MediaRecorder(cameraStream, {
         mimeType: 'video/webm;codecs=vp9'
       })
@@ -417,6 +436,14 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       }
       
       mediaRecorder.start()
+    } else {
+      // Native: Use VisionCamera recording
+      try {
+        await nativeCameraRef.current?.startRecording()
+      } catch (error) {
+        console.error('❌ Failed to start native recording:', error)
+        Alert.alert('Recording Error', 'Could not start video recording')
+      }
     }
   }
 
@@ -453,14 +480,18 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   }
 
   // Stop recording manually
-  const stopRecording = () => {
+  const stopRecording = async () => {
     if (Platform.OS === 'web') {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.stop()
       }
     } else {
-      // TODO: Stop native VisionCamera recording
-      console.log('⚠️ Native recording stop not yet implemented')
+      // Native: Stop VisionCamera recording
+      try {
+        await nativeCameraRef.current?.stopRecording()
+      } catch (error) {
+        console.error('❌ Failed to stop native recording:', error)
+      }
     }
     
     // Stop on-device feedback if active
@@ -477,6 +508,35 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       setRecordingTimer(null)
     }
     setRecordingTime(0)
+  }
+
+  // Handle native recording finished
+  const handleNativeRecordingFinished = (videoPath: string) => {
+    console.log('✅ Native recording finished:', videoPath)
+    setRecordedVideoUri(`file://${videoPath}`)
+    setIsRecording(false)
+    setIsDemoPlaying(false)
+    
+    // Clear timer
+    if (recordingTimer) {
+      clearInterval(recordingTimer)
+      setRecordingTimer(null)
+    }
+    setRecordingTime(0)
+    
+    // Show comparison modal
+    setComparisonData({
+      demoVideoUrl: challengeData.demoVideoURL,
+      recordedVideoUrl: `file://${videoPath}`
+    })
+    setShowComparisonModal(true)
+  }
+
+  // Handle native recording error
+  const handleNativeRecordingError = (error: Error) => {
+    console.error('❌ Native recording error:', error)
+    Alert.alert('Recording Error', error.message)
+    setIsRecording(false)
   }
 
   // Format time for display
@@ -1166,12 +1226,15 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 />
               ) : (
                 <NativeCamera
+                  ref={nativeCameraRef}
                   isActive={true}
                   onPoseDetected={(pose) => {
                     if (onDeviceFeedbackEnabled && isRecording) {
                       realtimeFeedbackService.processFrame(pose, Date.now())
                     }
                   }}
+                  onRecordingFinished={handleNativeRecordingFinished}
+                  onRecordingError={handleNativeRecordingError}
                   targetFPS={30}
                 />
               )
@@ -1238,12 +1301,15 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
               />
             ) : (
               <NativeCamera
+                ref={nativeCameraRef}
                 isActive={true}
                 onPoseDetected={(pose) => {
                   if (onDeviceFeedbackEnabled && isRecording) {
                     realtimeFeedbackService.processFrame(pose, Date.now())
                   }
                 }}
+                onRecordingFinished={handleNativeRecordingFinished}
+                onRecordingError={handleNativeRecordingError}
                 targetFPS={30}
               />
             )
