@@ -33,6 +33,10 @@ class VapiManager implements IVapiManager {
     isReady: false,
   }
 
+  // Voice activity detection
+  private userSpeakingTimeoutRef: NodeJS.Timeout | null = null
+  private lastTranscriptTime: number = 0
+
   // State change callbacks
   private stateChangeCallbacks: Set<(state: VapiState) => void> = new Set()
 
@@ -107,23 +111,60 @@ class VapiManager implements IVapiManager {
 
     // Message/transcript events
     this.vapi.on('message', (message: any) => {
-      console.log('Vapi message:', message)
+      // Only log important messages to reduce noise
+      if (message.type === 'transcript' || message.type === 'user-interrupted') {
+        console.log('Vapi message:', message)
+      }
 
       // Handle transcript or other messages
       if (message.type === 'transcript') {
-        // Show user speaking animation
-        this.updateState({ isUserSpeaking: true })
+        this.lastTranscriptTime = Date.now()
+        
+        // For user transcripts, show speaking state with smart timeout
+        if (message.role === 'user') {
+          // Only update state on FINAL transcripts to avoid flickering
+          // Partial transcripts come in rapidly and cause UI jitter
+          const isFinalTranscript = message.transcriptType === 'final'
+          
+          if (isFinalTranscript) {
+            // Clear any existing timeout
+            if (this.userSpeakingTimeoutRef) {
+              clearTimeout(this.userSpeakingTimeoutRef)
+            }
+            
+            // Show user speaking
+            this.updateState({ isUserSpeaking: true })
 
-        // Add a natural delay before ending user speaking state
-        setTimeout(() => {
-          this.updateState({ isUserSpeaking: false })
-        }, 1000)
+            // Use a longer delay to avoid flickering during natural pauses
+            // This mimics ChatGPT's VAD behavior - waits 2s to ensure user is really done
+            this.userSpeakingTimeoutRef = setTimeout(() => {
+              this.updateState({ isUserSpeaking: false })
+              this.userSpeakingTimeoutRef = null
+            }, 2000) // 2s delay for very patient listening (ChatGPT-style)
+          }
+        }
 
-        // Notify listeners
+        // Notify listeners - but only for FINAL transcripts to avoid spam
+        if (message.transcriptType === 'final') {
+          this.notifyListeners({
+            type: 'transcript',
+            transcript: message.transcript || message.text || '',
+            role: message.role || 'user',
+          })
+        }
+      }
+      
+      // Handle interruption events
+      if (message.type === 'user-interrupted') {
+        // User interrupted AI - immediately stop showing AI as speaking
+        this.updateState({ isAssistantSpeaking: false })
+      }
+      
+      // Handle volume level events if available (for better VAD visualization)
+      if (message.type === 'volume-level') {
         this.notifyListeners({
-          type: 'transcript',
-          transcript: message.transcript || message.text || '',
-          role: message.role || 'user',
+          type: 'volume-level',
+          volume: message.volume || 0,
         })
       }
     })
@@ -332,6 +373,9 @@ class VapiManager implements IVapiManager {
   cleanup() {
     if (this.appStateSubscription) {
       this.appStateSubscription.remove()
+    }
+    if (this.userSpeakingTimeoutRef) {
+      clearTimeout(this.userSpeakingTimeoutRef)
     }
     this.eventListeners.clear()
     this.stateChangeCallbacks.clear()

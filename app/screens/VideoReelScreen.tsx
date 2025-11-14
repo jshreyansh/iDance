@@ -3,12 +3,15 @@ import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedba
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
 import { getDanceBreakdown, getSessionBreakdown, getBreakdownById } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
+import { useDesktopNavigation } from '@/context/DesktopNavigationContext'
+import { useWindowDimensions } from 'react-native'
 import { Icon } from '@/components/Icon'
 import { Switch } from '@/components/Toggle/Switch'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
@@ -22,6 +25,12 @@ import { StepsListModal } from '@/components/StepsListModal'
 import { PlaybackSpeedModal } from '@/components/PlaybackSpeedModal'
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { GuestSignupModal } from '@/components/GuestSignupModal'
+import { AddContentModal } from '@/components/AddContentModal'
+import { PracticeControls } from '@/components/VideoReel/PracticeControls'
+import { ViewerActionRail } from '@/components/VideoReel/ViewerActionRail'
+import { VoiceVisualizerChip } from '@/components/VideoReel/VoiceVisualizerChip'
+import { VoiceSessionOverlay } from '@/components/VideoReel/VoiceSessionOverlay'
+import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -37,12 +46,24 @@ type ReelItem = {
   breakdown_id?: string  // NEW: Breakdown ID for video_type === "breakdown"
 }
 
+const getTintHighlight = (_tint?: string) => 'rgba(0, 0, 0, 0.25)'
+
 export const VideoReelScreen = () => {
   const { theme } = useAppTheme()
   const navigation = useNavigation()
   const route = useRoute<any>()
   const getLearningPlaygroundScreen = useLearningPlaygroundScreenName()
   const { isGuest } = useGuestAuth()
+  const { width } = useWindowDimensions()
+  const isDesktop = width >= 1024
+  
+  // Try to get desktop navigation, fallback to mobile navigation
+  let desktopNavigation: any = null
+  try {
+    desktopNavigation = useDesktopNavigation()
+  } catch (error) {
+    // Not in desktop context, use mobile navigation
+  }
 
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -50,6 +71,15 @@ export const VideoReelScreen = () => {
   const [pausedByUser, setPausedByUser] = useState(false)
   const [muted, setMuted] = useState(true)
   const [showMuteIcon, setShowMuteIcon] = useState(false)
+  
+  const handleTogglePause = useCallback(() => {
+    setPausedByUser((prev) => !prev)
+  }, [])
+
+  const handleToggleMute = useCallback(() => {
+    setMuted((prev) => !prev)
+  }, [])
+  
   const [likedMap, setLikedMap] = useState<Record<string, boolean>>({})
   const [likeBusy, setLikeBusy] = useState<Record<string, boolean>>({})
   const [likeCountMap, setLikeCountMap] = useState<Record<string, number>>({})
@@ -105,6 +135,16 @@ export const VideoReelScreen = () => {
     }
   }, [fromScreen, navigation])
 
+  // Handle search navigation
+  const handleSearchPress = useCallback(() => {
+    // Navigate to UserSearch screen
+    if (isDesktop && desktopNavigation) {
+      desktopNavigation.navigate('UserSearch')
+    } else {
+      (navigation as any).navigate('UserSearch')
+    }
+  }, [isDesktop, desktopNavigation, navigation])
+
   // Handle guest navigation restrictions
   const handleGuestRestriction = () => {
     if (isGuest) {
@@ -114,6 +154,35 @@ export const VideoReelScreen = () => {
     return false
   }
 
+  // Practice toggle and video controls
+  const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
+  const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
+  const [showSpeedModal, setShowSpeedModal] = useState(false)
+  const [isMirrored, setIsMirrored] = useState(false)
+  const [videoVolume, setVideoVolume] = useState(1.0)
+  const [showFullVoiceOverlay, setShowFullVoiceOverlay] = useState(false)
+  
+  // Enhanced voice assistant with audio ducking
+  const {
+    isCallActive,
+    isConnecting,
+    isUserSpeaking,
+    isAssistantSpeaking,
+    sessionState,
+    toggleVoiceAssistant,
+    stopVoiceAssistant,
+    shouldDuckVideoAudio,
+    duckingLevel,
+  } = usePracticeVoiceAssistant({
+    enabled: practiceOn,
+    paused: pausedByUser,
+    muted,
+    onTogglePause: handleTogglePause,
+    onToggleMute: handleToggleMute,
+    videoVolume,
+    onVideoVolumeChange: setVideoVolume,
+  })
+  
   // Handle back navigation for learn mode - exits learn mode and resets all settings
   const handleBackNavigationForPracticeOn = useCallback(() => {
     setPracticeOn(false)
@@ -124,13 +193,8 @@ export const VideoReelScreen = () => {
     setLoopStartTime(0)
     setLoopEndTime(0)
     setShowSpeedModal(false)
-  }, [])
-
-  // Practice toggle and video controls
-  const [practiceOn, setPracticeOn] = useState(enablePracticeMode || fromScreen === 'LearnDanceFromVideos')
-  const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
-  const [showSpeedModal, setShowSpeedModal] = useState(false)
-  const [isMirrored, setIsMirrored] = useState(false)
+    stopVoiceAssistant()
+  }, [stopVoiceAssistant])
   
   // Video progress and seeking
   const [videoDuration, setVideoDuration] = useState(0)
@@ -142,6 +206,7 @@ export const VideoReelScreen = () => {
   // Recording overlay state
   const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
   const [showGuestModal, setShowGuestModal] = useState(false)
+  const [showAddContentModal, setShowAddContentModal] = useState(false)
   // Practice warmup state
   const warmupAbortRef = useRef<AbortController | null>(null)
   const [isWarmupActive, setIsWarmupActive] = useState(false)
@@ -438,6 +503,8 @@ export const VideoReelScreen = () => {
         setIsLooping(false)
         setIsMirrored(false)
         setShowSpeedModal(false)
+        // Ensure voice assistant is stopped when switching videos
+        stopVoiceAssistant()
         // Reset breakdown data when switching videos
         setBreakdownData(null)
         setShowStepsList(false)
@@ -621,15 +688,16 @@ export const VideoReelScreen = () => {
     index,
   }), [])
 
-  const renderItem = useCallback(({ item, index }: { item: ReelItem; index: number }) => (
-    <ReelCard
+  const renderItem = useCallback(({ item, index }: { item: ReelItem; index: number }) => {
+    return (
+      <ReelCard
       key={item.id}
       item={item}
       isActive={index === currentIndex && !pausedByUser && !showRecordingOverlay}
       showRecordingOverlay={showRecordingOverlay}
       setShowRecordingOverlay={setShowRecordingOverlay}
-      onTogglePause={() => setPausedByUser(v => !v)}
-      onToggleMute={() => setMuted(v => !v)}
+      onTogglePause={handleTogglePause}
+      onToggleMute={handleToggleMute}
       muted={muted}
       showMuteIcon={showMuteIcon}
       onShowMuteIcon={setShowMuteIcon}
@@ -701,6 +769,8 @@ export const VideoReelScreen = () => {
           setLoopStartTime(0)
           setLoopEndTime(0)
           setShowSpeedModal(false)
+          // Stop voice assistant when leaving practice mode
+          stopVoiceAssistant()
         }
       }}
       playbackSpeed={playbackSpeed}
@@ -755,9 +825,18 @@ export const VideoReelScreen = () => {
       updateTrimRange={updateTrimRange}
       isMirrored={isMirrored}
       toggleMirror={toggleMirror}
+      isCallActive={isCallActive}
+      isUserSpeaking={isUserSpeaking}
+      isAssistantSpeaking={isAssistantSpeaking}
+      isConnecting={isConnecting}
+      sessionState={sessionState}
+      toggleVoiceAssistant={toggleVoiceAssistant}
+      shouldDuckVideoAudio={shouldDuckVideoAudio}
+      duckingLevel={duckingLevel}
       videoRefs={videoRefs}
       navigation={navigation}
       profileUserIdFromRoute={userId}
+      triedThisCount={getTriedThisCount(item.id)}
       likeCount={likeCountMap[item.id] ?? 0}
       liked={likedMap[item.id] ?? false}
       breakdownData={breakdownData}
@@ -906,15 +985,16 @@ export const VideoReelScreen = () => {
       }}
       theme={theme}
       fromScreen={fromScreen}
-    />
-  ), [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady])
+      />
+    )
+  }, [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant])
 
-  // Generate random "tried this" count for current video
-  const triedThisCount = useMemo(() => {
-    if (items.length === 0) return 0
-    const currentItem = items[currentIndex]
-    return Math.floor(Math.random() * 100)
-  }, [currentIndex, items])
+  // Generate random "tried this" count for each video (based on item ID for consistency)
+  const getTriedThisCount = useCallback((itemId: string) => {
+    // Use item ID as seed for consistent count per video
+    const hash = itemId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+    return Math.floor((hash % 40) + 1) // Return 1-100
+  }, [])
 
   // Show loading screen while fetching feed OR waiting for first video
   // For user content mode, also check if we have items - if no items, don't show loading
@@ -924,30 +1004,29 @@ export const VideoReelScreen = () => {
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
 
-      {/* Floating "X tried this" Indicator - only show when not loading */}
-      {!practiceOn && fromScreen !== 'LearnDanceFromVideos' && !isLoading && (
-        <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
-          <BlurView
-            intensity={30}
-            tint="light"
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 20,
-              overflow: 'hidden',
-              backgroundColor: 'rgba(0, 0, 0, 0)',
-            }}
-          >
-            <Text style={{
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: '600',
-              letterSpacing: 0.3,
-            }}>
-              {triedThisCount} trying this now
-            </Text>
-          </BlurView>
-        </View>
+      {/* Full Voice Session Overlay - Shows when user taps voice chip for full experience */}
+      {showFullVoiceOverlay && isCallActive && practiceOn && (
+        <VoiceSessionOverlay
+          sessionState={sessionState}
+          isUserSpeaking={isUserSpeaking}
+          isAssistantSpeaking={isAssistantSpeaking}
+          onClose={() => setShowFullVoiceOverlay(false)}
+          theme={theme}
+        />
+      )}
+
+      {/* Voice Visualizer Chip - Compact top indicator when not in full overlay */}
+      {!showFullVoiceOverlay && isCallActive && practiceOn && (
+        <TouchableOpacity
+          onPress={() => setShowFullVoiceOverlay(true)}
+          activeOpacity={0.8}
+        >
+          <VoiceVisualizerChip
+            isUserSpeaking={isUserSpeaking}
+            isAssistantSpeaking={isAssistantSpeaking}
+            theme={theme}
+          />
+        </TouchableOpacity>
       )}
 
       {/* Floating Back Button - only show when not loading */}
@@ -976,6 +1055,78 @@ export const VideoReelScreen = () => {
               size={24}
               color="#fff"
             />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Floating Search and Add Buttons - top right with blur effect */}
+      {!isLoading && !practiceOn && (
+        <View style={{ position: 'absolute', top: 96, right: 22, zIndex: 10, alignItems: 'flex-end' }}>
+          {/* Search Button */}
+          <TouchableOpacity
+            onPress={handleSearchPress}
+            activeOpacity={0.8}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              overflow: 'hidden',
+              marginBottom: 12,
+            }}
+          >
+            <BlurView
+              intensity={80}
+              tint="dark"
+              style={{
+                width: '100%',
+                height: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              }}
+            >
+              <MaterialIcons
+                name="search"
+                size={24}
+                color="#fff"
+              />
+            </BlurView>
+          </TouchableOpacity>
+
+          {/* Add Button */}
+          <TouchableOpacity
+            onPress={() => {
+              if (isGuest) {
+                setShowGuestModal(true)
+              } else {
+                setShowAddContentModal(true)
+              }
+            }}
+            activeOpacity={0.8}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              overflow: 'hidden',
+            }}
+          >
+            <BlurView
+              intensity={80}
+              tint="dark"
+              style={{
+                width: '100%',
+                height: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+              }}
+            >
+              <MaterialIcons
+                name="add"
+                size={24}
+                color="#fff"
+              />
+            </BlurView>
           </TouchableOpacity>
         </View>
       )}
@@ -1106,13 +1257,70 @@ export const VideoReelScreen = () => {
       >
         <ActivityIndicator size="large" color={theme.colors.tint} />
       </Animated.View>
+
+      {/* Guest Signup Modal */}
+      <GuestSignupModal
+        visible={showGuestModal}
+        onClose={() => setShowGuestModal(false)}
+        message="Sign up or log in to add content!"
+      />
+
+      {/* Add Content Modal */}
+      <AddContentModal
+        visible={showAddContentModal}
+        onClose={() => setShowAddContentModal(false)}
+        onVideoPress={() => {
+          if (handleGuestRestriction()) return
+          ;(navigation as any).navigate('AdminPost')
+        }}
+        onLinkPress={() => {
+          if (handleGuestRestriction()) return
+          ;(navigation as any).navigate('LearnFromLink')
+        }}
+        onAutoCutPress={() => {
+          if (handleGuestRestriction()) return
+          ;(navigation as any).navigate('AutoCut')
+        }}
+        onRhythmSensePress={() => {
+          if (handleGuestRestriction()) return
+          ;(navigation as any).navigate('RhythmSense')
+        }}
+      />
     </View>
   )
 }
 
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string }) {
+// Voice Visualizer Chip Component - Shows at top when voice AI is active
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
+  const shimmerAnim = useRef(new Animated.Value(0)).current
+  const shimmerHighlight = useMemo(() => getTintHighlight(theme?.colors?.tint), [theme?.colors?.tint])
+  
+  // Shimmer animation effect
+  useEffect(() => {
+    const shimmerAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ])
+    )
+    shimmerAnimation.start()
+    return () => shimmerAnimation.stop()
+  }, [shimmerAnim])
+  
+  const shimmerTranslateX = shimmerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-200, 200],
+  })
   
   // Register this video ref in the parent's videoRefs object
   useEffect(() => {
@@ -1288,7 +1496,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             playInBackground={false}
             playWhenInactive={false}
             ignoreSilentSwitch="ignore"
-            volume={1.0}
+            volume={shouldDuckVideoAudio ? duckingLevel : 1.0}
             onLoad={onVideoLoad}
             onProgress={onVideoProgressWithLoop}
           />
@@ -1347,186 +1555,41 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       {/* Loop Mode Chip - shown when loop mode is enabled */}
       
 
-      {/* Right action rail (raised a bit) - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 180, alignItems: 'center' }}>
-          {/* Sound/Mute Button */}
-          <TouchableOpacity 
-            onPress={onToggleMute}
-            activeOpacity={0.8}
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: 'rgba(0, 0, 0, 0)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 20
-            }}
-          >
-            <MaterialIcons 
-              name={muted ? "volume-off" : "volume-up"} 
-              size={24} 
-              color="white" 
-            />
-          </TouchableOpacity>
-          
-          {/* Hide like button when coming from LearnDanceFromVideos */}
-          {fromScreen !== 'LearnDanceFromVideos' && (
-            <>
-              <TouchableOpacity onPress={onLike as any} activeOpacity={0.8}>
-                <MaterialIcons 
-                  name={liked ? "favorite" : "favorite-border"} 
-                  size={26} 
-                  color={liked ? theme.colors.tint : "white"} 
-                />
-              </TouchableOpacity>
-              <Text style={{ color: '#fff', marginTop: 6, fontWeight: '600' }}>{likeCount}</Text>
-            </>
-          )}
-
-          {/* Hamburger - opens actions (hidden when coming from LearnDanceFromVideos) */}
-          {fromScreen !== 'LearnDanceFromVideos' && (
-            <TouchableOpacity 
-              onPress={() => setActionsVisible(true)} 
-              activeOpacity={0.8}
-              style={{ marginTop: 20 }}
-            >
-              <MaterialIcons name="more-vert" size={26} color="white" />
-            </TouchableOpacity>
-          )}
-        </View>
+        <ViewerActionRail
+          muted={muted}
+          onToggleMute={onToggleMute}
+          liked={liked}
+          likeCount={likeCount}
+          onLike={onLike}
+          onOpenActions={() => setActionsVisible(true)}
+          showEngagement={fromScreen !== 'LearnDanceFromVideos'}
+          theme={theme}
+        />
       )}
 
       {/* Practice mode controls - shown when practice toggle is on */}
       {practiceOn && (
-        <View style={{ position: 'absolute', right: 20, bottom: 380, alignItems: 'center' }}>
-          {/* Sound/Mute button */}
-          <TouchableOpacity
-            onPress={onToggleMute}
-            activeOpacity={0.8}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 16
-            }}
-          >
-            <MaterialIcons
-              name={muted ? "volume-off" : "volume-up"}
-              size={24}
-              color={muted ? 'rgba(255,255,255,0.8)' : theme.colors.tint}
-            />
-          </TouchableOpacity>
-
-          {/* Mirror button */}
-          <TouchableOpacity
-            onPress={toggleMirror}
-            activeOpacity={0.8}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 16
-            }}
-          >
-            <MaterialIcons
-              name="flip"
-              size={24}
-              color={isMirrored ? theme.colors.tint : 'rgba(255,255,255,0.8)'}
-            />
-          </TouchableOpacity>
-
-          {/* Trim button */}
-          <TouchableOpacity
-            onPress={toggleTrimMode}
-            activeOpacity={0.8}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 16
-            }}
-          >
-            <MaterialIcons
-              name="content-cut"
-              size={24}
-              color={showTrimMode ? theme.colors.tint : 'rgba(255,255,255,0.8)'}
-            />
-          </TouchableOpacity>
-
-          {/* Speed control button */}
-          <TouchableOpacity
-            onPress={onToggleSpeedModal}
-            activeOpacity={0.8}
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 16
-            }}
-          >
-            <Text style={{ color: playbackSpeed !== 1.0 ? theme.colors.tint : 'white', fontSize: 12, fontWeight: '600' }}>{playbackSpeed}x</Text>
-          </TouchableOpacity>
-
-          {/* See Steps / Steps List button */}
-          <TouchableOpacity
-            onPress={onBreakdown as any}
-            activeOpacity={0.8}
-            disabled={loadingBreakdown}
-            style={{
-              width: 56,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingVertical: 10,
-              paddingHorizontal: 6,
-              borderRadius: 28,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-            }}
-          >
-            {loadingBreakdown ? (
-              <>
-                <ActivityIndicator size="small" color={theme.colors.tint} />
-                <Text style={{
-                  color: theme.colors.tint,
-                  fontSize: 9,
-                  fontWeight: '600',
-                  marginTop: 2
-                }}>
-                  Loading
-                </Text>
-              </>
-            ) : (
-              <>
-                <MaterialIcons
-                  name="format-list-numbered"
-                  size={20}
-                  color={breakdownData ? theme.colors.tint : "rgba(255,255,255,0.8)"}
-                />
-                <Text style={{
-                  color: breakdownData ? theme.colors.tint : "rgba(255,255,255,0.8)",
-                  fontSize: 9,
-                  fontWeight: '600',
-                  marginTop: 2
-                }}>
-                  Steps
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+        <PracticeControls
+          muted={muted}
+          onToggleMute={onToggleMute}
+          isMirrored={isMirrored}
+          onToggleMirror={toggleMirror}
+          showTrimMode={showTrimMode}
+          onToggleTrimMode={toggleTrimMode}
+          playbackSpeed={playbackSpeed}
+          onToggleSpeedModal={onToggleSpeedModal}
+          onToggleVoiceAssistant={toggleVoiceAssistant}
+          isVoiceActive={isCallActive}
+          isVoiceConnecting={isConnecting}
+          isUserSpeaking={isUserSpeaking}
+          isAssistantSpeaking={isAssistantSpeaking}
+          sessionState={sessionState}
+          onStepsPress={onBreakdown as any}
+          loadingSteps={loadingBreakdown}
+          hasBreakdownData={Boolean(breakdownData)}
+          theme={theme}
+        />
       )}
 
       {/* Practice Mode Video Controls and Progress Bar - Always show when practice mode is on */}
@@ -1760,17 +1823,78 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             activeOpacity={0.9}
             onPress={onPracticeToggle}
             style={{
-              flex: 1,
+              flex: 1.5,
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'space-between',
               paddingVertical: 10,
+              paddingHorizontal: 12,
               borderRadius: 10,
-              backgroundColor: 'rgba(255,255,255,0.8)',
+              backgroundColor: '#FFFFFF',
+              overflow: 'hidden',
             }}
           >
-            <MaterialIcons name="auto-awesome" size={20} color={theme.colors.palette.neutral100} style={{ marginRight: 8 }} />
-            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>Learn</Text>
+            {/* Shimmer overlay */}
+            <Animated.View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                transform: [{ translateX: shimmerTranslateX }],
+              }}
+              pointerEvents="none"
+            >
+              <LinearGradient
+                colors={['transparent', shimmerHighlight, 'transparent']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  width: 200,
+                  height: '100%',
+                }}
+              />
+            </Animated.View>
+            
+            {/* Left side: LIVE badge and viewer count */}
+            {fromScreen !== 'LearnDanceFromVideos' ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: '#E1002D',
+                  }}
+                />
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <MaterialIcons name="visibility" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>
+                    {triedThisCount}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View />
+            )}
+            
+            {/* Right side: Learn with AI text and icon */}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+             
+              <Text style={{ color: '#111111', fontWeight: '800' }}>Learn  </Text>
+              <MaterialIcons name="auto-awesome" size={16} color="#111111" style={{ marginRight: 6 }} />
+            </View>
           </TouchableOpacity>
 
           {/* Spacer */}
@@ -1791,16 +1915,17 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               alignItems: 'center',
               justifyContent: 'center',
               paddingVertical: 10,
+              paddingHorizontal: 16,
               borderRadius: 10,
-              backgroundColor: 'rgba(0,0,0,0.7)',
+              backgroundColor: 'rgba(0, 0, 0, 0.75)',
               flexDirection: 'row',
               gap: 8,
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.1)',
+              borderColor: 'rgba(0,0,0,0.4)',
             }}
           >
-            <MaterialIcons name="videocam" size={20} color='white' />
-            <Text style={{ color: 'white', fontWeight: '800' }}>Dance</Text>
+            <MaterialIcons name="videocam" size={20} color='#FFFFFF' />
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Dance</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -1822,13 +1947,15 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               justifyContent: 'center',
               paddingVertical: 14,
               borderRadius: 12,
-              backgroundColor: 'rgba(255,255,255,0.8)',
+              backgroundColor: '#FFFFFF',
               flexDirection: 'row',
               gap: 8,
+              borderWidth: 1,
+              borderColor: 'rgba(0,0,0,0.08)',
             }}
           >
-            <MaterialIcons name="videocam" size={20} color={theme.colors.palette.neutral100} />
-            <Text style={{ color: theme.colors.palette.neutral100, fontWeight: '800' }}>
+            <MaterialIcons name="videocam" size={20} color='#111111' />
+            <Text style={{ color: '#111111', fontWeight: '800' }}>
               {showTrimMode ? 'Record & Compare' : 'Dance'}
             </Text>
           </TouchableOpacity>
@@ -1902,12 +2029,6 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         userName={item.user?.name}
       />
 
-      {/* Guest Signup Modal */}
-      <GuestSignupModal
-        visible={showGuestModal}
-        onClose={() => setShowGuestModal(false)}
-        message="Sign up or log in to record and practice dance!"
-      />
     </View>
   )
 }

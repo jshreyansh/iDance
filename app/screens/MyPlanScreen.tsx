@@ -1,10 +1,9 @@
-import React, { useEffect, useState, useRef } from 'react'
-import { View, ScrollView, ActivityIndicator, StyleSheet, TouchableOpacity, Modal, Alert } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { View, ScrollView, ActivityIndicator, StyleSheet, TouchableOpacity, Alert, Linking, Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Text } from '@/components/Text'
-import { Button } from '@/components/Button'
 import { useAppTheme } from '@/theme/context'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { getCurrentUser } from '@/infra/api/endpoints/user.api'
@@ -36,7 +35,6 @@ export const MyPlanScreen: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [onboardingData, setOnboardingData] = useState<UserOnboardingData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [showPlanDrawer, setShowPlanDrawer] = useState(false)
 
   // Refresh data when screen comes into focus (e.g., after completing onboarding)
   useFocusEffect(
@@ -97,67 +95,83 @@ export const MyPlanScreen: React.FC = () => {
 
   // Calculate which onboarding step to resume from
   const getResumeStep = (data: UserOnboardingData): number => {
-    // Step 0: Welcome (skip - user is already authenticated)
-    // Step 1: Goals
     if (!data.goals?.length) return 1
-    // Step 2: Social Proof (always show, but can skip)
-    // Step 3: Obstacles
     if (!data.obstacles?.length) return 3
-    // Step 4: Comfort Level
     if (!data.comfortLevel) return 4
-    // Step 5: Music Genre
     if (!data.musicPreferences?.length) return 5
-    // Step 6: Time Commitment
     if (!data.timeCommitment) return 6
-    // Step 7: Commitment
-    // Step 8: Loading
-    // Step 9: Day1Plan
-    // If all required fields are present, start from Commitment (step 7)
     return 7
   }
 
-  const showBetaAccessAlert = () => {
+  const openWhatsApp = () => {
+    const message = "Hey Dance Buddy user here. Looking to get my personalized dance plan ?"
+    const encodedMessage = encodeURIComponent(message)
+    const whatsappUrl = Platform.OS === 'web' 
+      ? `https://wa.me/14259519883?text=${encodedMessage}`
+      : `whatsapp://send?phone=14259519883&text=${encodedMessage}`
+    
+    Linking.openURL(whatsappUrl).catch((err) => {
+      console.error('Error opening WhatsApp:', err)
+      Alert.alert(
+        'WhatsApp not available',
+        'Please install WhatsApp or contact us at +1 (425) 951-9883'
+      )
+    })
+  }
+
+  const openMessages = () => {
+    const message = "Hey Dance Buddy user here. Looking to get my personalized dance plan ?"
+    const encodedMessage = encodeURIComponent(message)
+    const phoneNumber = '14259519883'
+    
+    // Use sms: URL scheme for Messages/SMS
+    const smsUrl = Platform.OS === 'ios'
+      ? `sms:${phoneNumber}&body=${encodedMessage}`
+      : `sms:${phoneNumber}?body=${encodedMessage}`
+    
+    Linking.openURL(smsUrl).catch((err) => {
+      console.error('Error opening Messages:', err)
+      Alert.alert(
+        'Messages not available',
+        'Please contact us at +1 (425) 951-9883'
+      )
+    })
+  }
+
+  const handleSubscriptionPayment = () => {
     Alert.alert(
-      'Available to beta users only',
-      '(Bonus: continue your 7-day streak to unlock)',
+      'Creator Subscription',
+      'Subscribe for $5/month to unlock all dance styles and premium content.',
       [
         {
-          text: 'Got it',
-          style: 'default',
+          text: 'Cancel',
+          style: 'cancel'
         },
+        {
+          text: 'Subscribe',
+          onPress: () => {
+            Alert.alert(
+              'Payment',
+              'Payment integration coming soon. Please contact us on WhatsApp for now.',
+              [
+                {
+                  text: 'OK',
+                  onPress: openWhatsApp
+                }
+              ]
+            )
+          }
+        }
       ]
     )
   }
 
-  const handleSeeMyPlan = () => {
-    if (!isOnboardingComplete()) {
-      // Show modal prompting to complete onboarding
-      Alert.alert(
-        'Complete Your Profile',
-        'To see your personalized plan, please complete your onboarding information.',
-        [
-          {
-            text: 'Cancel',
-            style: 'cancel'
-          },
-          {
-            text: 'Complete Now',
-            onPress: () => {
-              if (onboardingData) {
-                const resumeStep = getResumeStep(onboardingData)
-                ;(navigation as any).navigate('CompleteOnboarding', {
-                  resumeStep,
-                  returnTo: 'MyPlan'
-                })
-              }
-            }
-          }
-        ]
-      )
-    } else {
-      // Show plan drawer as normal
-      setShowPlanDrawer(true)
-    }
+  const handlePersonalizeJourney = () => {
+    (navigation as any).navigate('PersonalizeJourney')
+  }
+
+  const handleDanceLibrary = () => {
+    (navigation as any).navigate('DanceLibraryPro')
   }
 
   if (loading) {
@@ -199,284 +213,95 @@ export const MyPlanScreen: React.FC = () => {
       {/* Scrollable Content */}
       <ScrollView 
         style={styles.scrollView}
-        contentContainerStyle={[themed($scrollContent), { paddingTop: insets.top }]}
+        contentContainerStyle={[themed($scrollContent), { paddingTop: insets.top + 20 }]}
         showsVerticalScrollIndicator={true}
         bounces={true}
       >
         {/* Header Section */}
         <View style={themed($headerSection)}>
-          <Text text="Personalized Dance Journey" style={themed($headerTitle)} />
+          <View style={themed($proBadge)}>
+            <MaterialIcons name="workspace-premium" size={20} color={theme.colors.tint} />
+            <Text text="PRO" style={themed($proBadgeText)} />
+          </View>
+     
         </View>
 
-        {/* Comfort Level & Time Commitment Section */}
-        {(onboardingData.comfortLevel || onboardingData.timeCommitment) && (
-          <View style={themed($targetsShowcase)}>
+        {/* Premium CTA Section - Moved to top */}
+        <View style={themed($premiumCTASection)}>
+          <LinearGradient
+            colors={[theme.colors.tint + '30', theme.colors.tint + '15']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={themed($premiumCTACard)}
+          >
+            <MaterialIcons name="workspace-premium" size={40} color={theme.colors.tint} />
+            <Text text="Unlock Premium Features" style={themed($premiumCTATitle)} />
+            <Text text="Subscribe for $5/month or contact us for free access" style={themed($premiumCTADescription)} />
+            <TouchableOpacity
+              onPress={handleSubscriptionPayment}
+              activeOpacity={0.9}
+              style={themed($premiumCTAButton)}
+            >
+              <Text text="Get Premium Access" style={themed($premiumCTAButtonText)} />
+            </TouchableOpacity>
+          </LinearGradient>
+        </View>
+
+        {/* Feature Cards */}
+        <View style={themed($featureCardsContainer)}>
+          {/* Personalize Dance Journey Card */}
+          <TouchableOpacity
+            onPress={handlePersonalizeJourney}
+            activeOpacity={0.9}
+            style={themed($featureCard)}
+          >
             <LinearGradient
-              colors={[theme.colors.tint + '40', theme.colors.tint + '20']}
+              colors={[theme.colors.tint + '20', theme.colors.tint + '10']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.gradientCard}
             >
-              {/* <Text text="Your Profile" style={themed($showcaseTitle)} /> */}
-              <View style={themed($showcaseGrid)}>
-                {onboardingData.comfortLevel && (
-                  <View style={themed($showcaseItem)}>
-                    <View style={themed($showcaseIconContainer)}>
-                      <MaterialIcons name="speed" size={32} color={theme.colors.tint} />
-                    </View>
-                    <Text 
-                      text={onboardingData.comfortLevel.replace(/_/g, ' ')} 
-                      style={themed($showcaseValue)} 
-                      numberOfLines={2}
-                    />
-                    <Text text="Dance Level" style={themed($showcaseLabel)} />
-                  </View>
-                )}
-                {onboardingData.timeCommitment && (
-                  <View style={themed($showcaseItem)}>
-                    <View style={themed($showcaseIconContainer)}>
-                      <MaterialIcons name="schedule" size={32} color={theme.colors.tint} />
-                    </View>
-                    <Text 
-                      text={`${onboardingData.timeCommitment.replace(/_/g, ' ').replace('min', '').replace('_plus', '+')} min/day`} 
-                      style={themed($showcaseValue)} 
-                      numberOfLines={1}
-                    />
-                    <Text text="Time Commitment" style={themed($showcaseLabel)} />
-                  </View>
-                )}
+              <View style={themed($featureCardHeader)}>
+                <View style={themed($featureIconContainer)}>
+                  <MaterialIcons name="auto-awesome" size={32} color={theme.colors.tint} />
+                </View>
+                <Text text="Personalize Dance Journey" style={themed($featureCardTitle)} />
+              </View>
+              <Text text="Get your customized dance plan based on your goals, preferences, and skill level" style={themed($featureCardDescription)} />
+              <View style={themed($featureCardFooter)}>
+                <Text text="View Plan" style={themed($featureCardAction)} />
+                <MaterialIcons name="arrow-forward" size={20} color={theme.colors.tint} />
               </View>
             </LinearGradient>
-          </View>
-        )}
+          </TouchableOpacity>
 
-        {/* Preferences Section - Styled like screenshot */}
-        <View style={themed($preferencesSection)}>
-
-          {/* Music Preferences */}
-          {onboardingData.musicPreferences && onboardingData.musicPreferences.length > 0 && (
-            <LinearGradient
-              colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.04)']}
-              style={themed($preferenceCard)}
-            >
-              <View style={themed($preferenceHeader)}>
-                <MaterialIcons name="music-note" size={24} color={theme.colors.tint} />
-                <Text text="Preferred Music Style:" style={themed($preferenceLabel)} />
-              </View>
-              <View style={themed($tagsContainer)}>
-                {onboardingData.musicPreferences.slice(0, 3).map((pref, index) => (
-                  <View key={index} style={themed($musicTag)}>
-                    <Text text={pref.replace(/_/g, ' ')} style={themed($musicTagText)} />
-                  </View>
-                ))}
-              </View>
-            </LinearGradient>
-          )}
-
-          {/* Goals */}
-          {onboardingData.goals && onboardingData.goals.length > 0 && (
-            <LinearGradient
-              colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.04)']}
-              style={themed($preferenceCard)}
-            >
-              <View style={themed($preferenceHeader)}>
-                <MaterialIcons name="flag" size={24} color={theme.colors.tint} />
-                <Text text="Target Goals:" style={themed($preferenceLabel)} />
-              </View>
-              <View style={themed($tagsContainer)}>
-                {onboardingData.goals.map((goal, index) => (
-                  <View key={index} style={themed($musicTag)}>
-                    <Text text={goal.replace(/_/g, ' ')} style={themed($musicTagText)} />
-                  </View>
-                ))}
-              </View>
-            </LinearGradient>
-          )}
-
-          {/* Obstacles */}
-          {onboardingData.obstacles && onboardingData.obstacles.length > 0 && (
-            <LinearGradient
-              colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.04)']}
-              style={themed($preferenceCard)}
-            >
-              <View style={themed($preferenceHeader)}>
-                <MaterialIcons name="block" size={24} color={theme.colors.tint} />
-                <Text text="Challenges:" style={themed($preferenceLabel)} />
-              </View>
-              <View style={themed($tagsContainer)}>
-                {onboardingData.obstacles.map((obstacle, index) => (
-                  <View key={index} style={themed($musicTag)}>
-                    <Text text={obstacle.replace(/_/g, ' ')} style={themed($musicTagText)} />
-                  </View>
-                ))}
-              </View>
-            </LinearGradient>
-          )}
-
-          {/* Fitness Track */}
-          {plan?.fitnessTrack && (
-            <View style={themed($statsGrid)}>
-              <LinearGradient
-                colors={[theme.colors.palette.accent500 + '60', theme.colors.palette.accent500 + '30']}
-                style={themed($statCard)}
-              >
-                <MaterialIcons name="fitness-center" size={28} color={theme.colors.text} />
-                <Text text="Fitness Mode" style={themed($statLabel)} />
-              </LinearGradient>
-            </View>
-          )}
-        </View>
-
-        {/* See My Plan Button - At Bottom */}
-        <View style={themed($buttonContainer)}>
+          {/* Dance Library Card */}
           <TouchableOpacity
-            onPress={handleSeeMyPlan}
+            onPress={handleDanceLibrary}
             activeOpacity={0.9}
+            style={themed($featureCard)}
           >
             <LinearGradient
-              colors={[theme.colors.tint, theme.colors.tint + 'DD']}
+              colors={[theme.colors.palette.accent500 + '20', theme.colors.palette.accent500 + '10']}
               start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={themed($planButton)}
+              end={{ x: 1, y: 1 }}
+              style={styles.gradientCard}
             >
-              <Text text="See My Plan" style={themed($planButtonText)} />
-              <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" />
+              <View style={themed($featureCardHeader)}>
+                <View style={themed($featureIconContainer)}>
+                  <MaterialIcons name="library-music" size={32} color={theme.colors.palette.accent500} />
+                </View>
+                <Text text="Dance Library" style={themed($featureCardTitle)} />
+              </View>
+              <Text text="Explore all dance styles, learn choreography, and discover new moves" style={themed($featureCardDescription)} />
+              <View style={themed($featureCardFooter)}>
+                <Text text="Explore Styles" style={themed($featureCardAction)} />
+                <MaterialIcons name="arrow-forward" size={20} color={theme.colors.palette.accent500} />
+              </View>
             </LinearGradient>
           </TouchableOpacity>
         </View>
       </ScrollView>
-
-      {/* Bottom Drawer Modal */}
-      <Modal
-        visible={showPlanDrawer}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowPlanDrawer(false)}
-      >
-        <View style={themed($drawerOverlay)}>
-          <TouchableOpacity 
-            style={themed($drawerBackdrop)} 
-            activeOpacity={1}
-            onPress={() => setShowPlanDrawer(false)}
-          />
-          <View style={[themed($drawerContainer), { paddingBottom: insets.bottom + 20 }]}>
-            {/* Drawer Handle */}
-            <View style={themed($drawerHandle)} />
-            
-            {/* Drawer Header */}
-            <View style={themed($drawerHeader)}>
-              <Text text="Day 1 Plan" style={themed($drawerTitle)} />
-              <TouchableOpacity onPress={() => setShowPlanDrawer(false)}>
-                <MaterialIcons name="close" size={24} color={theme.colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView 
-              style={themed($drawerScroll)}
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Steps to Learn - Locked */}
-              {plan?.stepsToLearn && plan.stepsToLearn.length > 0 && (
-                <TouchableOpacity
-                  style={themed($availableCard)}
-                  onPress={showBetaAccessAlert}
-                  activeOpacity={0.85}
-                >
-                  <LinearGradient
-                    colors={['rgba(255,255,255,0.06)', 'rgba(255,255,255,0.02)']}
-                    style={styles.gradientCard}
-                  >
-                    <View style={themed($availableHeader)}>
-                      <MaterialIcons name="list" size={20} color={theme.colors.tint} />
-                      <Text text="Steps to Learn" style={themed($availableTitle)} />
-                    </View>
-                    <View style={themed($stepList)}>
-                      {plan.stepsToLearn.map((step, index) => (
-                        <View key={index} style={themed($stepListItem)}>
-                          <View style={themed($stepBullet)}>
-                            <Text text={`${index + 1}`} style={themed($stepBulletText)} />
-                          </View>
-                          <Text text={step} style={themed($stepText)} />
-                        </View>
-                      ))}
-                    </View>
-                    {/* <View style={themed($betaBadge)}>
-                      <MaterialIcons name="info" size={16} color={theme.colors.tint} />
-                      <Text text="Tap to preview (Beta)" style={themed($betaBadgeText)} />
-                    </View> */}
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-
-              {plan?.miniChoreo && (
-                <TouchableOpacity
-                  style={themed($availableCard)}
-                  onPress={showBetaAccessAlert}
-                  activeOpacity={0.85}
-                >
-                  <LinearGradient
-                    colors={['rgba(255,255,255,0.06)', 'rgba(255,255,255,0.02)']}
-                    style={styles.gradientCard}
-                  >
-                    <View style={themed($availableHeader)}>
-                      <MaterialIcons name="music-video" size={20} color={theme.colors.tint} />
-                      <Text text="Mini Choreography" style={themed($availableTitle)} />
-                    </View>
-                    <Text text={plan.miniChoreo} style={themed($availableContent)} />
-                    <Text
-                      text="Complete the steps above to unlock the guided choreography video."
-                      style={themed($availableSubtext)}
-                    />
-                    {/* <View style={themed($betaBadge)}>
-                      <MaterialIcons name="info" size={16} color={theme.colors.tint} />
-                      <Text text="Tap to preview (Beta)" style={themed($betaBadgeText)} />
-                    </View> */}
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-
-              {plan?.fitnessTrack && (
-                <TouchableOpacity
-                  style={themed($availableCard)}
-                  onPress={showBetaAccessAlert}
-                  activeOpacity={0.85}
-                >
-                  <LinearGradient
-                    colors={[theme.colors.tint + '30', theme.colors.tint + '15']}
-                    style={styles.gradientCard}
-                  >
-                    <View style={themed($availableHeader)}>
-                      <MaterialIcons name="fitness-center" size={20} color={theme.colors.tint} />
-                      <Text text="Fitness Track" style={themed($availableTitle)} />
-                    </View>
-                    <Text text={plan.fitnessTrack} style={themed($availableContent)} />
-                    <View style={themed($betaBadge)}>
-                      <MaterialIcons name="info" size={16} color={theme.colors.tint} />
-                      <Text text="Tap to preview (Beta)" style={themed($betaBadgeText)} />
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-
-              {/* Unlocked Content - Commented Out */}
-              {/* {plan?.unlockedContent && plan.unlockedContent.length > 0 && (
-                <View style={themed($card)}>
-                  <View style={themed($cardHeader)}>
-                    <MaterialIcons name="lock-open" size={20} color={theme.colors.tint} />
-                    <Text text="Unlocked Content" style={themed($cardTitle)} />
-                  </View>
-                  {plan.unlockedContent.map((content, index) => (
-                    <View key={index} style={themed($listItem)}>
-                      <MaterialIcons name="check" size={18} color={theme.colors.tint} />
-                      <Text text={content} style={themed($listItemText)} />
-                    </View>
-                  ))}
-                </View>
-              )} */}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </View>
   )
 }
@@ -522,16 +347,143 @@ const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.lg,
-  paddingTop: spacing.lg,
+  paddingTop: spacing.xl,
   paddingBottom: spacing.md,
-  
+  alignItems: 'center',
 })
 
-const $headerTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 20,
+const $proBadge: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+  backgroundColor: colors.tint + '20',
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.xs,
+  borderRadius: 20,
+
+})
+
+const $proBadgeText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  fontWeight: '800',
+  color: colors.tint,
+  letterSpacing: 1,
+})
+
+const $headerTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 28,
   fontWeight: 'bold',
   color: colors.text,
   textAlign: 'center',
+  marginBottom: spacing.xs,
+})
+
+const $headerSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 16,
+  color: colors.textDim,
+  textAlign: 'center',
+  marginBottom: spacing.lg,
+})
+
+const $featureCardsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.lg,
+  gap: spacing.md,
+  marginBottom: spacing.lg,
+})
+
+const $featureCard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+  borderRadius: 20,
+  overflow: 'hidden',
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+})
+
+const $featureCardHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.md,
+  marginBottom: spacing.sm,
+})
+
+const $featureIconContainer: ThemedStyle<ViewStyle> = () => ({
+  width: 56,
+  height: 56,
+  borderRadius: 28,
+  backgroundColor: 'rgba(255,255,255,0.1)',
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+const $featureCardTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 20,
+  fontWeight: '700',
+  color: colors.text,
+  flex: 1,
+})
+
+const $featureCardDescription: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 14,
+  color: colors.textDim,
+  lineHeight: 20,
+  marginBottom: spacing.md,
+})
+
+const $featureCardFooter: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+})
+
+const $featureCardAction: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 16,
+  fontWeight: '600',
+  color: colors.tint,
+})
+
+const $premiumCTASection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.lg,
+  marginTop: spacing.md,
+  marginBottom: spacing.lg,
+})
+
+const $premiumCTACard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  borderRadius: 20,
+  padding: spacing.xl,
+  alignItems: 'center',
+  borderWidth: 2,
+  borderColor: 'rgba(255,255,255,0.15)',
+})
+
+const $premiumCTATitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 22,
+  fontWeight: '700',
+  color: colors.text,
+  marginTop: spacing.md,
+  marginBottom: spacing.xs,
+  textAlign: 'center',
+})
+
+const $premiumCTADescription: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 14,
+  color: colors.textDim,
+  textAlign: 'center',
+  marginBottom: spacing.lg,
+})
+
+const $premiumCTAButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.tint,
+  paddingHorizontal: spacing.xl,
+  paddingVertical: spacing.md,
+  borderRadius: 12,
+  minWidth: 200,
+  alignItems: 'center',
+})
+
+const $premiumCTAButtonText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 16,
+  fontWeight: '700',
+  color: '#FFFFFF',
 })
 
 const $targetsShowcase: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -905,6 +857,24 @@ const $betaBadgeText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.tint,
   fontSize: 12,
   fontWeight: '600',
+})
+
+const $exploreStylesSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.lg,
+  marginTop: spacing.xl,
+  marginBottom: spacing.lg,
+})
+
+const $exploreStylesTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 24,
+  fontWeight: 'bold',
+  color: colors.text,
+  marginBottom: spacing.md,
+  textAlign: 'center',
+})
+
+const $danceStyleGrid: ThemedStyle<ViewStyle> = () => ({
+  flex: 0,
 })
 
 // #endregion

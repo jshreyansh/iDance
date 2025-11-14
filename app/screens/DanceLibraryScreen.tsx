@@ -1,11 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { View, Alert, useWindowDimensions, ScrollView, TouchableOpacity, ActivityIndicator, Platform } from 'react-native'
+import { View, useWindowDimensions, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native'
 import { Screen } from '@/components/Screen'
 import { Text } from '@/components/Text'
-import { DanceStyleGrid } from '@/components/DanceLibrary/DanceStyleGrid'
-import { danceStyles } from '@/data/danceStyles'
-import { hipHopDetail } from '@/data/danceStyleDetails'
-import { DanceStyle } from '@/types/danceLibrary.types'
 import { useAppTheme } from '@/theme/context'
 import { useDesktopNavigation } from '@/context/DesktopNavigationContext'
 import { useNavigation } from '@react-navigation/native'
@@ -86,27 +82,6 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
       desktopNavigation.navigate('PublicUserProfile', { userId })
     } else {
       (nav as any).navigate('PublicUserProfile', { userId })
-    }
-  }
-
-  const handleDanceStylePress = (danceStyle: DanceStyle) => {
-    // For now, only Hip Hop has detail page
-    if (danceStyle.id === 'hip-hop') {
-      if (isDesktop && desktopNavigation) {
-        // Use desktop navigation
-        desktopNavigation.navigate('DanceStyleDetail', { danceStyle: hipHopDetail })
-      } else {
-        // Use mobile navigation
-        navigation.navigate('DanceStyleDetail', { danceStyle: hipHopDetail })
-      }
-    } else {
-      Alert.alert(
-        danceStyle.name,
-        `You selected ${danceStyle.name} dance style!\n\n${danceStyle.description}\n\nDifficulty: ${danceStyle.difficulty}\nCategory: ${danceStyle.category}\n\nDetail page coming soon!`,
-        [
-          { text: 'OK', style: 'default' }
-        ]
-      )
     }
   }
 
@@ -275,25 +250,6 @@ export const DanceLibraryScreen: React.FC<DanceLibraryScreenProps> = ({
             <ActivityIndicator size="small" color={colors.tint} />
           </View>
         )}
-        <Text
-            style={{
-              fontSize: isMobile ? 24 : 32,
-              fontWeight: 'bold',
-              color: colors.text,
-              marginBottom: spacing.xs,
-              textAlign: 'center',
-            }}
-          >
-            Explore Styles
-          </Text>
-        {/* Dance Styles Grid */}
-        <DanceStyleGrid
-          danceStyles={danceStyles}
-          onDanceStylePress={handleDanceStylePress}
-          style={{
-            flex: 1,
-          }}
-        />
       </View>
     </Screen>
   )

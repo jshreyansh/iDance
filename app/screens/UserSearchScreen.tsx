@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { View, TextInput, FlatList, ViewStyle, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react-native'
+import { View, TextInput, FlatList, ViewStyle, Text, TouchableOpacity, ActivityIndicator, Platform, Keyboard } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
@@ -58,6 +58,12 @@ export const UserSearchScreen = () => {
   }, [])
 
   useEffect(() => {
+    return () => {
+      Keyboard.dismiss()
+    }
+  }, [])
+
+  useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => doSearch(query, 1, false), 350)
     return () => {
@@ -102,7 +108,13 @@ export const UserSearchScreen = () => {
   return (
     <Screen preset="fixed" style={{ backgroundColor: theme.colors.background }}>
       <View style={{ paddingTop: Platform.OS === 'web' ? 20 : 66, paddingHorizontal: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center' }}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          onPress={() => {
+            Keyboard.dismiss()
+            navigation.goBack()
+          }}
+          activeOpacity={0.7}
+        >
           <Icon icon="back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <TextInput

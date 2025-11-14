@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { View, ViewStyle, ActivityIndicator, Alert, TextStyle, TouchableOpacity, Modal, Platform, ScrollView, ToastAndroid, useWindowDimensions } from 'react-native'
+import { View, ViewStyle, ActivityIndicator, Alert, TextStyle, TouchableOpacity, Modal, Platform, ScrollView, ToastAndroid, useWindowDimensions, Image } from 'react-native'
 import { Screen } from '@/components/Screen'
 import { Header } from '@/components/Header'
 import { Text } from '@/components/Text'
@@ -224,9 +224,19 @@ export const ProfileScreen = () => {
       
       <View style={isDesktop ? $desktopContainer : $mobileContainer}>
         <View style={isDesktop ? $desktopCard : $mobileContent}>
-          <Text preset="heading" style={isDesktop ? $desktopTitle : $mobileTitle}>
-            Edit Profile Information
-          </Text>
+          {/* Profile Picture */}
+          <View style={$profilePictureContainer}>
+            <Image
+              source={{
+                uri: userData?.profile?.avatarUrl || userData?.avatarUrl || 'https://st2.depositphotos.com/16134942/43206/i/450/depositphotos_432069812-stock-photo-silhouette-dancing-man-watercolor-texture.jpg'
+              }}
+              style={[
+                $profilePicture,
+                { borderColor: theme.colors.border }
+              ]}
+              resizeMode="cover"
+            />
+          </View>
           
           <View style={$formContainer}>
             <View style={$field}>
@@ -363,6 +373,7 @@ export const ProfileScreen = () => {
 
 const $container: ViewStyle = {
   flexGrow: 1,
+  paddingBottom: 40,
 }
 
 const $centerContainer: ViewStyle = {
@@ -414,12 +425,25 @@ const $desktopField: ViewStyle = {
 
 // Mobile Layout
 const $mobileContainer: ViewStyle = {
-  flex: 1,
+  width: '100%',
 }
 
 const $mobileContent: ViewStyle = {
   padding: 20,
-  paddingBottom: 20,
+  paddingBottom: 40,
+  width: '100%',
+}
+
+const $profilePictureContainer: ViewStyle = {
+  alignItems: 'center',
+  marginBottom: 24,
+}
+
+const $profilePicture: ViewStyle = {
+  width: 120,
+  height: 120,
+  borderRadius: 60,
+  borderWidth: 3,
 }
 
 const $mobileTitle: TextStyle = {

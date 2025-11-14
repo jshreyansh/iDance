@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { View, ViewStyle, TextStyle, TouchableOpacity } from 'react-native'
 import Animated, { 
   useSharedValue, 
@@ -6,7 +6,8 @@ import Animated, {
   withSpring, 
   withDelay,
   withSequence,
-  interpolate
+  withTiming,
+  interpolate,
 } from 'react-native-reanimated'
 import { BlurView } from 'expo-blur'
 import { MaterialIcons } from '@expo/vector-icons'
@@ -14,9 +15,19 @@ import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
+import { ResizeMode, Video } from 'expo-av'
+const demoVideo = require('../../../assets/onboarding/demo.mp4')
+
+const FEATURE_MESSAGES = [
+  "Space for every dancer",
+  "Learn any dance 10X faster",
+  "Personalised dance learning",
+  "Connect with dancers worldwide",
+  "Earn with dance",
+]
 import { EnhancedOnboardingScreenProps } from '@/types/onboarding.types'
 import { useAuth } from '@/context/AuthContext'
-import * as Notifications from 'expo-notifications'
+// import * as Notifications from 'expo-notifications' // COMMENTED OUT - Notification code causing crashes
 
 export function EnhancedWelcomeScreen({
   onNext,
@@ -25,6 +36,8 @@ export function EnhancedWelcomeScreen({
 }: EnhancedOnboardingScreenProps) {
   const { theme: { colors, spacing } } = useAppTheme()
   const { setAuthToken } = useAuth()
+  const videoRef = useRef<Video>(null)
+  const [isMuted, setIsMuted] = useState(true)
 
   const handleGuestLogin = async () => {
     try {
@@ -38,40 +51,53 @@ export function EnhancedWelcomeScreen({
   }
 
   const handleStart = async () => {
-    // Check if notification permission is already granted (requested at app start)
-    // If not granted, we'll just skip sending notification (permission was already requested)
-    try {
-      const { status } = await Notifications.getPermissionsAsync()
-      if (status === 'granted') {
-        try {
-          await Notifications.presentNotificationAsync({
-            title: "Let's get to know you.",
-            body: '',
-            data: { type: 'onboarding', step: 'welcome_completed' },
-            sound: 'default',
-          })
-        } catch (presentError) {
-          try {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: "Let's get to know you.",
-                body: '',
-                data: { type: 'onboarding', step: 'welcome_completed' },
-                sound: 'default',
-              },
-              trigger: null,
-            })
-          } catch (scheduleError) {
-            // Silently fail
-          }
-        }
-      }
-    } catch (error) {
-      // Silently fail - don't block user flow
-    }
+    // COMMENTED OUT - Notification code causing crashes
+    // // Check if notification permission is already granted (requested at app start)
+    // // If not granted, we'll just skip sending notification (permission was already requested)
+    // try {
+    //   const { status } = await Notifications.getPermissionsAsync()
+    //   if (status === 'granted') {
+    //     try {
+    //       await Notifications.presentNotificationAsync({
+    //         title: "Let's get to know you.",
+    //         body: '',
+    //         data: { type: 'onboarding', step: 'welcome_completed' },
+    //         sound: 'default',
+    //       })
+    //     } catch (presentError) {
+    //       try {
+    //         await Notifications.scheduleNotificationAsync({
+    //           content: {
+    //             title: "Let's get to know you.",
+    //             body: '',
+    //             data: { type: 'onboarding', step: 'welcome_completed' },
+    //             sound: 'default',
+    //           },
+    //           trigger: null,
+    //         })
+    //       } catch (scheduleError) {
+    //         // Silently fail
+    //       }
+    //     }
+    //   }
+    // } catch (error) {
+    //   // Silently fail - don't block user flow
+    // }
     
     // Proceed to next step
     onNext()
+  }
+
+  const handleToggleMute = async () => {
+    try {
+      const newMutedState = !isMuted
+      setIsMuted(newMutedState)
+      if (videoRef.current) {
+        await videoRef.current.setIsMutedAsync(newMutedState)
+      }
+    } catch (error) {
+      console.error('Error toggling mute:', error)
+    }
   }
   
   // Animation values
@@ -80,6 +106,8 @@ export function EnhancedWelcomeScreen({
   const subtitleOpacity = useSharedValue(0)
   const taglineOpacity = useSharedValue(0)
   const buttonOpacity = useSharedValue(0)
+  const featureOpacity = useSharedValue(1)
+  const [featureIndex, setFeatureIndex] = useState(0)
   // Animated styles
   const logoStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
@@ -106,6 +134,13 @@ export function EnhancedWelcomeScreen({
     }]
   }))
 
+  const rollingFeatureStyle = useAnimatedStyle(() => ({
+    opacity: featureOpacity.value,
+    transform: [{
+      translateY: interpolate(featureOpacity.value, [0, 1], [10, 0])
+    }]
+  }))
+
   const buttonStyle = useAnimatedStyle(() => ({
     opacity: buttonOpacity.value,
     transform: [{
@@ -126,10 +161,29 @@ export function EnhancedWelcomeScreen({
     animateIn()
   }, [])
 
+  const featureTimeouts = useRef<NodeJS.Timeout[]>([])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      featureOpacity.value = withTiming(0, { duration: 220 })
+      const timeout = setTimeout(() => {
+        setFeatureIndex((prev) => (prev + 1) % FEATURE_MESSAGES.length)
+        featureOpacity.value = withTiming(1, { duration: 220 })
+      }, 230)
+      featureTimeouts.current.push(timeout)
+    }, 3200)
+
+    return () => {
+      clearInterval(interval)
+      featureTimeouts.current.forEach(clearTimeout)
+      featureTimeouts.current = []
+    }
+  }, [featureOpacity])
+
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
       {/* Skip Button - Top Right */}
-      <View style={$skipButtonContainer}>
+      {/* <View style={$skipButtonContainer}>
         <Button
           text="Guest"
           preset="default"
@@ -150,30 +204,16 @@ export function EnhancedWelcomeScreen({
             }
           ]}
         />
-      </View>
+      </View> */}
       
       <View style={$contentContainer}>
-        {/* Logo/Brand Section */}
-        {/* <View style={$logoContainer}>
-          <Animated.View style={logoStyle}>
-            <View style={$logoIconContainer}>
-              <MaterialIcons name="directions-run" size={48} color={colors.tint} />
-              <MaterialIcons name="person" size={48} color={colors.tint} />
-            </View>
-          </Animated.View>
-        </View> */}
+       
 
         {/* Main Content */}
         <View style={$textContainer}>
           {/* Title */}
           <Animated.View style={titleStyle}>
-            <Text
-              size="xl"
-              weight="bold"
-              style={[$title, { color: colors.text }]}
-            >
-              Welcome to
-            </Text>
+
             <Text
               size="xxl"
               weight="bold"
@@ -192,59 +232,43 @@ export function EnhancedWelcomeScreen({
 
           {/* Tagline */}
           <Animated.View style={taglineStyle}>
-            <Text
-              size="md"
+            
+            <Animated.Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[$tagline, { color: colors.tint, marginTop: 8 }]}
+              style={[
+                $rollingFeatureText,
+                { color: colors.tint, marginTop: spacing.xxs },
+                rollingFeatureStyle,
+              ]}
             >
-              A space for every dancer
-            </Text>
-            {/* <Text
-              size="md"
-              style={[$tagline, { color: colors.textDim, marginTop: spacing.xs }]}
-            >
-              Let's tune your journey so you can groove, sweat, or shine on stage — your way.
-            </Text> */}
+              {FEATURE_MESSAGES[featureIndex]}
+            </Animated.Text>
           </Animated.View>
 
-          {/* Feature Highlights */}
-          <View style={$featuresContainer}>
-            {features.map((feature, index) => (
-              <Animated.View 
-                key={feature.id}
-                style={[
-                  subtitleStyle,
-                  { 
-                    opacity: subtitleOpacity.value * (0.8 + index * 0.05),
-                    transform: [{
-                      translateY: interpolate(
-                        subtitleOpacity.value, 
-                        [0, 1], 
-                        [20 + index * 5, 0]
-                      )
-                    }]
-                  }
-                ]}
-              >
-                <View style={[$featureItem, { borderLeftColor: colors.tint }]}>
-                  <MaterialIcons
-                    name={feature.icon as any}
-                    size={32}
-                    color={colors.tint}
-                    style={$featureIcon}
-                  />
-                  <Text
-                    size="sm"
-                    weight="medium"
-                    style={[{ color: colors.text }, $featureText]}
-                  >
-                    {feature.text}
-                  </Text>
-                </View>
-              </Animated.View>
-            ))}
-          </View>
+          <Animated.View style={[subtitleStyle, $videoWrapper]}>
+            <Video
+              ref={videoRef}
+              source={demoVideo}
+              style={$demoVideo}
+              resizeMode={ResizeMode.COVER}
+              shouldPlay
+              isMuted={isMuted}
+              isLooping
+              useNativeControls={true}
+            />
+            <TouchableOpacity
+              onPress={handleToggleMute}
+              style={$muteButton}
+              activeOpacity={0.7}
+            >
+              <MaterialIcons
+                name={isMuted ? "volume-off" : "volume-up"}
+                size={20}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          </Animated.View>
         </View>
 
         {/* CTA Buttons */}
@@ -293,13 +317,6 @@ export function EnhancedWelcomeScreen({
   )
 }
 
-const features = [
-  { id: '1', icon: 'track-changes', text: 'Learn any dance 10X faster.' },
-  { id: '2', icon: 'trending-up', text: 'Personalised dance learning' },
-  { id: '3', icon: 'people', text: 'Connect to dancers worldwide.'},
-  { id: '4', icon: 'auto-awesome', text: 'Earn with Dance' },
-]
-
 const $container: ViewStyle = {
   flex: 1,
   position: 'relative',
@@ -310,7 +327,7 @@ const $contentContainer: ViewStyle = {
   flex: 1,
   justifyContent: 'space-between',
   paddingHorizontal: 24,
-  paddingVertical: 40,
+  paddingBottom: 40,
 }
 
 const $logoContainer: ViewStyle = {
@@ -340,6 +357,7 @@ const $title: TextStyle = {
   textAlign: 'center',
   marginBottom: 8,
   letterSpacing: -0.5,
+  marginTop:10,
 }
 
 const $subtitle: TextStyle = {
@@ -354,25 +372,44 @@ const $tagline: TextStyle = {
   paddingHorizontal: 16,
 }
 
-const $featuresContainer: ViewStyle = {
-  marginTop: 40,
+const $rollingFeatureText: TextStyle = {
+  textAlign: 'center',
+  fontSize: 16,
+  lineHeight: 20,
+  paddingHorizontal: 16,
+  fontWeight:500,
+}
+
+const $videoWrapper: ViewStyle = {
+  marginTop: 20,
+  borderRadius: 10,
+  overflow: 'hidden',
+  width: '65%',
+  aspectRatio: 9 / 18,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 12 },
+  shadowOpacity: 0.25,
+  shadowRadius: 24,
+  elevation: 12,
+  
+}
+
+const $demoVideo: ViewStyle = {
   width: '100%',
+  height: '100%',
 }
 
-const $featureItem: ViewStyle = {
-  flexDirection: 'row',
+const $muteButton: ViewStyle = {
+  position: 'absolute',
+  top: 12,
+  right: 12,
+  width: 34,
+  height: 34,
+  borderRadius: 22,
+  backgroundColor: 'rgba(0, 0, 0, 0.6)',
   alignItems: 'center',
-  paddingVertical: 12,
-  paddingHorizontal: 24,
-  marginBottom: 12,
-}
-
-const $featureIcon: ViewStyle = {
-  marginRight: 12,
-}
-
-const $featureText: ViewStyle = {
-  flex: 1,
+  justifyContent: 'center',
+  zIndex: 10,
 }
 
 const $buttonContainer: ViewStyle = {

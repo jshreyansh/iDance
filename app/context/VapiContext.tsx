@@ -16,6 +16,7 @@ export interface VapiContextType extends VapiState {
   activateVoiceCompanion: () => void
   deactivateVoiceCompanion: () => Promise<void>
   startVoiceCompanion: (options?: VapiStartOptions) => Promise<void>
+  addEventListener: (listener: (event: import('../types/vapi.types').VapiEvent) => void) => () => void
 }
 
 const VapiContext = createContext<VapiContextType | null>(null)
@@ -83,6 +84,7 @@ export const VapiProvider: FC<PropsWithChildren<VapiProviderProps>> = ({
     activateVoiceCompanion: VapiManager.activateVoiceCompanion.bind(VapiManager),
     deactivateVoiceCompanion: VapiManager.deactivateVoiceCompanion.bind(VapiManager),
     startVoiceCompanion: VapiManager.startVoiceCompanion.bind(VapiManager),
+    addEventListener: VapiManager.addEventListener.bind(VapiManager),
   }
 
   return <VapiContext.Provider value={value}>{children}</VapiContext.Provider>

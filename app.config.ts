@@ -23,7 +23,7 @@ module.exports = ({ config }: ConfigContext): Partial<ExpoConfig> => {
     updates: {
       ...config.updates,
       enabled: true,
-      checkAutomatically: "ON_LOAD",
+      checkAutomatically: "NEVER", // Use manual check in app.tsx for full control
       fallbackToCacheTimeout: 0,
     },
     ios: {

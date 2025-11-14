@@ -296,14 +296,14 @@ function DemoNavigatorContent() {
                 onPress={() => setActiveTab('MyPlan')}
               >
                 <MaterialIcons
-                  name="calendar-today"
+                  name="workspace-premium"
                   color={activeTab === 'MyPlan' ? colors.palette.neutral900 : colors.tintInactive}
                   size={24}
                 />
                 <Text style={[
                   themed($sidebarItemText),
                   activeTab === 'MyPlan' && themed($sidebarItemTextActive)
-                ]}>My Plan</Text>
+                ]}>Pro</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 
@@ -405,8 +405,9 @@ function DemoNavigatorContent() {
         screenOptions={{
           headerShown: false,
           tabBarHideOnKeyboard: true,
+          tabBarShowLabel: false,
           tabBarStyle: [
-            themed([$tabBar, { height: bottom + 50 }]),
+            themed([$tabBar, { height: bottom + 48 }]),
             {
               backgroundColor: 'transparent',
               borderTopWidth: 0.1,
@@ -445,7 +446,8 @@ function DemoNavigatorContent() {
           }}
         />
 
-        <Tab.Screen
+        {/* Explore Tab - Commented Out */}
+        {/* <Tab.Screen
           name="DanceLibrary"
           component={DanceLibraryScreen}
           listeners={() => ({
@@ -457,7 +459,7 @@ function DemoNavigatorContent() {
               <MaterialIcons name="public" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
-        />
+        /> */}
 
         {/* Center Upload Button */}
         <Tab.Screen
@@ -481,22 +483,6 @@ function DemoNavigatorContent() {
           }}
         />
 
-        {/* Learn Tab - Commented out, now accessible via Add -> Link */}
-        {/* <Tab.Screen
-          name="DemoPodcastList"
-          component={DemoPodcastListScreen}
-          listeners={() => ({
-            tabPress: handleGuestNavigation,
-          })}
-          options={{
-            tabBarAccessibilityLabel: translate("demoNavigator:podcastListTab"),
-            tabBarLabel: translate("demoNavigator:podcastListTab"),
-            tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="link" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
-            ),
-          }}
-        /> */}
-
         <Tab.Screen
           name="MyPlan"
           component={MyPlanScreen}
@@ -504,9 +490,9 @@ function DemoNavigatorContent() {
             tabPress: handleGuestNavigation,
           })}
           options={{
-            tabBarLabel: 'My Plan',
+            tabBarLabel: 'Premium',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name={focused ? "calendar-today" : "calendar-today"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name={focused ? "workspace-premium" : "workspace-premium"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />
@@ -518,7 +504,7 @@ function DemoNavigatorContent() {
             tabPress: handleGuestNavigation,
           })}
           options={{
-            tabBarLabel: translate("demoNavigator:debugTab"),
+            tabBarLabel: 'You',
             tabBarIcon: ({ focused }) => (
               <MaterialIcons name={focused ? "person" : "person-outline"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
@@ -544,6 +530,12 @@ function DemoNavigatorContent() {
           // Navigate to LearnFromLink screen (full screen, no bottom nav)
           ;(navigation as any).navigate('LearnFromLink')
         }}
+        onAutoCutPress={() => {
+          ;(navigation as any).navigate('AutoCut')
+        }}
+        onRhythmSensePress={() => {
+          ;(navigation as any).navigate('RhythmSense')
+        }}
       />
     </EpisodeProvider>
   )
@@ -563,6 +555,13 @@ const $tabBar: ThemedStyle<ViewStyle> = ({ colors }) => ({
 
 const $tabBarItem: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingTop: spacing.xxs,
+})
+
+const $tabBarItemHorizontal: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingTop: spacing.xxs,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
 })
 
 const $tabBarLabel: ThemedStyle<TextStyle> = ({ colors, typography }) => ({

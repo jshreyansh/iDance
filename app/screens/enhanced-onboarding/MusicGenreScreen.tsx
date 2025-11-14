@@ -8,6 +8,7 @@ import Animated, {
   interpolate
 } from 'react-native-reanimated'
 import { MaterialIcons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -98,7 +99,14 @@ export function MusicGenreScreen({
                   ]}
                 >
                   <Pressable
-                    onPress={() => toggleMusicGenre(genre.id as MusicGenreType)}
+                    onPress={() => {
+                      try {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                      } catch (error) {
+                        // Silently fail if haptics not available
+                      }
+                      toggleMusicGenre(genre.id as MusicGenreType)
+                    }}
                     style={({ pressed }) => [
                       $musicCard,
                       {

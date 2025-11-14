@@ -8,6 +8,7 @@ import Animated, {
   interpolate
 } from 'react-native-reanimated'
 import { MaterialIcons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -55,6 +56,11 @@ export function TimeCommitmentScreen({
   }, [])
 
   const handleTimeCommitmentSelect = (time: string) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    } catch (error) {
+      // Silently fail if haptics not available
+    }
     updateData('timeCommitment', time as TimeCommitmentType)
   }
 

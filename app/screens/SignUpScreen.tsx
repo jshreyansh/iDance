@@ -44,6 +44,7 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
   const { handleGoogleSignIn, isLoading: googleLoading } = useGoogleAuth()
   const [appleLoading, setAppleLoading] = useState(false)
   const { onboardingData, isComplete } = useEnhancedOnboarding()
+  const [showEmailForm, setShowEmailForm] = useState(false)
 
   const {
     themed,
@@ -258,98 +259,156 @@ export const SignUpScreen: FC<SignUpScreenProps> = ({ navigation }) => {
 
         {/* Form Section */}
         <View style={themed($formSection)}>
-          <Button
-            testID="google-signin-button"
-            text="Continue with Google"
-            style={themed($googleButton)}
-            textStyle={themed($googleButtonText)}
-            preset="reversed"
-            disabled={googleLoading}
-            onPress={onGooglePress}
-            LeftAccessory={googleLoading ? (props) => (
-              <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
-            ) : (props) => (
-              <Image
-                source={require("@assets/images/googlelogo.png")}
-                style={{ width: 20, height: 20, marginRight: 8 }}
-                resizeMode="contain"
-              />
+          <View style={themed($authButtons)}>
+            {!showEmailForm ? (
+              <>
+                <Button
+                  testID="google-signin-button"
+                  text="Continue with Google"
+                  style={themed($googleButton)}
+                  textStyle={themed($googleButtonText)}
+                  preset="reversed"
+                  disabled={googleLoading}
+                  onPress={onGooglePress}
+                  LeftAccessory={googleLoading ? (props) => (
+                    <LoadingSpinner size="small" color={colors.palette.neutral900} style={{ marginRight: 8 }} />
+                  ) : (props) => (
+                    <Image
+                      source={require("@assets/images/googlelogo.png")}
+                      style={{ width: 20, height: 20, marginRight: 8 }}
+                      resizeMode="contain"
+                    />
+                  )}
+                />
+
+                <AppleSignInButton
+                  testID="apple-signin-button"
+                  text="Continue with Apple"
+                  loading={appleLoading}
+                  disabled={googleLoading || appleLoading}
+                  onPress={onApplePress}
+                  style={themed($appleButton)}
+                  variant="secondary"
+                />
+
+                <Button
+                  text="Continue with Email"
+                  style={themed($emailButton)}
+                  textStyle={themed($emailButtonText)}
+                  preset="reversed"
+                  onPress={() => setShowEmailForm(true)}
+                  LeftAccessory={() => (
+                    <MaterialIcons
+                      name="mail-outline"
+                      size={20}
+                      color={colors.text}
+                      style={{ marginRight: 8 }}
+                    />
+                  )}
+                />
+              </>
+            ) : (
+              <View style={themed($compactAuthRow)}>
+                <TouchableOpacity
+                  style={themed($compactAuthButton)}
+                  onPress={onGooglePress}
+                  activeOpacity={0.8}
+                  disabled={googleLoading}
+                >
+                  {googleLoading ? (
+                    <LoadingSpinner size="small" color={colors.text} />
+                  ) : (
+                    <Image
+                      source={require("@assets/images/googlelogo.png")}
+                      style={{ width: 24, height: 24 }}
+                      resizeMode="contain"
+                    />
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={themed($compactAuthButton)}
+                  onPress={onApplePress}
+                  activeOpacity={0.8}
+                  disabled={googleLoading || appleLoading}
+                >
+                  {appleLoading ? (
+                    <LoadingSpinner size="small" color={colors.text} />
+                  ) : (
+                    <MaterialIcons name="apple" size={24} color={colors.text} />
+                  )}
+                </TouchableOpacity>
+              </View>
             )}
-          />
-
-          <AppleSignInButton
-            testID="apple-signin-button"
-            text="Continue with Apple"
-            loading={appleLoading}
-            disabled={googleLoading || appleLoading}
-            onPress={onApplePress}
-            style={themed($appleButton)}
-            variant="primary"
-          />
-
-          <View style={themed($dividerContainer)}>
-            <View style={themed($divider)} />
-            <Text text="or sign up manually" style={themed($dividerText)} />
-            <View style={themed($divider)} />
           </View>
 
-          <View style={themed($inputContainer)}>
-            <View style={themed($inputWrapper)}>
-              <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
-              <TextField
-                value={email}
-                onChangeText={setEmail}
-                containerStyle={themed($textField)}
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                keyboardType="email-address"
-                placeholder="Enter your email"
-                onSubmitEditing={() => passwordInput.current?.focus()}
-              />
-            </View>
+          {showEmailForm && (
+            <>
+              <View style={themed($dividerContainer)}>
+                <View style={themed($divider)} />
+                <Text text="Sign up manually" style={themed($dividerText)} />
+                <View style={themed($divider)} />
+              </View>
 
-            <View style={themed($inputWrapper)}>
-              <MaterialIcons name="lock" size={20} color={colors.textDim} style={themed($inputIcon)} />
-              <TextField
-                ref={passwordInput}
-                value={password}
-                onChangeText={setPassword}
-                containerStyle={themed($textField)}
-                autoCapitalize="none"
-                autoComplete="password"
-                autoCorrect={false}
-                secureTextEntry={isPasswordHidden}
-                placeholder="Enter your password"
-                onSubmitEditing={signUp}
-                RightAccessory={PasswordRightAccessory}
-              />
-            </View>
-          </View>
+              <View style={themed($inputContainer)}>
+                <View style={themed($inputWrapper)}>
+                  <MaterialIcons name="email" size={20} color={colors.textDim} style={themed($inputIcon)} />
+                  <TextField
+                    value={email}
+                    onChangeText={setEmail}
+                    containerStyle={themed($textField)}
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    placeholder="Enter your email"
+                    onSubmitEditing={() => passwordInput.current?.focus()}
+                  />
+                </View>
 
+                <View style={themed($inputWrapper)}>
+                  <MaterialIcons name="lock" size={20} color={colors.textDim} style={themed($inputIcon)} />
+                  <TextField
+                    ref={passwordInput}
+                    value={password}
+                    onChangeText={setPassword}
+                    containerStyle={themed($textField)}
+                    autoCapitalize="none"
+                    autoComplete="password"
+                    autoCorrect={false}
+                    secureTextEntry={isPasswordHidden}
+                    placeholder="Enter your password"
+                    onSubmitEditing={signUp}
+                    RightAccessory={PasswordRightAccessory}
+                  />
+                </View>
+              </View>
+
+              <Button
+                testID="signup-button"
+                text="Create Account"
+                style={themed($primaryButton)}
+                preset="reversed"
+                disabled={isSubmitted}
+                onPress={signUp}
+                LeftAccessory={isSubmitted ? (props) => (
+                  <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
+                ) : undefined}
+              />
+
+            </>
+          )}
+        </View>
+
+        <View style={themed($loginContainer)}>
+          <Text text="Already have an account? " style={themed($loginText)} />
           <Button
-            testID="signup-button"
-            text="Create Account"
-            style={themed($primaryButton)}
-            preset="reversed"
-            disabled={isSubmitted}
-            onPress={signUp}
-            LeftAccessory={isSubmitted ? (props) => (
-              <LoadingSpinner size="small" color={colors.palette.neutral100} style={{ marginRight: 8 }} />
-            ) : undefined}
+            testID="go-to-login-button"
+            text="Sign In"
+            style={themed($loginButton)}
+            textStyle={themed($loginButtonText)}
+            preset="default"
+            onPress={() => navigation.navigate('Login')}
           />
-
-          <View style={themed($loginContainer)}>
-            <Text text="Already have an account? " style={themed($loginText)} />
-            <Button
-              testID="go-to-login-button"
-              text="Sign In"
-              style={themed($loginButton)}
-              textStyle={themed($loginButtonText)}
-              preset="default"
-              onPress={() => navigation.navigate('Login')}
-            />
-          </View>
         </View>
 
         {response && (
@@ -426,7 +485,8 @@ const $tabletContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $contentSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
   paddingTop: spacing.lg,
-  paddingBottom: spacing.xxs,
+  paddingBottom: spacing.sm,
+  gap: spacing.xs,
 })
 
 const $logoContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -460,8 +520,30 @@ const $welcomeSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
 
 // Form Section
 const $formSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  flex: 1,
+  width: '100%',
   paddingTop: spacing.lg,
+})
+
+const $authButtons: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: '100%',
+  gap: spacing.sm,
+})
+
+const $compactAuthRow: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  width: '100%',
+  gap: spacing.sm,
+})
+
+const $compactAuthButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  flex: 1,
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.sm,
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
 })
 
 const $inputContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -487,13 +569,13 @@ const $textField: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 const $primaryButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
   marginBottom: spacing.xxs,
   paddingVertical: spacing.md,
-  borderRadius: 12,
+  borderRadius: 16,
   backgroundColor: colors.palette.neutral900,
   shadowColor: colors.tint,
   shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.3,
-  shadowRadius: 8,
-  elevation: 8,
+  shadowOpacity: 0.2,
+  shadowRadius: 6,
+  elevation: 4,
 })
 
 const $dividerContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -516,33 +598,42 @@ const $dividerText: ThemedStyle<TextStyle> = ({ spacing, colors }) => ({
 })
 
 const $googleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.xxs,
-  backgroundColor: colors.palette.neutral900,
+  backgroundColor: colors.palette.neutral100,
   paddingVertical: spacing.md,
-  borderRadius: 12,
-  shadowColor: colors.tint,
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.3,
-  shadowRadius: 8,
-  elevation: 8,
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: colors.border,
 })
 
 const $googleButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  color: colors.palette.neutral100,
+  color: colors.palette.neutral900,
+  fontWeight: '600',
+})
+
+const $emailButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.background,
+  paddingVertical: spacing.md,
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: colors.border,
+})
+
+const $emailButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.text,
   fontWeight: '600',
 })
 
 const $appleButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
-  marginBottom: spacing.xxs,
-  borderWidth: 1,
-  borderColor: colors.border,
+  backgroundColor: colors.palette.neutral900,
+  borderRadius: 16,
+  paddingVertical: spacing.md,
 })
 
 const $loginContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
   justifyContent: 'center',
   alignItems: 'center',
-  marginTop: spacing.xxs,
+  marginTop: spacing.lg,
 })
 
 const $loginText: ThemedStyle<TextStyle> = ({ colors }) => ({

@@ -182,7 +182,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
       )}
       
       <View style={styles.graphContainer}>
-        <Svg width={graphWidth} height={graphHeight} style={{ marginBottom: 10 }}>
+        <Svg width={graphWidth} height={graphHeight} >
           <Defs>
             <LinearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0%" stopColor={theme.colors.tint} stopOpacity="0.4" />
@@ -195,49 +195,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
             </LinearGradient>
           </Defs>
 
-          {/* Background grid */}
-          <Rect
-            x={padding.left}
-            y={padding.top}
-            width={graphWidth - padding.left - padding.right}
-            height={graphHeight - padding.top - padding.bottom}
-            fill="none"
-            stroke={theme.colors.textDim}
-            strokeWidth="0.5"
-            opacity="0.1"
-          />
-
-          {/* Grid lines with Y-axis labels */}
-          {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => {
-            const y = padding.top + (graphHeight - padding.top - padding.bottom) * ratio
-            const activityValue = Math.round(maxActivities * (1 - ratio))
-            return (
-              <React.Fragment key={index}>
-                <Line
-                  x1={padding.left}
-                  y1={y}
-                  x2={graphWidth - padding.right}
-                  y2={y}
-                  stroke={theme.colors.textDim}
-                  strokeWidth="0.5"
-                  opacity="0.15"
-                  strokeDasharray={index % 2 === 0 ? "2,2" : "none"}
-                />
-                {/* Y-axis labels */}
-                <SvgText
-                  x={padding.left - 8}
-                  y={y + 4}
-                  fontSize={isDesktop ? 10 : 8}
-                  fill={theme.colors.textDim}
-                  textAnchor="end"
-                  opacity="0.7"
-                >
-                  {activityValue}
-                </SvgText>
-              </React.Fragment>
-            )
-          })}
-
+          
           {/* Filled area with enhanced gradient */}
           <Path
             d={fillPathData}
@@ -248,7 +206,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
           <Path
             d={pathData}
             stroke="url(#lineGradient)"
-            strokeWidth="3"
+            strokeWidth="1"
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -272,7 +230,7 @@ export const WeeklyActivityHeatmap: React.FC<WeeklyActivityHeatmapProps> = ({ da
                 r={selectedPoint === index ? 6 : 4}
                 fill={theme.colors.tint}
                 stroke={theme.colors.background}
-                strokeWidth="2"
+                strokeWidth="1"
               />
               {/* Inner highlight */}
               <Circle
@@ -387,13 +345,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   graphContainer: {
-    height: 200,
+    height: 160,
     alignItems: 'center',
   },
   xAxisContainer: {
     position: 'relative',
-    height: 40,
-    marginTop: 12,
+    height: 20,
     width: '100%',
   },
   xAxisLabel: {

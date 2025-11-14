@@ -9,13 +9,17 @@ interface AddContentModalProps {
   onClose: () => void
   onVideoPress: () => void
   onLinkPress: () => void
+  onAutoCutPress: () => void
+  onRhythmSensePress?: () => void
 }
 
 export const AddContentModal: React.FC<AddContentModalProps> = ({ 
   visible, 
   onClose, 
   onVideoPress, 
-  onLinkPress 
+  onLinkPress,
+  onAutoCutPress,
+  onRhythmSensePress,
 }) => {
   const { theme } = useAppTheme()
 
@@ -27,6 +31,17 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({
   const handleLinkPress = () => {
     onClose()
     setTimeout(onLinkPress, 50)
+  }
+
+  const handleAutoCutPress = () => {
+    onClose()
+    setTimeout(onAutoCutPress, 50)
+  }
+
+  const handleRhythmSensePress = () => {
+    if (!onRhythmSensePress) return
+    onClose()
+    setTimeout(onRhythmSensePress, 50)
   }
 
   return (
@@ -71,6 +86,36 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({
                 </View>
                 <MaterialIcons name="chevron-right" size={20} color={theme.colors.textDim} />
               </TouchableOpacity>
+
+              {onRhythmSensePress && (
+                <TouchableOpacity
+                  style={[styles.row, { borderColor: theme.colors.separator }]}
+                  onPress={handleRhythmSensePress}
+                  activeOpacity={0.8}
+                >
+                  <MaterialIcons name="graphic-eq" size={24} color={theme.colors.tint} />
+                  <View style={styles.rowContent}>
+                    <Text style={[styles.rowText, { color: theme.colors.text }]}>Rhythm Sense</Text>
+                    <Text style={[styles.rowSubtext, { color: theme.colors.textDim }]}>
+                      Train your timing with the rhythm mini-game
+                    </Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={20} color={theme.colors.textDim} />
+                </TouchableOpacity>
+              )}
+
+              {/* <TouchableOpacity
+                style={[styles.row, { borderColor: theme.colors.separator }]}
+                onPress={handleAutoCutPress}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="auto-fix-high" size={24} color={theme.colors.tint} />
+                <View style={styles.rowContent}>
+                  <Text style={[styles.rowText, { color: theme.colors.text }]}>Beat Sync</Text>
+                  <Text style={[styles.rowSubtext, { color: theme.colors.textDim }]}>Fix your dance clip in one click</Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={20} color={theme.colors.textDim} />
+              </TouchableOpacity> */}
             </View>
           </TouchableWithoutFeedback>
         </View>

@@ -27,6 +27,18 @@ type Storage = typeof storage
  */
 export const navigationRef = createNavigationContainerRef<AppStackParamList>()
 
+let pendingLogoutRedirect: keyof AppStackParamList | undefined
+
+export function setLogoutRedirect(routeName?: keyof AppStackParamList) {
+  pendingLogoutRedirect = routeName
+}
+
+export function consumeLogoutRedirect() {
+  const route = pendingLogoutRedirect
+  pendingLogoutRedirect = undefined
+  return route
+}
+
 /**
  * Gets the current screen from any navigation state.
  * @param {NavigationState | PartialState<NavigationState>} state - The navigation state to traverse.

@@ -34,9 +34,13 @@ import { PublicUserProfileScreen } from "@/screens/PublicUserProfileScreen"
 import { UserSearchScreen } from "@/screens/UserSearchScreen"
 import { NotificationListScreen } from "@/screens/NotificationListScreen"
 import { DemoPodcastListScreen } from "@/screens/DemoPodcastListScreen"
+import { PersonalizeJourneyScreen } from "@/screens/PersonalizeJourneyScreen"
+import { DanceLibraryProScreen } from "@/screens/DanceLibraryProScreen"
+import { AutoCutScreen } from "@/screens/AutoCutScreen"
+import { RhythmSenseScreen } from "@/screens/RhythmSenseScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
-import { navigationRef, useBackButtonHandler, resetRoot } from "./navigationUtilities"
+import { navigationRef, useBackButtonHandler, resetRoot, consumeLogoutRedirect } from "./navigationUtilities"
 import { GlobalBottomDrawer, GlobalBottomDrawerRef } from '@/components/GlobalBottomDrawer'
 import { GlobalBottomDrawerProvider, useGlobalBottomDrawer } from '@/context/GlobalBottomDrawerContext'
 import { EnhancedOnboardingProvider } from '@/context/EnhancedOnboardingContext'
@@ -83,6 +87,10 @@ export type AppStackParamList = {
   NotificationList: undefined // <-- Notification list screen
   LearnFromLink: undefined // <-- Learn from Instagram/YouTube link screen (full screen, no bottom nav)
   CompleteOnboarding: { resumeStep?: number; returnTo?: string } // <-- Complete onboarding flow for authenticated users
+  PersonalizeJourney: undefined // <-- Personalize Journey screen (from Pro tab)
+  DanceLibraryPro: undefined // <-- Dance Library Pro screen (from Pro tab)
+  AutoCut: undefined
+  RhythmSense: undefined
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -154,10 +162,12 @@ const AppStack = () => {
     // If user just logged out (transitioned from true to false)
     if (prevAuthStateRef.current && !isAuthenticated) {
       // Wait for navigation to be ready, then reset to starting screen
+      const logoutRedirect = consumeLogoutRedirect()
+      const startingRoute: keyof AppStackParamList =
+        logoutRedirect ?? (Platform.OS !== "web" ? "Onboarding" : "Landing")
       const checkAndReset = () => {
         if (navigationRef.isReady()) {
           console.log('🔄 User logged out - resetting navigation to starting screen')
-          const startingRoute = Platform.OS !== 'web' ? 'Onboarding' : 'Landing'
           resetRoot({
             index: 0,
             routes: [{ name: startingRoute }],
@@ -309,6 +319,45 @@ const AppStack = () => {
             options={{
               presentation: 'modal',
               headerShown: false
+            }}
+          />
+          
+          {/* Personalize Journey Screen - From Pro tab */}
+          <Stack.Screen
+            name="PersonalizeJourney"
+            component={PersonalizeJourneyScreen}
+            options={{
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+          
+          {/* Dance Library Pro Screen - From Pro tab */}
+          <Stack.Screen
+            name="DanceLibraryPro"
+            component={DanceLibraryProScreen}
+            options={{
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+
+          {/* AutoCut Beat Sync Screen */}
+          <Stack.Screen
+            name="AutoCut"
+            component={AutoCutScreen}
+            options={{
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+
+          <Stack.Screen
+            name="RhythmSense"
+            component={RhythmSenseScreen}
+            options={{
+              presentation: 'fullScreenModal',
+              headerShown: false,
             }}
           />
         </>

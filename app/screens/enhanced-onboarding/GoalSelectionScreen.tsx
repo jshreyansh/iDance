@@ -8,6 +8,7 @@ import Animated, {
   interpolate
 } from 'react-native-reanimated'
 import { MaterialIcons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
@@ -59,6 +60,11 @@ export function GoalSelectionScreen({
   }, [headerOpacity, cardsOpacity, buttonOpacity])
 
   const handleGoalToggle = (goalId: string) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    } catch (error) {
+      // Silently fail if haptics not available
+    }
     toggleGoal(goalId as GoalType)
   }
 

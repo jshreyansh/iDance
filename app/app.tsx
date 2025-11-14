@@ -23,14 +23,16 @@ import { useFonts } from "expo-font"
 import * as Linking from "expo-linking"
 import { KeyboardProvider } from "react-native-keyboard-controller"
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context"
+import * as Updates from "expo-updates"
 
 import { AuthProvider, useAuth } from "./context/AuthContext"
 import { VapiProvider } from "./context/VapiContext"
+// COMMENTED OUT - Notification code causing crashes (but keeping provider wrapper to prevent component crashes)
 import { NotificationProvider } from "./context/NotificationContext"
 import { EnhancedOnboardingProvider, useEnhancedOnboarding } from "./context/EnhancedOnboardingContext"
 import { initI18n } from "./i18n"
 import { AppNavigator } from "./navigators/AppNavigator"
-import { useNavigationPersistence } from "./navigators/navigationUtilities"
+import { setLogoutRedirect, useNavigationPersistence } from "./navigators/navigationUtilities"
 import { ThemeProvider } from "./theme/context"
 import { customFontsToLoad } from "./theme/typography"
 import { loadDateFnsLocale } from "./utils/formatDate"
@@ -39,10 +41,18 @@ import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
 import { initializeAnalytics } from "./services/analytics"
 import { getTemporarySessionId } from "./utils/temporarySessionId"
-import { updateService } from "./services/updates/UpdateService"
-import { Platform } from "react-native"
+import { Platform, View as RNView, Text as RNText, ViewStyle, TextStyle, ActivityIndicator, Animated } from "react-native"
+import { Video, ResizeMode } from "expo-av"
 import { initAmplitude } from "./services/amplitude"
-import * as Notifications from "expo-notifications"
+
+// Option 1: MP4 Video (works with OTA updates)
+const updateLoaderVideo = require("../assets/onboarding/updateloader.mp4")
+
+// Option 2: Lottie (requires native rebuild - uncomment if you rebuild the app)
+// import LottieView from "lottie-react-native"
+// const updateLoader = require("../assets/onboarding/updateloader.json")
+// COMMENTED OUT - Notification code causing crashes
+// import * as Notifications from "expo-notifications"
 
 export const NAVIGATION_PERSISTENCE_KEY = "NAVIGATION_STATE"
 
@@ -70,7 +80,7 @@ const config = {
 
 // Token validation component
 const TokenValidator = ({ children }: { children: React.ReactNode }) => {
-  const { authToken, isAuthenticated } = useAuth()
+  const { authToken, isAuthenticated, logout } = useAuth()
   const [isValidated, setIsValidated] = useState(false)
 
   useEffect(() => {
@@ -104,7 +114,8 @@ const TokenValidator = ({ children }: { children: React.ReactNode }) => {
         } catch (error: any) {
           if (isMounted) {
             console.log('❌ Token validation: Invalid or expired', error.message)
-            // The 401 interceptor will handle the logout automatically
+            setLogoutRedirect("Login")
+            logout()
           }
         }
       }
@@ -143,6 +154,146 @@ export function App() {
 
   const [areFontsLoaded, fontLoadError] = useFonts(customFontsToLoad)
   const [isI18nInitialized, setIsI18nInitialized] = useState(false)
+  const [updateStatus, setUpdateStatus] = useState<
+    "idle" | "checking" | "downloading" | "restarting" | "error" | "success"
+  >(Platform.OS !== "web" ? "checking" : "idle")
+  const [updateMessage, setUpdateMessage] = useState("Checking for Updates")
+  const updateTimersRef = useRef<NodeJS.Timeout[]>([])
+  const videoRef = useRef<Video>(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(() => resolve(), ms)
+        updateTimersRef.current.push(timer)
+      })
+
+    // Timeout wrapper for update operations
+    const withTimeout = async <T,>(
+      promise: Promise<T>,
+      timeoutMs: number,
+      timeoutMessage: string
+    ): Promise<T> => {
+      const timeoutPromise = new Promise<T>((_, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(timeoutMessage))
+        }, timeoutMs)
+        updateTimersRef.current.push(timer)
+      })
+
+      return Promise.race([promise, timeoutPromise])
+    }
+
+    const run = async () => {
+      setUpdateStatus("checking")
+      setUpdateMessage("Checking for Updates")
+
+      try {
+        // Check for updates with 10 second timeout
+        const update = await withTimeout(
+          Updates.checkForUpdateAsync(),
+          10000,
+          "Update check timeout"
+        )
+        
+        if (!isMounted) return
+
+        if (update.isAvailable) {
+          setUpdateStatus("downloading")
+          setUpdateMessage("Found New Update")
+          await wait(1200) // Brief UX delay to show message
+
+          // Try to fetch update with retry logic
+          let fetchSuccess = false
+          let retries = 2 // Try up to 3 times (initial + 2 retries)
+          
+          for (let attempt = 0; attempt <= retries; attempt++) {
+            if (!isMounted) return
+            
+            try {
+              if (attempt > 0) {
+                setUpdateMessage(`Retrying Update (${attempt}/${retries})...`)
+                await wait(1000)
+              }
+              
+              // Fetch update with 15 second timeout per attempt
+              await withTimeout(
+                Updates.fetchUpdateAsync(),
+                15000,
+                "Update download timeout"
+              )
+              
+              fetchSuccess = true
+              break
+            } catch (fetchError) {
+              console.warn(`Update fetch attempt ${attempt + 1} failed:`, fetchError)
+              
+              if (attempt === retries) {
+                // All retries failed, proceed with existing version
+                console.warn("Update download failed after retries, proceeding with existing version")
+                if (isMounted) {
+                  setUpdateStatus("error")
+                  setUpdateMessage("Groove mode: ON")
+                  const timeout = setTimeout(() => {
+                    if (!isMounted) return
+                    setUpdateStatus("idle")
+                  }, 1500)
+                  updateTimersRef.current.push(timeout)
+                }
+                return
+              }
+            }
+          }
+
+          if (!isMounted) return
+
+          if (fetchSuccess) {
+            // Update downloaded successfully, reload app
+            setUpdateStatus("restarting")
+            setUpdateMessage("Updating")
+            await Updates.reloadAsync()
+          }
+        } else {
+          // No update available
+          setUpdateStatus("success")
+          setUpdateMessage("Best Experience Live")
+          const timeout = setTimeout(() => {
+            if (!isMounted) return
+            setUpdateStatus("idle")
+          }, 1200)
+          updateTimersRef.current.push(timeout)
+        }
+      } catch (error) {
+        console.warn("Startup update check failed:", error)
+        if (isMounted) {
+          // Update check failed or timed out, proceed with existing version
+          setUpdateStatus("error")
+          setUpdateMessage("Groove mode: ON")
+          const timeout = setTimeout(() => {
+            if (!isMounted) return
+            setUpdateStatus("idle")
+          }, 1500)
+          updateTimersRef.current.push(timeout)
+        }
+      }
+    }
+
+    // Only run update check on native platforms (not web)
+    if (Platform.OS !== "web") {
+      run()
+    } else {
+      // Web platform: skip update check
+      setUpdateStatus("idle")
+    }
+
+    return () => {
+      isMounted = false
+      updateTimersRef.current.forEach(clearTimeout)
+      updateTimersRef.current = []
+    }
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -171,53 +322,24 @@ export function App() {
         // Initialize Amplitude
         await initAmplitude()
 
+        // COMMENTED OUT - Notification code causing crashes
         // Request notification permissions early (once at app start)
         // This ensures permissions are requested before onboarding, avoiding duplicate requests
-        try {
-          const { status } = await Notifications.getPermissionsAsync()
-          if (status === 'undetermined') {
-            console.log('📋 Requesting notification permissions at app start...')
-            await Notifications.requestPermissionsAsync()
-            console.log('✅ Notification permission requested')
-          } else {
-            console.log(`📋 Notification permission status: ${status}`)
-          }
-        } catch (error) {
-          console.warn('⚠️  Could not request notification permissions:', error)
-          // Don't block app startup
-        }
+        // try {
+        //   const { status } = await Notifications.getPermissionsAsync()
+        //   if (status === 'undetermined') {
+        //     console.log('📋 Requesting notification permissions at app start...')
+        //     await Notifications.requestPermissionsAsync()
+        //     console.log('✅ Notification permission requested')
+        //   } else {
+        //     console.log(`📋 Notification permission status: ${status}`)
+        //   }
+        // } catch (error) {
+        //   console.warn('⚠️  Could not request notification permissions:', error)
+        //   // Don't block app startup
+        // }
 
-        // Check for updates (production only, non-blocking)
-        // This runs silently in the background and doesn't block app startup
         console.log(`🔍 Update check: __DEV__=${__DEV__}, Platform=${Platform.OS}`)
-        if (!__DEV__ && Platform.OS !== "web") {
-          console.log("🔄 Starting update check...")
-          updateService
-            .checkForUpdates()
-            .then((result) => {
-              console.log("📡 Update check result:", result)
-              if (result.isAvailable) {
-                console.log("📱 Update available, downloading...")
-                // Automatically download update in background
-                return updateService.fetchUpdate()
-              } else {
-                console.log("ℹ️ No update available")
-                return null
-              }
-            })
-            .then((downloadResult) => {
-              if (downloadResult?.isNew) {
-                console.log("✅ Update downloaded, will apply on next app restart")
-              } else if (downloadResult) {
-                console.log("ℹ️ Update already downloaded or not new")
-              }
-            })
-            .catch((error) => {
-              console.error("❌ Update check failed:", error)
-            })
-        } else {
-          console.log("⏭️ Skipping update check (dev mode or web platform)")
-        }
       } catch (error) {
         console.error('App initialization error:', error)
         // Still set i18n as initialized to prevent infinite loading
@@ -233,6 +355,29 @@ export function App() {
   }, [])
 
   // Before we show the app, we have to wait for our state to be ready.
+  if (updateStatus !== "idle") {
+    return (
+      <RNView style={$updateGateContainer}>
+        <RNView style={$updateAnimationContainer}>
+          {/* Option 1: MP4 Video (works with OTA updates) */}
+          <Video
+            ref={videoRef}
+            source={updateLoaderVideo}
+            style={$updateVideo}
+            resizeMode={ResizeMode.CONTAIN}
+            shouldPlay
+            isLooping
+            isMuted
+          />
+          
+          {/* Option 2: Lottie (uncomment if you rebuild native app) */}
+          {/* <LottieView source={updateLoader} autoPlay loop style={$updateAnimation} /> */}
+        </RNView>
+        <RNText style={$updateMessageText}>{updateMessage}</RNText>
+      </RNView>
+    )
+  }
+
   // In the meantime, don't render anything. This will be the background
   // color set in native by rootView's background color.
   // In iOS: application:didFinishLaunchingWithOptions:
@@ -254,6 +399,7 @@ export function App() {
         <AuthProvider>
           <EnhancedOnboardingProvider>
             <OnboardingResetOnLogout>
+              {/* COMMENTED OUT - Notification code causing crashes (but keeping wrapper to prevent component crashes) */}
               <NotificationProviderWrapper>
                 <VapiProvider>
                   <TokenValidator>
@@ -275,6 +421,7 @@ export function App() {
   )
 }
 
+// COMMENTED OUT - Notification code causing crashes (but keeping wrapper to prevent component crashes)
 // Wrapper to pass auth context to NotificationProvider
 const NotificationProviderWrapper = ({ children }: { children: React.ReactNode }) => {
   const { authToken, isAuthenticated } = useAuth()
@@ -310,4 +457,32 @@ const OnboardingResetOnLogout = ({ children }: { children: React.ReactNode }) =>
   }, [isAuthenticated, resetOnboarding])
 
   return <>{children}</>
+}
+
+const $updateGateContainer: ViewStyle = {
+  flex: 1,
+  backgroundColor: "#050505",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingHorizontal: 32,
+}
+
+const $updateAnimationContainer: ViewStyle = {
+  width: 180,
+  height: 180,
+  alignItems: "center",
+  justifyContent: "center",
+}
+
+const $updateVideo: ViewStyle = {
+  width: 180,
+  height: 180,
+}
+
+const $updateMessageText: TextStyle = {
+  color: "#FFFFFF",
+  marginTop: 18,
+  fontSize: 16,
+  textAlign: "center",
+  fontWeight: "600",
 }
