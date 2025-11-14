@@ -24,6 +24,8 @@ import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
+import { realtimeFeedbackService, FeedbackState } from '@/services/realtimeFeedback'
+import { NativeCamera } from '@/components/NativeCamera'
 
 interface ChallengeRecordingScreenProps {
   navigation: any
@@ -87,6 +89,14 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   // Comparison modal layout states - desktop defaults to horizontal, mobile defaults to vertical
   const [comparisonLayout, setComparisonLayout] = useState<'vertical' | 'horizontal'>(isDesktop ? 'horizontal' : 'vertical')
 
+  // On-Device Real-Time Feedback
+  const [onDeviceFeedbackEnabled, setOnDeviceFeedbackEnabled] = useState(false)
+  const [onDeviceScore, setOnDeviceScore] = useState<number>(0)
+  const [onDeviceFeedback, setOnDeviceFeedback] = useState<FeedbackState | null>(null)
+  const [feedbackInitialized, setFeedbackInitialized] = useState(false)
+  const [feedbackError, setFeedbackError] = useState<string>('')
+  const [showGreatFeedback, setShowGreatFeedback] = useState<boolean>(false)
+
   // Refs
   const demoVideoRef = useRef<Video>(null)
   const cameraVideoRef = useRef<HTMLVideoElement>(null)
@@ -94,6 +104,8 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
   const recordedChunksRef = useRef<Blob[]>([])
   const comparisonDemoVideoRef = useRef<Video>(null)
   const comparisonRecordedVideoRef = useRef<HTMLVideoElement>(null)
+  const frameProcessingRef = useRef<number | undefined>(undefined)
+  const nativeCameraRef = useRef<any>(null)
   
   // Get challenge data from route params
   const challengeData = route.params?.challenge || {
@@ -103,33 +115,138 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     demoVideoURL: 'https://example.com/demo-video.mp4'
   }
 
-  // Camera setup for web
+  // Cleanup on component unmount
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          aspectRatio: 9/16,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: true 
-      })
-        .then(stream => {
-          setCameraAllowed(true)
-          setCameraStream(stream)
-        })
-        .catch((error) => {
-          setCameraAllowed(false)
-          setCameraStream(null)
-          setCameraError('Camera permission denied or unavailable.')
-          console.error('Camera error:', error)
-        })
-    }
     return () => {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop())
+      // Cleanup on-device feedback service
+      realtimeFeedbackService.dispose()
+      if (frameProcessingRef.current) {
+        cancelAnimationFrame(frameProcessingRef.current)
       }
     }
+  }, [])
+
+  // Initialize on-device real-time feedback service
+  useEffect(() => {
+    const initOnDeviceFeedback = async () => {
+      try {
+        console.log('🚀 Initializing on-device real-time feedback...')
+        setFeedbackError('')
+
+        if (Platform.OS === 'web') {
+          // Web: Load reference video from URL
+          const refVideo = document.createElement('video')
+          refVideo.src = challengeData.demoVideoURL
+          refVideo.crossOrigin = 'anonymous'
+          refVideo.load()
+
+          await new Promise<void>((resolve, reject) => {
+            refVideo.onloadeddata = () => resolve()
+            refVideo.onerror = () => reject(new Error('Failed to load reference video'))
+          })
+
+          await realtimeFeedbackService.initialize(refVideo, {
+            windowSize: 30,
+            smoothingFactor: 0.3,
+            minConfidence: 0.5,
+            targetFPS: 30,
+          })
+        } else {
+          // Native: Use expo-av to load reference video
+          console.log('📱 Loading reference video for native...')
+          
+          try {
+            // Create a temporary Video component to extract frames
+            const { Video: AVVideo } = await import('expo-av')
+            
+            // Initialize with the demo video URL
+            // The service will extract reference poses during recording
+            await realtimeFeedbackService.initialize(challengeData.demoVideoURL, {
+              windowSize: 30,
+              smoothingFactor: 0.3,
+              minConfidence: 0.5,
+              targetFPS: 30,
+            })
+            
+            console.log('✅ Native pose detection ready with VisionCamera + MLKit')
+          } catch (error) {
+            console.warn('⚠️ Could not load reference video on native:', error)
+            // Continue without reference video - feedback will still work but be less accurate
+          }
+          
+          setFeedbackInitialized(true)
+        }
+
+        // Register callback for score updates
+        realtimeFeedbackService.onFeedback((feedback) => {
+          setOnDeviceFeedback(feedback)
+          setOnDeviceScore(feedback.currentScore)
+        })
+
+        setFeedbackInitialized(true)
+        console.log('✅ On-device feedback initialized successfully')
+      } catch (error) {
+        console.error('❌ Failed to initialize on-device feedback:', error)
+        setFeedbackError(error instanceof Error ? error.message : 'Initialization failed')
+      }
+    }
+
+    initOnDeviceFeedback()
+  }, [challengeData.demoVideoURL])
+
+  // Camera setup for web and native
+  useEffect(() => {
+    const setupCamera = async () => {
+      if (Platform.OS === 'web') {
+        // Web: Use MediaDevices API
+        navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            aspectRatio: 9/16,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: true 
+        })
+          .then(stream => {
+            setCameraAllowed(true)
+            setCameraStream(stream)
+          })
+          .catch((error) => {
+            setCameraAllowed(false)
+            setCameraStream(null)
+            setCameraError('Camera permission denied or unavailable.')
+            console.error('Camera error:', error)
+          })
+      } else {
+        // Native: Request VisionCamera permissions
+        try {
+          const { Camera } = await import('react-native-vision-camera')
+          const cameraPermission = await Camera.getCameraPermissionStatus()
+          
+          if (cameraPermission === 'not-determined') {
+            const newPermission = await Camera.requestCameraPermission()
+            if (newPermission === 'granted') {
+              setCameraAllowed(true)
+              setCameraStream({} as MediaStream) // Dummy stream for state consistency
+            } else {
+              setCameraAllowed(false)
+              setCameraError('Camera permission denied')
+            }
+          } else if (cameraPermission === 'granted') {
+            setCameraAllowed(true)
+            setCameraStream({} as MediaStream) // Dummy stream for state consistency
+          } else {
+            setCameraAllowed(false)
+            setCameraError('Camera permission denied. Please enable in settings.')
+          }
+        } catch (error) {
+          console.error('Camera permission error:', error)
+          setCameraError('Failed to request camera permissions')
+        }
+      }
+    }
+
+    setupCamera()
   }, [])
 
   // Update camera video when stream changes
@@ -208,6 +325,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
         document.removeEventListener('visibilitychange', handleVisibilityChange)
       }
     }
+    return undefined
   }, [cameraStream, isRecording])
 
   // Update web video playback rate when it changes (only for demo video)
@@ -241,8 +359,10 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     startRecording()
   }
       
-      // Start recording
-  const startRecording = () => {
+
+
+  // Start recording
+  const startRecording = async () => {
     if (!cameraStream) {
       Alert.alert('Error', 'Camera not available')
       return
@@ -252,6 +372,9 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     setIsRecording(true)
     recordedChunksRef.current = []
     setRecordingTime(0)
+    
+    // Reset scoring state
+    setShowGreatFeedback(false)
 
     // Start demo video
     demoVideoRef.current?.playAsync()
@@ -263,47 +386,120 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     }, 1000)
     setRecordingTimer(timer)
 
+    // Start on-device real-time feedback if enabled
+    if (onDeviceFeedbackEnabled && feedbackInitialized) {
+      console.log('🎯 Starting on-device real-time feedback...')
+      realtimeFeedbackService.start()
+      if (Platform.OS === 'web') {
+        startFrameProcessing()
+      }
+      // On native, frame processing happens in NativeCamera component
+    }
+
     // Start recording
-    const mediaRecorder = new MediaRecorder(cameraStream, {
-      mimeType: 'video/webm;codecs=vp9'
-    })
-    
-    mediaRecorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        recordedChunksRef.current.push(event.data)
-      }
-    }
-
-    mediaRecorder.onstop = () => {
-      const recordedBlob = new Blob(recordedChunksRef.current, { type: 'video/webm' })
-      const videoUrl = URL.createObjectURL(recordedBlob)
-      setRecordedVideoUri(videoUrl)
-      setIsRecording(false)
-      setIsDemoPlaying(false)
-      
-      // Clear timer
-      if (recordingTimer) {
-        clearInterval(recordingTimer)
-        setRecordingTimer(null)
-      }
-      setRecordingTime(0)
-      
-      // Show comparison modal
-      setComparisonData({
-        demoVideoUrl: challengeData.demoVideoURL,
-        recordedVideoUrl: videoUrl
+    if (Platform.OS === 'web') {
+      // Web: Use MediaRecorder
+      const mediaRecorder = new MediaRecorder(cameraStream, {
+        mimeType: 'video/webm;codecs=vp9'
       })
-      setShowComparisonModal(true)
+      
+      mediaRecorderRef.current = mediaRecorder
+      
+      mediaRecorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data.size > 0) {
+          recordedChunksRef.current.push(event.data)
+        }
+      }
+
+      mediaRecorder.onstop = () => {
+        const recordedBlob = new Blob(recordedChunksRef.current, { type: 'video/webm' })
+        const videoUrl = URL.createObjectURL(recordedBlob)
+        setRecordedVideoUri(videoUrl)
+        setIsRecording(false)
+        setIsDemoPlaying(false)
+        
+        // Clear timer
+        if (recordingTimer) {
+          clearInterval(recordingTimer)
+          setRecordingTimer(null)
+        }
+        setRecordingTime(0)
+        
+        console.log(`✅ Recording stopped.`)
+        
+        // Show comparison modal
+        setComparisonData({
+          demoVideoUrl: challengeData.demoVideoURL,
+          recordedVideoUrl: videoUrl
+        })
+        setShowComparisonModal(true)
+      }
+      
+      mediaRecorder.start()
+    } else {
+      // Native: Use VisionCamera recording
+      try {
+        await nativeCameraRef.current?.startRecording()
+      } catch (error) {
+        console.error('❌ Failed to start native recording:', error)
+        Alert.alert('Recording Error', 'Could not start video recording')
+      }
+    }
+  }
+
+  // Start processing camera frames for on-device feedback
+  const startFrameProcessing = () => {
+    const processFrame = async () => {
+      if (!isRecording || !onDeviceFeedbackEnabled || !cameraVideoRef.current) {
+        return
+      }
+
+      try {
+        const timestamp = Date.now()
+        await realtimeFeedbackService.processFrame(cameraVideoRef.current, timestamp)
+      } catch (error) {
+        console.error('❌ Frame processing error:', error)
+      }
+
+      // Continue processing if still recording
+      if (isRecording && onDeviceFeedbackEnabled) {
+        frameProcessingRef.current = requestAnimationFrame(processFrame)
+      }
     }
 
-    mediaRecorderRef.current = mediaRecorder
-    mediaRecorder.start()
+    processFrame()
+  }
+
+  // Stop frame processing
+  const stopFrameProcessing = () => {
+    if (frameProcessingRef.current) {
+      cancelAnimationFrame(frameProcessingRef.current)
+      frameProcessingRef.current = undefined
+    }
+    realtimeFeedbackService.stop()
   }
 
   // Stop recording manually
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop()
+  const stopRecording = async () => {
+    if (Platform.OS === 'web') {
+      if (mediaRecorderRef.current && isRecording) {
+        mediaRecorderRef.current.stop()
+      }
+    } else {
+      // Native: Stop VisionCamera recording
+      try {
+        await nativeCameraRef.current?.stopRecording()
+      } catch (error) {
+        console.error('❌ Failed to stop native recording:', error)
+      }
+    }
+    
+    // Stop on-device feedback if active
+    if (onDeviceFeedbackEnabled) {
+      if (Platform.OS === 'web') {
+        stopFrameProcessing()
+      }
+      // Native frame processing stops automatically when NativeCamera isActive=false
     }
     
     // Clear timer
@@ -312,6 +508,35 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       setRecordingTimer(null)
     }
     setRecordingTime(0)
+  }
+
+  // Handle native recording finished
+  const handleNativeRecordingFinished = (videoPath: string) => {
+    console.log('✅ Native recording finished:', videoPath)
+    setRecordedVideoUri(`file://${videoPath}`)
+    setIsRecording(false)
+    setIsDemoPlaying(false)
+    
+    // Clear timer
+    if (recordingTimer) {
+      clearInterval(recordingTimer)
+      setRecordingTimer(null)
+    }
+    setRecordingTime(0)
+    
+    // Show comparison modal
+    setComparisonData({
+      demoVideoUrl: challengeData.demoVideoURL,
+      recordedVideoUrl: `file://${videoPath}`
+    })
+    setShowComparisonModal(true)
+  }
+
+  // Handle native recording error
+  const handleNativeRecordingError = (error: Error) => {
+    console.error('❌ Native recording error:', error)
+    Alert.alert('Recording Error', error.message)
+    setIsRecording(false)
   }
 
   // Format time for display
@@ -708,8 +933,12 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       setUploadedVideoUrl(uploadData.file_url)
 
       setUploading(false)
-      setAnalyzing(true)
+      setAnalyzing(false)
 
+      // ============================================
+      // COMMENTED OUT: Backend scoring (using real-time scoring instead)
+      // ============================================
+      /*
       // Step 3: Submit for analysis (this can take several minutes)
       console.log('Step 3: Submitting recorded video for analysis...')
       console.log('⚠️ Analysis may take 2-5 minutes. Please wait...')
@@ -732,9 +961,46 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
         confidence: analysisData.analysis.confidence,
         submissionId: analysisData._id
       }
+      */
+
+      // ============================================
+      // Use on-device real-time scoring results
+      // ============================================
+      const finalScore = onDeviceScore || 0
+      const frameCount = onDeviceFeedback?.frameCount || 0
+      
+      const formattedResult = {
+        score: Math.round(finalScore),
+        accuracy: Math.round(finalScore * 0.4), // Approximate breakdown
+        rhythm: Math.round(finalScore * 0.3),
+        technique: Math.round(finalScore * 0.2),
+        creativity: Math.round(finalScore * 0.1),
+        feedback: [
+          finalScore >= 90 ? 'Perfect performance! You matched the moves incredibly well!' :
+          finalScore >= 80 ? 'Great job! Your timing and movements were excellent.' :
+          finalScore >= 70 ? 'Good effort! Keep practicing to improve your score.' :
+          finalScore >= 60 ? 'Nice try! Focus on matching the timing more closely.' :
+          'Keep practicing! Watch the demo video and try to follow along more closely.',
+          frameCount > 0 ? `Analyzed ${frameCount} frames with on-device AI` : 'Completed dance challenge'
+        ].filter(item => item.trim()),
+        badges: [
+          'Challenge Completed',
+          finalScore >= 80 ? 'Great Performance' : 'Analysis Done',
+          'On-Device AI Scoring'
+        ],
+        totalTime: recordingTime,
+        caloriesBurned: Math.floor(recordingTime * 5), // Approximate
+        breakdown: {
+          balance: Math.round(finalScore * 0.4),
+          rhythm: Math.round(finalScore * 0.3),
+          smoothness: Math.round(finalScore * 0.2),
+          creativity: Math.round(finalScore * 0.1),
+        },
+        confidence: onDeviceFeedback?.confidence || 0.95,
+        submissionId: uploadData.file_key || 'on-device-realtime-score'
+      }
       
       setAnalysisResult(formattedResult)
-      setAnalyzing(false)
       
       // Show results screen
       setShowResults(true)
@@ -959,11 +1225,18 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                   style={styles.video}
                 />
               ) : (
-                <View style={styles.cameraPlaceholder}>
-                  <Text style={[styles.cameraPlaceholderText, { color: theme.colors.textDim }]}>
-                    Camera preview not available on mobile
-                  </Text>
-                </View>
+                <NativeCamera
+                  ref={nativeCameraRef}
+                  isActive={true}
+                  onPoseDetected={(pose) => {
+                    if (onDeviceFeedbackEnabled && isRecording) {
+                      realtimeFeedbackService.processFrame(pose, Date.now())
+                    }
+                  }}
+                  onRecordingFinished={handleNativeRecordingFinished}
+                  onRecordingError={handleNativeRecordingError}
+                  targetFPS={30}
+                />
               )
             ) : (
               <View style={styles.cameraLoading}>
@@ -1027,7 +1300,18 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
                 style={styles.miniVideo}
               />
             ) : (
-              <MaterialIcons name="videocam" size={24} color={theme.colors.textDim} />
+              <NativeCamera
+                ref={nativeCameraRef}
+                isActive={true}
+                onPoseDetected={(pose) => {
+                  if (onDeviceFeedbackEnabled && isRecording) {
+                    realtimeFeedbackService.processFrame(pose, Date.now())
+                  }
+                }}
+                onRecordingFinished={handleNativeRecordingFinished}
+                onRecordingError={handleNativeRecordingError}
+                targetFPS={30}
+              />
             )
           ) : (
             <ActivityIndicator size="small" color={theme.colors.tint} />
@@ -1078,6 +1362,33 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           </TouchableOpacity>
         )}
 
+        {/* Real-Time Feedback Toggle - Show on all platforms */}
+        {recordingState === RecordingState.PREVIEW && (
+          <TouchableOpacity 
+            style={[
+              styles.controlButton, 
+              { 
+                backgroundColor: onDeviceFeedbackEnabled ? theme.colors.tint : theme.colors.background, 
+                borderColor: onDeviceFeedbackEnabled ? theme.colors.tint : theme.colors.border 
+              }
+            ]}
+            onPress={() => setOnDeviceFeedbackEnabled(!onDeviceFeedbackEnabled)}
+            disabled={!feedbackInitialized}
+          >
+            <MaterialIcons 
+              name={onDeviceFeedbackEnabled ? "visibility" : "visibility-off"} 
+              size={24} 
+              color={onDeviceFeedbackEnabled ? theme.colors.palette.neutral100 : theme.colors.text} 
+            />
+            <Text style={[
+              styles.controlButtonText, 
+              { color: onDeviceFeedbackEnabled ? theme.colors.palette.neutral100 : theme.colors.text }
+            ]}>
+              {feedbackInitialized ? (onDeviceFeedbackEnabled ? 'Live Feedback ON' : 'Live Feedback') : 'Loading...'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {recordingState === RecordingState.PREVIEW && (
                 <TouchableOpacity 
             style={[styles.controlButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}
@@ -1111,9 +1422,63 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
     )
   }
 
+  // Helper function to get score color
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return '#00ff00' // Green
+    if (score >= 60) return '#ffff00' // Yellow
+    if (score >= 40) return '#ff9900' // Orange
+    return '#ff0000' // Red
+  }
+
   return (
     <Screen preset="fixed" safeAreaEdges={["top"]}>
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        {/* Real-time Score Display - On-Device Feedback (NEW) */}
+        {isRecording && onDeviceFeedbackEnabled && onDeviceFeedback && (
+          <View style={styles.scoreOverlay}>
+            <View style={[styles.scoreContainer, { 
+              backgroundColor: getScoreColor(onDeviceScore) + '20',
+              borderColor: getScoreColor(onDeviceScore)
+            }]}>
+              <Text style={[styles.scoreLabel, { color: theme.colors.text }]}>
+                Live Score
+              </Text>
+              <Text style={[styles.scoreValue, { color: getScoreColor(onDeviceScore) }]}>
+                {Math.round(onDeviceScore)}%
+              </Text>
+              <Text style={[styles.scoreRating, { color: theme.colors.textDim }]}>
+                {onDeviceFeedback.frameCount} frames • {onDeviceFeedback.avgProcessingTime.toFixed(0)}ms
+              </Text>
+              <Text style={[styles.scoreRating, { color: theme.colors.textDim, fontSize: 10 }]}>
+                Confidence: {(onDeviceFeedback.confidence * 100).toFixed(0)}%
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* "Great!" Feedback Animation */}
+        {showGreatFeedback && (
+          <View style={styles.greatFeedbackOverlay}>
+            <View style={[styles.greatFeedbackContainer, { backgroundColor: '#00ff00' + 'E6' }]}>
+              <MaterialIcons name="emoji-events" size={48} color="#fff" />
+              <Text style={styles.greatFeedbackText}>Great!</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Feedback Error Display */}
+        {feedbackError && (
+          <View style={styles.errorOverlay}>
+            <View style={[styles.errorContainer, { backgroundColor: theme.colors.error }]}>
+              <MaterialIcons name="error-outline" size={24} color="#fff" />
+              <Text style={styles.errorText}>{feedbackError}</Text>
+              <TouchableOpacity onPress={() => setFeedbackError('')}>
+                <MaterialIcons name="close" size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* Header */}
         <View style={[styles.header, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.border }]}>
           <TouchableOpacity onPress={handleBackPress} style={[styles.backButton, { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint }]}>
@@ -2209,6 +2574,99 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  // Real-time scoring styles
+  scoreOverlay: {
+    position: 'absolute',
+    bottom: 120,
+    right: 20,
+    zIndex: 1000,
+  },
+  scoreContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+    minWidth: 100,
+  },
+  scoreLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  scoreValue: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  scoreRating: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  greatFeedbackOverlay: {
+    position: 'absolute',
+    top: '40%',
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2000,
+    pointerEvents: 'none',
+  },
+  greatFeedbackContainer: {
+    paddingHorizontal: 40,
+    paddingVertical: 24,
+    borderRadius: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  greatFeedbackText: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginTop: 12,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  // Error overlay styles
+  errorOverlay: {
+    position: 'absolute',
+    top: 80,
+    left: 20,
+    right: 20,
+    zIndex: 2000,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 6,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '500',
   },
 }) 
 

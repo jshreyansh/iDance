@@ -4,11 +4,24 @@ import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
-import { Camera as VisionCamera, useCameraDevice, useCameraPermission, useCameraFormat } from 'react-native-vision-camera'
 import * as FileSystem from 'expo-file-system'
 import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
 import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
+
+// Conditionally import VisionCamera only for native platforms
+let VisionCamera: any = null
+let useCameraDevice: any = () => null
+let useCameraPermission: any = () => ({ hasPermission: false, requestPermission: () => Promise.resolve(false) })
+let useCameraFormat: any = () => null
+
+if (Platform.OS !== 'web') {
+  const visionCameraModule = require('react-native-vision-camera')
+  VisionCamera = visionCameraModule.Camera
+  useCameraDevice = visionCameraModule.useCameraDevice
+  useCameraPermission = visionCameraModule.useCameraPermission
+  useCameraFormat = visionCameraModule.useCameraFormat
+}
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -44,6 +57,30 @@ export function RecordingOverlay({
 }: RecordingOverlayProps) {
   const { theme } = useAppTheme()
   
+  // Web platform check - return early with message
+  if (Platform.OS === 'web') {
+    return (
+      <Modal visible={visible} transparent animationType="fade">
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <MaterialIcons name="info" size={64} color="#FFD700" style={{ marginBottom: 20 }} />
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 16 }}>
+            Recording Not Available on Web
+          </Text>
+          <Text style={{ color: '#ccc', fontSize: 16, textAlign: 'center', marginBottom: 32, lineHeight: 24 }}>
+            The native recording feature requires a mobile device.{'\n\n'}
+            Please use the Challenge Recording screen instead, or access this feature from the iOS/Android app.
+          </Text>
+          <TouchableOpacity
+            onPress={onClose}
+            style={{ backgroundColor: theme.colors.tint, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 12 }}
+          >
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '600' }}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+    )
+  }
+  
   // Recording flow state
   const [recordingState, setRecordingState] = useState<RecordingState>('loading')
   const [countdownNumber, setCountdownNumber] = useState(5)
@@ -58,7 +95,7 @@ export function RecordingOverlay({
   const [loadingTimeout, setLoadingTimeout] = useState<boolean>(false)
   const [loadingStatus, setLoadingStatus] = useState<string>('Initializing...')
   
-  // Vision Camera setup
+  // Vision Camera setup (only on native)
   const { hasPermission: visionCameraPermission, requestPermission: requestVisionCameraPermission } = useCameraPermission()
   const frontDevice = useCameraDevice('front')
   const cameraFormat = useCameraFormat(frontDevice, [
