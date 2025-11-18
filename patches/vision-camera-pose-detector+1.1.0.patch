@@ -1,0 +1,37 @@
+diff --git a/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m b/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m
+index d459077..f99c369 100644
+--- a/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m
++++ b/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m
+@@ -1,6 +1,7 @@
+-#import <VisionCamera/FrameProcessorPlugin.h>
+-#import <VisionCamera/FrameProcessorPluginRegistry.h>
+-#import <VisionCamera/Frame.h>
++#import "FrameProcessorPlugin.h"
++#import "FrameProcessorPluginRegistry.h"
++#import "Frame.h"
++#import "VisionCameraProxyHolder.h"
+ #import <MLKit.h>
+ 
+ @interface PoseDetectorPlugin : FrameProcessorPlugin
+@@ -11,8 +12,8 @@
+ 
+ @implementation PoseDetectorPlugin
+ 
+-- (instancetype) initWithOptions:(NSDictionary*)options; {
+-  self = [super init];
++- (instancetype) initWithProxy:(VisionCameraProxyHolder*)proxy withOptions:(NSDictionary*)options {
++  self = [super initWithProxy:proxy withOptions:options];
+   return self;
+ }
+ 
+@@ -96,8 +97,8 @@
+ 
+ + (void) load {
+   [FrameProcessorPluginRegistry addFrameProcessorPlugin:@"detectPose"
+-                                        withInitializer:^FrameProcessorPlugin*(NSDictionary* options) {
+-    return [[PoseDetectorPlugin alloc] initWithOptions:options];
++                                        withInitializer:^FrameProcessorPlugin*(VisionCameraProxyHolder* _Nonnull proxy, NSDictionary* _Nullable options) {
++    return [[PoseDetectorPlugin alloc] initWithProxy:proxy withOptions:options];
+   }];
+ }
+ 

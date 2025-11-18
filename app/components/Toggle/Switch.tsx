@@ -107,7 +107,7 @@ function SwitchInput(props: SwitchInputProps) {
       ].filter(Boolean)[0]
     } else {
       return [
-        $innerStyleOverride?.backgroundColor,
+        $innerStyleOverride?.backgroundColor || colors.palette.neutral900,
         disabled && colors.palette.neutral600,
         status === "error" && colors.error,
         colors.palette.neutral200,

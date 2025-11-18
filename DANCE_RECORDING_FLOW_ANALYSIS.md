@@ -143,7 +143,7 @@ const fileInfo = await FileSystem.getInfoAsync(recordedVideoUri)
 const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
 
 // Step 2: Request temp upload URL from backend
-const uploadResponse = await getTempVideoUploadUrl({
+const uploadResponse = await uploadTempVideo({
   file_extension: 'mov',
   content_type: 'video/quicktime',
   file_size_mb: fileSizeMB,

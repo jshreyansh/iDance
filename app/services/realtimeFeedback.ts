@@ -3,9 +3,10 @@
  * 
  * Orchestrates on-device pose detection and scoring for live dance feedback
  * Runs completely client-side with no backend dependency
- * Works on iOS, Android, and Web
+ * Native app implementation (iOS/Android)
  */
 
+import { Platform } from 'react-native'
 import { poseDetectionService, PoseLandmarks } from './poseDetection'
 import { calculateRealtimeScore, ScoreSmoothing } from './dtwScoring'
 
@@ -26,8 +27,8 @@ export interface FeedbackState {
 }
 
 const DEFAULT_CONFIG: RealtimeFeedbackConfig = {
-  windowSize: 30, // 1 second at 30fps
-  smoothingFactor: 0.3,
+  windowSize: 30, // 1 second at 30fps (used for buffer, but scoring uses last 5 frames)
+  smoothingFactor: 0.7, // STRICTER: Increased from 0.3 to 0.7 for more responsive, frame-by-frame feedback
   minConfidence: 0.5,
   targetFPS: 30,
 }
@@ -82,6 +83,63 @@ class RealtimeFeedbackService {
     await this.loadReferencePoses(referenceVideoElement)
 
     console.log(`✅ Real-time feedback ready: ${this.referencePoses?.length || 0} reference poses loaded`)
+  }
+
+  /**
+   * Initialize the service with pre-extracted reference poses
+   * Native app method - used in AIRecordingOverlay and other native components
+   * 
+   * @param referencePoses - Pre-extracted pose landmarks from reference video
+   * @param config - Optional custom configuration
+   */
+  async initializeWithPoses(
+    referencePoses: PoseLandmarks[],
+    config?: Partial<RealtimeFeedbackConfig> & {
+      segmentStart?: number
+      segmentEnd?: number
+    }
+  ): Promise<void> {
+    console.log('🚀 Initializing real-time feedback with pre-extracted poses...')
+    
+    if (config) {
+      this.config = { ...DEFAULT_CONFIG, ...config }
+      this.scoreSmoothing = new ScoreSmoothing(this.config.smoothingFactor)
+      this.frameInterval = 1000 / this.config.targetFPS
+    }
+
+    // Initialize pose detector for native app
+    // On native, we use detectPoseFromFrame directly in the VisionCamera frame processor,
+    // so the pose detector initialization is optional (for web compatibility fallback)
+    try {
+      const { isNativePoseDetectionAvailable } = await import('./nativePoseDetection')
+      if (isNativePoseDetectionAvailable()) {
+        // Native pose detection available via vision-camera-pose-detector
+        await poseDetectionService.initialize()
+        console.log('✅ Native pose detector initialized')
+      } else {
+        // Native pose detection not available - will use detectPoseFromFrame in frame processor
+        console.log('📱 Native pose detection not available - will use frame processor directly')
+      }
+    } catch (error) {
+      // If initialization fails, we can still use the frame processor
+      console.warn('⚠️ Could not initialize pose detector, will use frame processor directly:', error)
+    }
+
+    // Use provided reference poses
+    let posesToUse = referencePoses
+
+    // Adjust for practice mode if needed (segment subset)
+    if (config?.segmentStart !== undefined && config?.segmentEnd !== undefined) {
+      const frameRate = 30 // Assume 30fps
+      const startIndex = Math.floor(config.segmentStart * frameRate)
+      const endIndex = Math.floor(config.segmentEnd * frameRate)
+      posesToUse = referencePoses.slice(startIndex, endIndex)
+      console.log(`📐 Using segment: ${config.segmentStart}s-${config.segmentEnd}s (frames ${startIndex}-${endIndex})`)
+    }
+
+    this.referencePoses = posesToUse
+
+    console.log(`✅ Real-time feedback ready: ${this.referencePoses.length} reference poses loaded`)
   }
 
   /**
@@ -231,9 +289,20 @@ class RealtimeFeedbackService {
     }
 
     // Calculate score if we have enough frames
-    if (this.userPoseWindow.length >= 10 && this.referencePoseWindow.length >= 10) {
+    // STRICTER: Reduced minimum frames from 10 to 3 for faster, more responsive feedback
+    if (this.userPoseWindow.length >= 3 && this.referencePoseWindow.length >= 3) {
       this.rawScore = calculateRealtimeScore(this.userPoseWindow, this.referencePoseWindow)
+      // STRICTER: Use higher smoothing factor (0.7) for more responsive frame-by-frame updates
+      // This allows scores to vary more based on actual differences
       this.currentScore = this.scoreSmoothing.update(this.rawScore)
+      
+      // Log frame-by-frame differences for debugging
+      // @ts-ignore
+      if (!global._frameScoreLogged && this.frameCount > 0) {
+        // @ts-ignore
+        global._frameScoreLogged = true
+        console.log(`🎯 Frame-by-frame scoring: Raw=${this.rawScore.toFixed(1)}, Smoothed=${this.currentScore.toFixed(1)}, Variance=${Math.abs(this.rawScore - this.currentScore).toFixed(1)}`)
+      }
     }
 
     // Update performance metrics

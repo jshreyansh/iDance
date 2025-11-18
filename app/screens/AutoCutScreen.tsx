@@ -6,10 +6,9 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Text } from '@/components/Text'
 import { useAppTheme } from '@/theme/context'
 import * as ImagePicker from 'expo-image-picker'
-import * as FileSystem from 'expo-file-system'
 import Video from 'react-native-video'
 
-import { getTempVideoUploadUrl } from '@/infra/api/endpoints/video.api'
+import { uploadTempVideo } from '@/infra/api/endpoints/video.api'
 import { queueAutoCutJob, getAutoCutJob, AutoCutJobResponse } from '@/infra/api/endpoints/autocut.api'
 
 type SelectedVideo = {
@@ -149,63 +148,23 @@ export const AutoCutScreen: React.FC = () => {
       setJobResult(null)
       setTaskId(null)
 
-      let fileSizeMB = selectedVideo.size / (1024 * 1024)
-      if (!fileSizeMB || Number.isNaN(fileSizeMB) || fileSizeMB === 0) {
-        const info = await FileSystem.getInfoAsync(selectedVideo.uri)
-        fileSizeMB = (info.size || 0) / (1024 * 1024)
-      }
-
-      const uploadMeta = await getTempVideoUploadUrl({
-        file_extension: selectedVideo.name.split('.').pop() || 'mp4',
-        content_type: selectedVideo.type || 'video/mp4',
-        file_size_mb: fileSizeMB || 25,
-        original_filename: selectedVideo.name,
+      const uploadMeta = await uploadTempVideo({
+        uri: Platform.OS === 'web' ? undefined : selectedVideo.uri,
+        file: Platform.OS === 'web' ? (selectedVideo.file as Blob | undefined) : undefined,
+        name: selectedVideo.name || `autocut_${Date.now()}.mp4`,
+        mimeType: selectedVideo.type || 'video/mp4',
+        onProgress: (progress) => {
+          setUploadProgress(Math.max(0, Math.min(100, progress)))
+        },
       })
 
-      const uploadUrl = uploadMeta.upload_url
       const fileUrl = uploadMeta.file_url || uploadMeta.tempVideoUrl
-      if (!uploadUrl || !fileUrl) {
-        throw new Error('Failed to get upload URL')
+      if (!fileUrl) {
+        throw new Error('Failed to upload video')
       }
 
+      setUploadProgress(100)
       setSourceVideoUrl(fileUrl)
-
-      if (Platform.OS === 'web' && selectedVideo.file) {
-        await new Promise<void>((resolve, reject) => {
-          const xhr = new XMLHttpRequest()
-          xhr.upload.addEventListener('progress', (event) => {
-            if (event.lengthComputable) {
-              const progress = (event.loaded / event.total) * 100
-              setUploadProgress(progress)
-            }
-          })
-          xhr.addEventListener('load', () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-              resolve()
-            } else {
-              reject(new Error(`Upload failed with status ${xhr.status}`))
-            }
-          })
-          xhr.addEventListener('error', () => reject(new Error('Upload failed')))
-          xhr.open('PUT', uploadUrl)
-          xhr.setRequestHeader('Content-Type', selectedVideo.type || 'video/mp4')
-          xhr.send(selectedVideo.file as any)
-        })
-      } else {
-        const uploadResult = await FileSystem.uploadAsync(uploadUrl, selectedVideo.uri, {
-          httpMethod: 'PUT',
-          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: {
-            'Content-Type': selectedVideo.type || 'video/mp4',
-          },
-        })
-
-        if (uploadResult.status < 200 || uploadResult.status >= 300) {
-          throw new Error(`Upload failed with status ${uploadResult.status}`)
-        }
-
-        setUploadProgress(100)
-      }
 
       setStatus('queued')
       setStatusMessage('Queuing AutoCut job...')

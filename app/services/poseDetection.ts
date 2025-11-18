@@ -147,6 +147,9 @@ class PoseDetectionService {
    * 
    * Uses vision-camera-pose-detector plugin with MLKit
    * This provides 33 pose landmarks compatible with MediaPipe format
+   * 
+   * Note: On native, actual pose detection happens in VisionCamera frame processor
+   * via detectPoseFromFrame(). This initialization just marks the detector as ready.
    */
   private async initializeNative(): Promise<void> {
     try {
@@ -154,23 +157,40 @@ class PoseDetectionService {
       const { isNativePoseDetectionAvailable } = await import('./nativePoseDetection')
       
       if (!isNativePoseDetectionAvailable()) {
-        console.warn('⚠️ Native pose detection not available, will use web fallback')
-        // Fall back to web implementation
-        await this.initializeWeb()
+        // Don't fall back to web - web APIs don't exist on native
+        // Instead, mark as initialized but note that detection happens via frame processor
+        console.warn('⚠️ vision-camera-pose-detector not available')
+        console.log('📱 Will use detectPoseFromFrame in frame processor directly')
+        
+        // Mark as initialized - detection will happen via frame processor
+        this.detector = {
+          native: true,
+          initialized: true,
+          useFrameProcessor: true
+        }
         return
       }
       
-      // Mark as initialized - actual detection happens in frame processor
+      // Native pose detection is available - mark as initialized
+      // Actual detection happens in frame processor via detectPoseFromFrame
       this.detector = {
         native: true,
-        initialized: true
+        initialized: true,
+        useFrameProcessor: false // Can use detectPoseFromFrame directly
       }
       
       console.log('✅ Native pose detector initialized (MLKit via VisionCamera)')
     } catch (error) {
-      console.error('❌ Failed to initialize native pose detector, falling back to web:', error)
-      // Fall back to web implementation
-      await this.initializeWeb()
+      // Don't fall back to web - that will fail on native
+      console.warn('⚠️ Failed to check native pose detection availability:', error)
+      console.log('📱 Will use detectPoseFromFrame in frame processor directly')
+      
+      // Mark as initialized anyway - detection happens via frame processor
+      this.detector = {
+        native: true,
+        initialized: true,
+        useFrameProcessor: true
+      }
     }
   }
 

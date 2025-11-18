@@ -26,17 +26,13 @@ export const DanceLibraryProScreen: React.FC = () => {
   }
 
   const openWhatsApp = () => {
-    const message = "Hey Dance Buddy user here. Looking to get my personalized dance plan ?"
-    const encodedMessage = encodeURIComponent(message)
-    const whatsappUrl = Platform.OS === 'web' 
-      ? `https://wa.me/14259519883?text=${encodedMessage}`
-      : `whatsapp://send?phone=14259519883&text=${encodedMessage}`
+    const whatsappUrl = 'https://chat.whatsapp.com/HaD1yUlJYY6BpLVDQtvsCu'
     
     Linking.openURL(whatsappUrl).catch((err) => {
       console.error('Error opening WhatsApp:', err)
       Alert.alert(
         'WhatsApp not available',
-        'Please install WhatsApp or contact us at +1 (425) 951-9883'
+        'Please install WhatsApp to join our community group.'
       )
     })
   }

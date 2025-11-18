@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react'
-import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator, Animated } from 'react-native'
+import { View, FlatList, Dimensions, StatusBar, Platform, TouchableWithoutFeedback, TouchableOpacity, ViewToken, Text, Image, Pressable, Modal, ActivityIndicator, Animated, Alert, ScrollView } from 'react-native'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import { PanGestureHandler, State } from 'react-native-gesture-handler'
@@ -17,7 +17,10 @@ import { Switch } from '@/components/Toggle/Switch'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
 import { RecordingOverlay } from '@/components/RecordingOverlay'
+import { AIRecordingOverlay } from '@/components/AIRecordingOverlay'
 import { BlurView } from 'expo-blur'
+import { extractPosesFromNativeVideo } from '@/utils/nativeVideoPoseExtraction'
+import { PoseLandmarks } from '@/services/poseDetection'
 import { ReportContentModal } from '@/components/ReportContentModal'
 import { ContentActionsModal } from '@/components/ContentActionsModal'
 import { BlockUserModal } from '@/components/BlockUserModal'
@@ -31,6 +34,7 @@ import { ViewerActionRail } from '@/components/VideoReel/ViewerActionRail'
 import { VoiceVisualizerChip } from '@/components/VideoReel/VoiceVisualizerChip'
 import { VoiceSessionOverlay } from '@/components/VideoReel/VoiceSessionOverlay'
 import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
+import { colors } from '@/theme/colors'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -205,8 +209,15 @@ export const VideoReelScreen = () => {
   
   // Recording overlay state
   const [showRecordingOverlay, setShowRecordingOverlay] = useState(false)
+  const [showAIRecordingOverlay, setShowAIRecordingOverlay] = useState(false)
   const [showGuestModal, setShowGuestModal] = useState(false)
   const [showAddContentModal, setShowAddContentModal] = useState(false)
+  
+  // AI Record state - pose extraction before opening overlay
+  const [aiRecordLoading, setAiRecordLoading] = useState(false)
+  const [extractedPoses, setExtractedPoses] = useState<PoseLandmarks[] | null>(null)
+  const [showAIReadyModal, setShowAIReadyModal] = useState(false)
+  const [poseExtractionProgress, setPoseExtractionProgress] = useState(0)
   // Practice warmup state
   const warmupAbortRef = useRef<AbortController | null>(null)
   const [isWarmupActive, setIsWarmupActive] = useState(false)
@@ -339,7 +350,7 @@ export const VideoReelScreen = () => {
           id: p._id,
           sessionId: p.sessionId || p._id, // NEW: Extract sessionId from feed post
           videoUrl: p.processedVideoURL || p.videoURL,
-          thumbnail: p.videoThumbnailUrl,
+          thumbnail: p.videoThumbnailUrl || p.thumbnailURL || p.thumbnail_url || p.previewImage,
           caption: p.highlightText,
           user: { id: p.userId || p.userProfile?.id, name: p.userProfile?.displayName, avatar: p.userProfile?.avatarUrl },
           likes: p.likesCount,
@@ -510,6 +521,11 @@ export const VideoReelScreen = () => {
         setShowStepsList(false)
         setLoadingBreakdown(false)
         setSelectedSteps([])
+        // Reset AI Record state when switching videos
+        setExtractedPoses(null)
+        setAiRecordLoading(false)
+        setShowAIReadyModal(false)
+        setPoseExtractionProgress(0)
       }
     }
   })
@@ -524,6 +540,36 @@ export const VideoReelScreen = () => {
       return `${secs}.${milliseconds.toString().padStart(3, '0')}s`
     }
     
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Format current time with 2 decimal places
+  const formatCurrentTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = Math.floor(seconds % 60)
+    const milliseconds = Math.floor((seconds % 1) * 100) // Get 2 decimal places (hundredths)
+    
+    if (mins === 0) {
+      return `${secs}.${milliseconds.toString().padStart(2, '0')}s`
+    }
+    
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Format total duration with 1 decimal place (rounded up)
+  const formatTotalDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    
+    if (mins === 0) {
+      // Round up to 1 decimal place: multiply by 10, round up using Math.ceil, then format
+      const roundedUp = Math.ceil(seconds * 10) / 10
+      const roundedSecs = Math.floor(roundedUp)
+      const roundedTenths = Math.floor((roundedUp % 1) * 10)
+      
+      return `${roundedSecs}.${roundedTenths}s`
+    }
+    
+    const secs = Math.floor(seconds % 60)
     return `${mins}:${secs.toString().padStart(2, '0')}`
   }
 
@@ -613,6 +659,104 @@ export const VideoReelScreen = () => {
     setIsMirrored(prev => !prev)
   }
 
+  // AI Record handler - Extract poses before opening overlay
+  const handleAIRecordPress = useCallback(async () => {
+    if (aiRecordLoading) return // Prevent multiple calls
+    
+    const currentVideo = items[currentIndex]
+    if (!currentVideo?.videoUrl) {
+      console.error('❌ No video URL available for AI Record')
+      return
+    }
+
+    // Check if we already have extracted poses for this video
+    if (extractedPoses && extractedPoses.length > 0) {
+      // Poses already extracted - show ready modal
+      setShowAIReadyModal(true)
+      return
+    }
+
+    try {
+      setAiRecordLoading(true)
+      setPoseExtractionProgress(0)
+      
+      console.log('🎯 Starting pose extraction for AI Record...')
+      console.log(`   Video URL: ${currentVideo.videoUrl}`)
+      console.log(`   Segment: ${practiceOn && showTrimMode ? loopStartTime : 0}s - ${practiceOn && showTrimMode ? loopEndTime : videoDuration}`)
+      
+      // Extract poses from reference video
+      const poses = await extractPosesFromNativeVideo(currentVideo.videoUrl, {
+        segmentStart: practiceOn && showTrimMode ? loopStartTime : 0,
+        segmentEnd: practiceOn && showTrimMode ? loopEndTime : (videoDuration > 0 ? videoDuration : undefined),
+        frameRate: 30,
+        onProgress: (progress) => {
+          setPoseExtractionProgress(progress)
+          console.log(`📊 Pose extraction progress: ${Math.round(progress)}%`)
+        }
+      })
+
+      if (poses.length === 0) {
+        console.warn('⚠️ No poses extracted - AI features will be disabled')
+        Alert.alert(
+          'Pose Extraction Failed',
+          'Could not extract poses from the video. AI features will not be available.',
+          [{ text: 'OK' }]
+        )
+        setAiRecordLoading(false)
+        return
+      }
+
+      console.log(`✅ Successfully extracted ${poses.length} poses`)
+      
+      // Store extracted poses
+      setExtractedPoses(poses)
+      setAiRecordLoading(false)
+      
+      // Show ready modal
+      setShowAIReadyModal(true)
+      
+    } catch (error: any) {
+      console.error('❌ Error extracting poses:', error)
+      setAiRecordLoading(false)
+      Alert.alert(
+        'Pose Extraction Error',
+        error.message || 'Failed to extract poses. Please try again.',
+        [{ text: 'OK' }]
+      )
+    }
+  }, [aiRecordLoading, items, currentIndex, extractedPoses, practiceOn, showTrimMode, loopStartTime, loopEndTime, videoDuration])
+
+  // AI Record button handler - Enables trim/practice mode first if needed
+  const handleAIRecordButtonPress = useCallback(async () => {
+    // Check guest restrictions first
+    if (handleGuestRestriction()) return
+    if (aiRecordLoading) return // Prevent multiple clicks during loading
+    
+    // If trim mode or practice mode is not enabled, enable both and return
+    // This allows user to select which part they want to practice first
+    if (!showTrimMode || !practiceOn) {
+      setShowTrimMode(true)
+      setPracticeOn(true)
+      // Initialize trim range and enable looping automatically (matching toggleTrimMode behavior)
+      if (videoDuration > 0) {
+        setLoopStartTime(0)
+        setLoopEndTime(videoDuration)
+        setIsLooping(true)
+      }
+      return
+    }
+    
+    // Both trim mode and practice mode are enabled - proceed with AI Record flow
+    // If we already have poses, show ready modal
+    if (extractedPoses && extractedPoses.length > 0) {
+      setShowAIReadyModal(true)
+      return
+    }
+    
+    // Start pose extraction
+    await handleAIRecordPress()
+  }, [handleGuestRestriction, aiRecordLoading, showTrimMode, practiceOn, videoDuration, extractedPoses, setShowTrimMode, setPracticeOn, setLoopStartTime, setLoopEndTime, setIsLooping, setShowAIReadyModal, handleAIRecordPress])
+
   // Cleanup effect to pause all videos when screen loses focus or unmounts
   useFocusEffect(
     useCallback(() => {
@@ -693,9 +837,10 @@ export const VideoReelScreen = () => {
       <ReelCard
       key={item.id}
       item={item}
-      isActive={index === currentIndex && !pausedByUser && !showRecordingOverlay}
-      showRecordingOverlay={showRecordingOverlay}
+      isActive={index === currentIndex && !pausedByUser && !showRecordingOverlay && !showAIRecordingOverlay}
+      showRecordingOverlay={showRecordingOverlay || showAIRecordingOverlay}
       setShowRecordingOverlay={setShowRecordingOverlay}
+      setShowAIRecordingOverlay={setShowAIRecordingOverlay}
       onTogglePause={handleTogglePause}
       onToggleMute={handleToggleMute}
       muted={muted}
@@ -814,6 +959,8 @@ export const VideoReelScreen = () => {
       onSeekStart={onSeekStart}
       onSeekComplete={onSeekComplete}
       formatTime={formatTime}
+      formatCurrentTime={formatCurrentTime}
+      formatTotalDuration={formatTotalDuration}
       seekToTimestamp={seekToTimestamp}
       // Trim functionality
       showTrimMode={showTrimMode}
@@ -985,9 +1132,14 @@ export const VideoReelScreen = () => {
       }}
       theme={theme}
       fromScreen={fromScreen}
+      aiRecordLoading={aiRecordLoading}
+      extractedPoses={extractedPoses}
+      setShowAIReadyModal={setShowAIReadyModal}
+      handleAIRecordPress={handleAIRecordPress}
+      handleAIRecordButtonPress={handleAIRecordButtonPress}
       />
     )
-  }, [currentIndex, pausedByUser, showRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant])
+  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress])
 
   // Generate random "tried this" count for each video (based on item ID for consistency)
   const getTriedThisCount = useCallback((itemId: string) => {
@@ -1240,6 +1392,214 @@ export const VideoReelScreen = () => {
         }}
       />
 
+      {/* AI Recording Overlay - Enhanced recording with real-time AI feedback */}
+      <AIRecordingOverlay
+        visible={showAIRecordingOverlay}
+        videoUrl={items[currentIndex]?.videoUrl || ''}
+        initialTimestamp={currentTime}
+        practiceMode={
+          practiceOn
+            ? {
+                isActive: true,
+                segmentStart: showTrimMode ? loopStartTime : 0,
+                segmentEnd: showTrimMode ? loopEndTime : videoDuration,
+                playbackSpeed: playbackSpeed,
+                isLooping: isLooping,
+              }
+            : undefined
+        }
+        preExtractedPoses={extractedPoses || undefined}
+        onClose={() => {
+          setShowAIRecordingOverlay(false)
+          // Keep extracted poses in memory for quick re-open
+        }}
+        onSave={(videoUri, duration) => {
+          // TODO: Handle save - upload to server, navigate to review, etc.
+          setShowAIRecordingOverlay(false)
+        }}
+      />
+
+      {/* AI Dance Studio Ready Modal */}
+      <Modal
+        visible={showAIReadyModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowAIReadyModal(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.7)',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: 20,
+        }}>
+          <View style={{
+            backgroundColor: theme.colors.background,
+            borderRadius: 24,
+            padding: 24,
+            width: '100%',
+            maxWidth: 380,
+            alignItems: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 12,
+            elevation: 12,
+          }}>
+            {/* Success Icon */}
+            <View style={{
+              width: 80,
+              height: 80,
+              borderRadius: 40,
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginBottom: 20,
+            }}>
+              <MaterialIcons name="check-circle" size={48} color="#10B981" />
+            </View>
+
+            {/* Title */}
+            <Text style={{
+              fontSize: 24,
+              fontWeight: 'bold',
+              color: theme.colors.text,
+              textAlign: 'center',
+              marginBottom: 12,
+            }}>
+              AI Dance Studio is Ready for Practice
+            </Text>
+
+            {/* Practice Details */}
+            {practiceOn && (
+              <View style={{
+                width: '100%',
+                backgroundColor: theme.colors.palette.neutral100,
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 24,
+                gap: 12,
+              }}>
+                <View style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}>
+                  <Text style={{
+                    fontSize: 14,
+                    color: theme.colors.textDim,
+                    fontWeight: '600',
+                  }}>
+                    Speed:
+                  </Text>
+                  <View style={{
+                    backgroundColor: theme.colors.tint,
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 16,
+                  }}>
+                    <Text style={{
+                      fontSize: 14,
+                      color: '#FFFFFF',
+                      fontWeight: '700',
+                    }}>
+                      {playbackSpeed}x
+                    </Text>
+                  </View>
+                </View>
+                <View style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}>
+                  <Text style={{
+                    fontSize: 14,
+                    color: theme.colors.textDim,
+                    fontWeight: '600',
+                  }}>
+                    Segment:
+                  </Text>
+                  <View style={{
+                    backgroundColor: theme.colors.tint,
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 16,
+                  }}>
+                    <Text style={{
+                      fontSize: 14,
+                      color: '#FFFFFF',
+                      fontWeight: '700',
+                    }}>
+                      {Math.floor(showTrimMode ? loopStartTime : 0)}s - {Math.floor(showTrimMode ? loopEndTime : videoDuration)}s
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* Info Text */}
+            <Text style={{
+              fontSize: 14,
+              color: theme.colors.textDim,
+              textAlign: 'center',
+              marginBottom: 24,
+              lineHeight: 20,
+            }}>
+              {extractedPoses?.length || 0} poses extracted and ready for real-time feedback
+            </Text>
+
+            {/* Action Buttons */}
+            <View style={{
+              flexDirection: 'row',
+              gap: 12,
+              width: '100%',
+            }}>
+              <TouchableOpacity
+                onPress={() => setShowAIReadyModal(false)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  backgroundColor: theme.colors.palette.neutral100,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: theme.colors.text,
+                }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowAIReadyModal(false)
+                  setShowAIRecordingOverlay(true)
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  backgroundColor: theme.colors.tint,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '600',
+                  color: '#FFFFFF',
+                }}>
+                  Start
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Loading overlay - animated fade out when ready */}
       <Animated.View
         style={{
@@ -1291,7 +1651,7 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void> }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   const shimmerAnim = useRef(new Animated.Value(0)).current
@@ -1409,6 +1769,12 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
   // Trim handles gesture handlers with improved precision
   const [dragStartPosition, setDragStartPosition] = useState(0)
   const [dragStartTime, setDragStartTime] = useState(0)
+  
+  // Current time badge drag handlers
+  const [isDraggingCurrentTime, setIsDraggingCurrentTime] = useState(false)
+  const [currentTimeDragStartPosition, setCurrentTimeDragStartPosition] = useState(0)
+  const [currentTimeDragStartTime, setCurrentTimeDragStartTime] = useState(0)
+  const [currentTimeDragPosition, setCurrentTimeDragPosition] = useState(0) // Track current drag position
 
   const handleStartDrag = (handle: 'start' | 'end') => {
     setIsDragging(true)
@@ -1453,11 +1819,57 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     setDragStartPosition(0)
     setDragStartTime(0)
   }
+  
+  // Current time badge drag handlers
+  const handleStartCurrentTimeDrag = () => {
+    setIsDraggingCurrentTime(true)
+    setCurrentTimeDragStartPosition(currentPosition)
+    setCurrentTimeDragStartTime(currentTime)
+    setCurrentTimeDragPosition(currentPosition)
+    // Pause video when starting to drag
+    if (isActive) {
+      onTogglePause()
+    }
+  }
+  
+  const handleCurrentTimeDrag = (event: any) => {
+    if (!isDraggingCurrentTime) return
+    
+    const { translationX } = event.nativeEvent
+    
+    // Calculate new position based on starting position + translation
+    const newPosition = Math.max(0, Math.min(timelineWidth, currentTimeDragStartPosition + translationX))
+    setCurrentTimeDragPosition(newPosition) // Update drag position for smooth badge movement
+    
+    const progress = newPosition / timelineWidth
+    const time = progress * videoDuration
+    
+    // Add minimum step size for less sensitivity (0.1 seconds)
+    const stepSize = 0.1
+    const snappedTime = Math.round(time / stepSize) * stepSize
+    
+    // Clamp to video duration
+    const clampedTime = Math.max(0, Math.min(snappedTime, videoDuration))
+    
+    // Update current time and seek video
+    onSeek(clampedTime)
+    seekToTimestamp(clampedTime, 0, videoRef)
+  }
+  
+  const handleEndCurrentTimeDrag = () => {
+    setIsDraggingCurrentTime(false)
+    setCurrentTimeDragStartPosition(0)
+    setCurrentTimeDragStartTime(0)
+    setCurrentTimeDragPosition(0)
+  }
 
   // Calculate positions for trim handles (prevent division by zero and clamp values)
   const startPosition = videoDuration > 0 ? (loopStartTime / videoDuration) * timelineWidth : 0
   const endPosition = videoDuration > 0 ? (loopEndTime / videoDuration) * timelineWidth : timelineWidth
-  const currentPosition = videoDuration > 0 ? Math.min(Math.max(currentTime / videoDuration, 0), 1) * timelineWidth : 0
+  // Calculate current position - use drag position if actively dragging, otherwise use currentTime
+  const currentPosition = isDraggingCurrentTime && currentTimeDragPosition > 0
+    ? currentTimeDragPosition
+    : (videoDuration > 0 ? Math.min(Math.max(currentTime / videoDuration, 0), 1) * timelineWidth : 0)
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
@@ -1588,6 +2000,20 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           onStepsPress={onBreakdown as any}
           loadingSteps={loadingBreakdown}
           hasBreakdownData={Boolean(breakdownData)}
+          onAIRecordPress={async () => {
+            if (handleGuestRestriction()) return
+            if (aiRecordLoading) return // Prevent multiple clicks during loading
+            
+            // If we already have poses, show ready modal
+            if (extractedPoses && extractedPoses.length > 0) {
+              setShowAIReadyModal(true)
+              return
+            }
+            
+            // Start pose extraction
+            await handleAIRecordPress()
+          }}
+          aiRecordLoading={aiRecordLoading}
           theme={theme}
         />
       )}
@@ -1612,7 +2038,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 zIndex: 10
               }}>
                 <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
-                  {formatTime(currentTime)}
+                  {formatCurrentTime(currentTime)}
                 </Text>
               </View>
 
@@ -1628,7 +2054,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 zIndex: 10
               }}>
                 <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {videoDuration > 0 ? formatTime(videoDuration) : '--:--'}
+                  {videoDuration > 0 ? formatTotalDuration(videoDuration) : '--:--'}
                 </Text>
               </View>
 
@@ -1651,21 +2077,34 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           {/* Professional Trim Handles - shown when in trim mode */}
           {showTrimMode && (
             <View style={{ position: 'relative' }}>
-              {/* Current time badge - positioned above the current time indicator */}
-              <View style={{
-                position: 'absolute',
-                left: Math.max(0, Math.min(currentPosition - 30, timelineWidth - 60)),
-                top: -32,
-                backgroundColor: 'rgba(0,0,0,0.85)',
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 12,
-                zIndex: 10
-              }}>
-                <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
-                  {formatTime(currentTime)}
-                </Text>
-              </View>
+              {/* Current time badge - draggable to seek video */}
+              <PanGestureHandler
+                onHandlerStateChange={(event: any) => {
+                  if (event.nativeEvent.state === State.BEGAN) {
+                    handleStartCurrentTimeDrag()
+                  } else if (event.nativeEvent.state === State.END || event.nativeEvent.state === State.CANCELLED) {
+                    handleEndCurrentTimeDrag()
+                  }
+                }}
+                onGestureEvent={handleCurrentTimeDrag}
+              >
+                <View style={{
+                  position: 'absolute',
+                  left: Math.max(0, Math.min(currentPosition - 30, timelineWidth - 60)),
+                  top: -32,
+                  backgroundColor: isDraggingCurrentTime ? 'rgba(0,0,0,0.95)' : 'rgba(0,0,0,0.85)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                  zIndex: 10,
+                  minWidth: 60,
+                  alignItems: 'center',
+                }}>
+                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
+                    {formatCurrentTime(currentTime)}
+                  </Text>
+                </View>
+              </PanGestureHandler>
 
               {/* Total duration badge - positioned on the right */}
               <View style={{
@@ -1679,29 +2118,64 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 zIndex: 10
               }}>
                 <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {videoDuration > 0 ? formatTime(videoDuration) : '--:--'}
+                  {videoDuration > 0 ? formatTotalDuration(videoDuration) : '--:--'}
                 </Text>
               </View>
 
-              {/* Professional Trim Timeline */}
-              <View style={{ height: 40, justifyContent: 'center' }}>
-                {/* Main timeline background */}
-                <View style={{ 
-                  height: 8, 
-                  backgroundColor: 'rgba(255,255,255,0.15)', 
-                  borderRadius: 4,
-                  position: 'relative'
-                }} />
+              {/* Professional Trim Timeline with Video Thumbnails */}
+              <View style={{ height: 50, justifyContent: 'center', position: 'relative' }}>
+                {/* Video Thumbnail Strip */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  scrollEnabled={false}
+                  style={{ 
+                    height: 40,
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: 5,
+                  }}
+                  contentContainerStyle={{
+                    flexDirection: 'row',
+                    height: 40,
+                  }}
+                >
+                  {/* {(() => {
+                    // Calculate number of thumbnails needed to fill timeline width
+                    const thumbnailWidth = 40 // Each thumbnail is 40px wide
+                    const numThumbnails = Math.ceil(timelineWidth / thumbnailWidth) + 1 // Add 1 for safety
+                    const thumbnailUrl = item.thumbnail || 'https://placehold.co/200x200?text=Video'
+                    
+                    return Array.from({ length: numThumbnails }, (_, index) => (
+                      <Image
+                        key={index}
+                        source={{ uri: thumbnailUrl }}
+                        style={{
+                          width: thumbnailWidth,
+                          height: 40,
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                        }}
+                        resizeMode="cover"
+                      />
+                    ))
+                  })()} */}
+                </ScrollView>
                 
-                {/* Selected range highlight */}
+                {/* Selected range highlight overlay */}
                 <View style={{
                   position: 'absolute',
                   left: startPosition,
                   width: endPosition - startPosition,
-                  height: 8,
-                  backgroundColor: theme.colors.tint,
+                  height: 40,
+                  backgroundColor: 'rgba(0, 0, 0, 0.38)',
                   borderRadius: 4,
-                  top: 16
+                  top: 5,
+                  borderLeftWidth: 3,
+                  borderRightWidth: 3,
+                  borderTopWidth: 1,
+                  borderBottomWidth: 1,
+                  borderColor: theme.colors.white,
                 }} />
                 
                 {/* Current time indicator */}
@@ -1709,15 +2183,16 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   position: 'absolute',
                   left: currentPosition - 1.5,
                   width: 3,
-                  height: 8,
+                  height: 40,
                   backgroundColor: 'white',
                   borderRadius: 1.5,
-                  top: 16,
+                  top: 5,
                   shadowColor: '#000',
                   shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 2,
-                  elevation: 2
+                  shadowOpacity: 0.5,
+                  shadowRadius: 3,
+                  elevation: 3,
+                  zIndex: 5
                 }} />
                 
                 {/* Start trim handle */}
@@ -1734,10 +2209,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   <View style={{
                     position: 'absolute',
                     left: startPosition - 12,
-                    top: 8,
+                    top: 13,
                     width: 24,
                     height: 24,
-                    backgroundColor: theme.colors.tint,
+                    backgroundColor: theme.colors.white,
                     borderRadius: 4,
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -1745,12 +2220,13 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                     shadowOffset: { width: 0, height: 2 },
                     shadowOpacity: 0.4,
                     shadowRadius: 4,
-                    elevation: 6
+                    elevation: 6,
+                    zIndex: 10
                   }}>
                     <View style={{
                       width: 6,
                       height: 12,
-                      backgroundColor: 'white',
+                      backgroundColor: 'black',
                       borderRadius: 1
                     }} />
                     <Text style={{
@@ -1779,10 +2255,10 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   <View style={{
                     position: 'absolute',
                     left: endPosition - 12,
-                    top: 8,
+                    top: 13,
                     width: 24,
                     height: 24,
-                    backgroundColor: theme.colors.tint,
+                    backgroundColor: theme.colors.white,
                     borderRadius: 4,
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -1790,12 +2266,13 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                     shadowOffset: { width: 0, height: 2 },
                     shadowOpacity: 0.4,
                     shadowRadius: 4,
-                    elevation: 6
+                    elevation: 6,
+                    zIndex: 10
                   }}>
                     <View style={{
                       width: 6,
                       height: 12,
-                      backgroundColor: 'white',
+                      backgroundColor: 'black',
                       borderRadius: 1
                     }} />
                     <Text style={{
@@ -1815,50 +2292,99 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         </View>
       )}
 
-      {/* Bottom action CTAs: Learn button and Dance button */}
-      {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 100 }}>
-          {/* Learn button - Primary action */}
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={onPracticeToggle}
+      {/* Unified bottom buttons - always shown (Tools + AI Record) */}
+      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', gap: 12, zIndex: 100 }}>
+        {/* Tools button with toggle switch */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={onPracticeToggle}
+          style={{
+            flex: 3,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 6,
+            borderRadius: 24,
+            backgroundColor: 'rgba(76, 76, 76, 0.8)' ,
+            flexDirection: 'row',
+            gap: 12,
+            borderWidth: 1,
+            borderColor: 'rgba(0,0,0,0.08)',
+          }}
+        >
+          
+          <Text style={{ color: '#ffffff', fontWeight: '800' }}>Tools</Text>
+          <Switch
+            value={practiceOn}
+            onValueChange={onPracticeToggle}
+          />
+        </TouchableOpacity>
+
+        {/* AI Record button with shimmer effect */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={handleAIRecordButtonPress}
+          disabled={aiRecordLoading}
+          style={{
+            flex: 4.5,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 14,
+            borderRadius: 24,
+            backgroundColor: aiRecordLoading ? 'rgba(76, 76, 76, 0.25)' : colors.tint,
+            flexDirection: 'row',
+            gap: 8,
+            opacity: aiRecordLoading ? 0.8 : 1,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Shimmer overlay */}
+          <Animated.View
             style={{
-              flex: 1.5,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingVertical: 10,
-              paddingHorizontal: 12,
-              borderRadius: 10,
-              backgroundColor: '#FFFFFF',
-              overflow: 'hidden',
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              transform: [{ translateX: shimmerTranslateX }],
             }}
+            pointerEvents="none"
           >
-            {/* Shimmer overlay */}
-            <Animated.View
+            <LinearGradient
+              colors={['transparent', shimmerHighlight, 'transparent']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
               style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                transform: [{ translateX: shimmerTranslateX }],
+                width: 200,
+                height: '100%',
               }}
-              pointerEvents="none"
-            >
-              <LinearGradient
-                colors={['transparent', shimmerHighlight, 'transparent']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{
-                  width: 200,
-                  height: '100%',
-                }}
-              />
-            </Animated.View>
-            
-            {/* Left side: LIVE badge and viewer count */}
-            {fromScreen !== 'LearnDanceFromVideos' ? (
+            />
+          </Animated.View>
+          
+          {aiRecordLoading ? (
+            <>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              Setting Up..
+              </Text>
+            </>
+          ) : (
+            <>
+              <MaterialIcons name="auto-awesome" size={20} color='#FFFFFF' />
+              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                AI Record
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+
+
+      {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
+      {!practiceOn && (
+        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
+          {/* Live counter chip - moved from Learn button */}
+          {fromScreen !== 'LearnDanceFromVideos' && (
+            <View style={{ marginBottom: 8 }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -1868,6 +2394,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   borderRadius: 999,
                   backgroundColor: 'rgba(0, 0, 0, 0.45)',
                   gap: 8,
+                  alignSelf: 'flex-start',
                 }}
               >
                 <View
@@ -1885,87 +2412,8 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   </Text>
                 </View>
               </View>
-            ) : (
-              <View />
-            )}
-            
-            {/* Right side: Learn with AI text and icon */}
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-             
-              <Text style={{ color: '#111111', fontWeight: '800' }}>Learn  </Text>
-              <MaterialIcons name="auto-awesome" size={16} color="#111111" style={{ marginRight: 6 }} />
             </View>
-          </TouchableOpacity>
-
-          {/* Spacer */}
-          <View style={{ width: 12 }} />
-
-          {/* Dance button - Secondary action */}
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => {
-              // Check guest restrictions first
-              if (handleGuestRestriction()) return
-
-              // Show recording overlay instead of navigating
-              setShowRecordingOverlay(true)
-            }}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingVertical: 10,
-              paddingHorizontal: 16,
-              borderRadius: 10,
-              backgroundColor: 'rgba(0, 0, 0, 0.75)',
-              flexDirection: 'row',
-              gap: 8,
-              borderWidth: 1,
-              borderColor: 'rgba(0,0,0,0.4)',
-            }}
-          >
-            <MaterialIcons name="videocam" size={20} color='#FFFFFF' />
-            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Dance</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Dance button - shown when in practice mode */}
-      {practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94 }}>
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => {
-              // Check guest restrictions first
-              if (handleGuestRestriction()) return
-
-              // Show recording overlay instead of navigating
-              setShowRecordingOverlay(true)
-            }}
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingVertical: 14,
-              borderRadius: 12,
-              backgroundColor: '#FFFFFF',
-              flexDirection: 'row',
-              gap: 8,
-              borderWidth: 1,
-              borderColor: 'rgba(0,0,0,0.08)',
-            }}
-          >
-            <MaterialIcons name="videocam" size={20} color='#111111' />
-            <Text style={{ color: '#111111', fontWeight: '800' }}>
-              {showTrimMode ? 'Record & Compare' : 'Dance'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-
-      {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
-      {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             <TouchableOpacity
               onPress={() => {

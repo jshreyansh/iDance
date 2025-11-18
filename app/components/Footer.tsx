@@ -57,9 +57,7 @@ const socialLinks = [
     iconSet: "FontAwesome",
     label: "WhatsApp",
     onPress: () => {
-      const whatsappUrl = Platform.OS === 'web' 
-        ? "https://wa.me/918770026706" 
-        : "whatsapp://send?phone=918770026706"
+      const whatsappUrl = 'https://chat.whatsapp.com/HaD1yUlJYY6BpLVDQtvsCu'
       Linking.openURL(whatsappUrl)
     }
   },

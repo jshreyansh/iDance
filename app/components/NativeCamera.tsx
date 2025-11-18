@@ -39,14 +39,17 @@ export const NativeCamera = forwardRef<NativeCameraRef, NativeCameraProps>(
       runAtTargetFps(targetFPS, () => {
         try {
           // Detect pose from frame
-          const pose = detectPoseFromFrame(frame)
+          // Pass frame timestamp (in seconds) - detectPoseFromFrame will convert to milliseconds
+          const frameTimestamp = frame.timestamp ? frame.timestamp * 1000 : undefined
+          const pose = detectPoseFromFrame(frame, frameTimestamp)
           
           if (pose && onPoseDetected) {
             // Call the callback with detected pose
             onPoseDetected(pose)
           }
         } catch (error) {
-          console.error('Frame processing error:', error)
+          // Error handling - in worklet context, errors should be handled on JS side
+          // This try-catch prevents the frame processor from crashing
         }
       })
     }, [onPoseDetected, targetFPS])

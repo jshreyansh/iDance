@@ -461,7 +461,7 @@ const OnboardingResetOnLogout = ({ children }: { children: React.ReactNode }) =>
 
 const $updateGateContainer: ViewStyle = {
   flex: 1,
-  backgroundColor: "#050505",
+  backgroundColor: "#000000",
   alignItems: "center",
   justifyContent: "center",
   paddingHorizontal: 32,
@@ -477,6 +477,7 @@ const $updateAnimationContainer: ViewStyle = {
 const $updateVideo: ViewStyle = {
   width: 180,
   height: 180,
+  
 }
 
 const $updateMessageText: TextStyle = {

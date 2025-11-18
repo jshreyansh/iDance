@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
 import Slider from '@react-native-community/slider'
 import * as FileSystem from 'expo-file-system'
-import { getTempVideoUploadUrl, uploadVideoToS3, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
+import { uploadTempVideo, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
 import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
 
@@ -1321,38 +1321,20 @@ function ReviewDrawer({
         throw new Error('Recorded video file not found')
       }
       
-      const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
-      
-      // Step 2: Get temp upload URL
-      setScoringStep('Getting upload URL...')
+      // Step 2: Upload via temp video API
+      setScoringStep('Uploading video...')
       setScoringProgress(20)
       
-      const uploadResponse = await getTempVideoUploadUrl({
-        file_extension: 'mov',
-        content_type: 'video/quicktime',
-        file_size_mb: fileSizeMB,
-        original_filename: `recording_${Date.now()}.mov`
-      })
-      
-      // Step 3: Upload video file to S3 directly using FileSystem
-      setScoringStep('Uploading video to S3...')
-      setScoringProgress(30)
-      
-      const uploadResult = await FileSystem.uploadAsync(
-        uploadResponse.upload_url,
-        recordedVideoUri,
-        {
-          httpMethod: 'PUT',
-          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: {
-            'Content-Type': 'video/quicktime',
-          },
+      const uploadResponse = await uploadTempVideo({
+        uri: recordedVideoUri,
+        name: `recording_${Date.now()}.mov`,
+        mimeType: 'video/quicktime',
+        onProgress: (progress) => {
+          const normalizedProgress = Math.max(0, Math.min(100, progress))
+          setScoringProgress(20 + Math.round((normalizedProgress / 100) * 40))
+          setScoringStep(`Uploading video... ${Math.round(normalizedProgress)}%`)
         }
-      )
-      
-      if (uploadResult.status !== 200) {
-        throw new Error(`Upload failed with status ${uploadResult.status}`)
-      }
+      })
       
       setScoringProgress(70)
       
@@ -1443,38 +1425,21 @@ function ReviewDrawer({
         throw new Error('Recorded video file not found')
       }
       
-      const fileSizeMB = (fileInfo.size || 0) / (1024 * 1024)
-      
-      // Step 2: Get temp upload URL
-      setExportStep('Getting upload URL...')
+      // Step 2: Upload via temp video API
+      setExportStep('Uploading video...')
       setExportProgress(20)
       
-      const uploadResponse = await getTempVideoUploadUrl({
-        file_extension: 'mov',
-        content_type: 'video/quicktime',
-        file_size_mb: fileSizeMB,
-        original_filename: `recording_${Date.now()}.mov`
-      })
-      
-      // Step 3: Upload video file to S3
-      setExportStep('Uploading video...')
-      setExportProgress(30)
-      
-      const uploadResult = await FileSystem.uploadAsync(
-        uploadResponse.upload_url,
-        recordedVideoUri,
-        {
-          httpMethod: 'PUT',
-          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: {
-            'Content-Type': 'video/quicktime',
-          },
+      const uploadResponse = await uploadTempVideo({
+        uri: recordedVideoUri,
+        name: `recording_${Date.now()}.mov`,
+        mimeType: 'video/quicktime',
+        onProgress: (progress) => {
+          const normalizedProgress = Math.max(0, Math.min(100, progress))
+          const interpolated = 20 + (normalizedProgress / 100) * 30
+          setExportProgress(interpolated)
+          setExportStep(`Uploading video... ${Math.round(normalizedProgress)}%`)
         }
-      )
-      
-      if (uploadResult.status !== 200) {
-        throw new Error(`Upload failed with status ${uploadResult.status}`)
-      }
+      })
       
       setExportProgress(50)
       

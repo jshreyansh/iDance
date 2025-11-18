@@ -23,6 +23,8 @@ interface PracticeControlsProps {
   onStepsPress: () => void | Promise<void>
   loadingSteps: boolean
   hasBreakdownData: boolean
+  onAIRecordPress?: () => void | Promise<void>
+  aiRecordLoading?: boolean
   theme: Theme
 }
 
@@ -44,6 +46,8 @@ export function PracticeControls({
   onStepsPress,
   loadingSteps,
   hasBreakdownData,
+  onAIRecordPress,
+  aiRecordLoading = false,
   theme,
 }: PracticeControlsProps) {
   const primaryColor = theme.colors.palette.primary500
@@ -237,6 +241,7 @@ export function PracticeControls({
           paddingHorizontal: 6,
           borderRadius: 28,
           backgroundColor: 'rgba(0,0,0,0.6)',
+          marginBottom: 16,
         }}
       >
         {loadingSteps ? (
