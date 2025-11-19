@@ -2391,6 +2391,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                   alignItems: 'center',
                   paddingHorizontal: 12,
                   paddingVertical: 6,
+                  marginBottom :10 ,
                   borderRadius: 999,
                   backgroundColor: 'rgba(0, 0, 0, 0.45)',
                   gap: 8,

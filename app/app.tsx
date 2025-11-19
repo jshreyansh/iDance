@@ -258,7 +258,7 @@ export function App() {
         } else {
           // No update available
           setUpdateStatus("success")
-          setUpdateMessage("Best Experience Live")
+          setUpdateMessage("Dance mode - ON")
           const timeout = setTimeout(() => {
             if (!isMounted) return
             setUpdateStatus("idle")
@@ -270,7 +270,7 @@ export function App() {
         if (isMounted) {
           // Update check failed or timed out, proceed with existing version
           setUpdateStatus("error")
-          setUpdateMessage("Groove mode: ON")
+          setUpdateMessage("Dance mode - ON")
           const timeout = setTimeout(() => {
             if (!isMounted) return
             setUpdateStatus("idle")
@@ -468,15 +468,15 @@ const $updateGateContainer: ViewStyle = {
 }
 
 const $updateAnimationContainer: ViewStyle = {
-  width: 180,
-  height: 180,
+  width: 280,
+  height: 280,
   alignItems: "center",
   justifyContent: "center",
 }
 
 const $updateVideo: ViewStyle = {
-  width: 180,
-  height: 180,
+  width: 280,
+  height: 280,
   
 }
 

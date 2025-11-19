@@ -217,7 +217,7 @@ export const MyPlanScreen: React.FC = () => {
         <View style={themed($headerSection)}>
           <View style={themed($proBadge)}>
             <MaterialIcons name="workspace-premium" size={20} color={theme.colors.tint} />
-            <Text text="PRO" style={themed($proBadgeText)} />
+            <Text text="Premium" style={themed($proBadgeText)} />
           </View>
      
         </View>

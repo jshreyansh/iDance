@@ -37,7 +37,7 @@ export function EnhancedWelcomeScreen({
   const { theme: { colors, spacing } } = useAppTheme()
   const { setAuthToken } = useAuth()
   const videoRef = useRef<Video>(null)
-  const [isMuted, setIsMuted] = useState(true)
+
 
   const handleGuestLogin = async () => {
     try {
@@ -88,17 +88,7 @@ export function EnhancedWelcomeScreen({
     onNext()
   }
 
-  const handleToggleMute = async () => {
-    try {
-      const newMutedState = !isMuted
-      setIsMuted(newMutedState)
-      if (videoRef.current) {
-        await videoRef.current.setIsMutedAsync(newMutedState)
-      }
-    } catch (error) {
-      console.error('Error toggling mute:', error)
-    }
-  }
+ 
   
   // Animation values
   const logoScale = useSharedValue(0)
@@ -253,11 +243,11 @@ export function EnhancedWelcomeScreen({
               style={$demoVideo}
               resizeMode={ResizeMode.COVER}
               shouldPlay
-              isMuted={isMuted}
+              isMuted
               isLooping
               useNativeControls={true}
             />
-            <TouchableOpacity
+            {/* <TouchableOpacity
               onPress={handleToggleMute}
               style={$muteButton}
               activeOpacity={0.7}
@@ -267,7 +257,7 @@ export function EnhancedWelcomeScreen({
                 size={20}
                 color="#FFFFFF"
               />
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </Animated.View>
         </View>
 
