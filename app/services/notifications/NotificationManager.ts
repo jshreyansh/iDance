@@ -56,23 +56,8 @@ export class NotificationManager {
 
     const attempts = Device.isDevice ? this.MAX_TOKEN_ATTEMPTS : 1
 
-    // Log network status for diagnostics (if available)
-    // Note: expo-network is optional - check network status if package is available
-    try {
-      // Try to import and use expo-network if available
-      const Network = require('expo-network')
-      if (Network && Network.getNetworkStateAsync) {
-        const networkState = await Network.getNetworkStateAsync()
-        console.log('🌐 Network status:', {
-          isConnected: networkState.isConnected,
-          isInternetReachable: networkState.isInternetReachable,
-          type: networkState.type,
-        })
-      }
-    } catch (networkError) {
-      // expo-network not available or failed - skip network check
-      console.log('ℹ️  Network status check skipped (expo-network not available)')
-    }
+    // Note: Network status check removed to avoid Metro bundler issues
+    // Network connectivity is handled by the token fetch retry logic below
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {

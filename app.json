@@ -48,7 +48,8 @@
     },
     "infoPlist": {
       "ITSAppUsesNonExemptEncryption": false,
-      "UIDeviceFamily": [1]
+      "UIDeviceFamily": [1],
+      "NSUserNotificationUsageDescription": "Dance Buddy sends reminders and updates to keep your dance journey on track."
     },
     "entitlements": {
       "com.apple.developer.applesignin": [
