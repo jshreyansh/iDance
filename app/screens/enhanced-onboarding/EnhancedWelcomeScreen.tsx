@@ -16,7 +16,7 @@ import { useAppTheme } from '@/theme/context'
 import { Text } from '@/components/Text'
 import { Button } from '@/components/Button'
 import { ResizeMode, Video } from 'expo-av'
-const demoVideo = require('../../../assets/onboarding/demo.mp4')
+const demoVideo = { uri: 'https://idanceshreyansh-videos.s3.ap-south-1.amazonaws.com/migrated/proddemo.mp4' }
 
 const FEATURE_MESSAGES = [
   "Space for every dancer",
@@ -37,6 +37,14 @@ export function EnhancedWelcomeScreen({
   const { theme: { colors, spacing } } = useAppTheme()
   const { setAuthToken } = useAuth()
   const videoRef = useRef<Video>(null)
+  const hasMutedOnceRef = useRef(false)
+
+  const ensureVideoMuted = () => {
+    if (videoRef.current && !hasMutedOnceRef.current) {
+      videoRef.current.setIsMutedAsync(true).catch(() => {})
+      hasMutedOnceRef.current = true
+    }
+  }
 
 
   const handleGuestLogin = async () => {
@@ -173,7 +181,7 @@ export function EnhancedWelcomeScreen({
   return (
     <View style={[$container, { backgroundColor: colors.background }]}>
       {/* Skip Button - Top Right */}
-      {/* <View style={$skipButtonContainer}>
+      <View style={$skipButtonContainer}>
         <Button
           text="Guest"
           preset="default"
@@ -190,11 +198,11 @@ export function EnhancedWelcomeScreen({
             { 
               color: colors.textDim,
               fontWeight: '100',
-              fontSize: 14,
+              fontSize: 12,
             }
           ]}
         />
-      </View> */}
+      </View>
       
       <View style={$contentContainer}>
        
@@ -243,8 +251,8 @@ export function EnhancedWelcomeScreen({
               style={$demoVideo}
               resizeMode={ResizeMode.COVER}
               shouldPlay
-              isMuted
               isLooping
+              onLoad={ensureVideoMuted}
               useNativeControls={true}
             />
             {/* <TouchableOpacity
@@ -317,7 +325,7 @@ const $contentContainer: ViewStyle = {
   flex: 1,
   justifyContent: 'space-between',
   paddingHorizontal: 24,
-  paddingBottom: 40,
+  paddingBottom: 20,
 }
 
 const $logoContainer: ViewStyle = {
@@ -341,6 +349,7 @@ const $textContainer: ViewStyle = {
   flex: 1,
   justifyContent: 'center',
   alignItems: 'center',
+  marginTop:40
 }
 
 const $title: TextStyle = {
@@ -418,14 +427,14 @@ const $secondaryButtonContainer: ViewStyle = {
 
 const $skipButtonContainer: ViewStyle = {
   position: 'absolute',
-  top: 50,
+  top: 30,
   right: 24,
   zIndex: 10,
 }
 
 const $skipButton: ViewStyle = {
-  paddingVertical: 8,
-  paddingHorizontal: 16,
+  paddingVertical: 4,
+  paddingHorizontal: 10,
   borderRadius: 8,
-  minHeight: 36,
+  minHeight: 30,
 }

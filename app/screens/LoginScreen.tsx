@@ -1,5 +1,5 @@
 import { FC, useRef, useState, useMemo, ComponentType } from "react"
-import { TextInput, TextStyle, ViewStyle, Alert, View, Dimensions, Image, TouchableOpacity, Platform, ImageStyle } from "react-native"
+import { TextInput, TextStyle, ViewStyle, Alert, View, Dimensions, Image, TouchableOpacity, Platform, ImageStyle, Linking } from "react-native"
 import { Button } from "@/components/Button"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
@@ -27,6 +27,48 @@ import { LoadingSpinner } from "@/components/LoadingSpinner"
 import { getExistingTemporarySessionId } from "@/utils/temporarySessionId"
 import { cleanupOnboardingData, shouldCleanupOnboardingData } from "@/utils/onboardingCleanup"
 import { saveOnboardingData } from "@/infra/api/endpoints/onboarding.api"
+
+const SUPPORT_CONTACT_NUMBER = '918770026706'
+
+const getSupportMessage = (context: string) =>
+  encodeURIComponent(`Hey! I need help with ${context} on Dance Buddy.`)
+
+const contactSupportViaWhatsApp = (context: string) => {
+  const message = getSupportMessage(context)
+  const whatsappUrl = `whatsapp://send?phone=${SUPPORT_CONTACT_NUMBER}&text=${message}`
+
+  Linking.openURL(whatsappUrl).catch(() => {
+    Alert.alert('WhatsApp unavailable', 'Trying to open SMS instead.', [
+      { text: 'OK', onPress: () => contactSupportViaSMS(context) },
+    ])
+  })
+}
+
+const contactSupportViaSMS = (context: string) => {
+  const message = getSupportMessage(context)
+  const smsUrl =
+    Platform.OS === 'ios'
+      ? `sms:${SUPPORT_CONTACT_NUMBER}&body=${message}`
+      : `sms:${SUPPORT_CONTACT_NUMBER}?body=${message}`
+
+  Linking.openURL(smsUrl).catch((smsError) => {
+    console.error('SMS contact failed:', smsError)
+    Alert.alert('Unable to contact', 'Please reach us at +91 87700 26706')
+  })
+}
+
+const promptSupportOptions = (context: string) => {
+  Alert.alert(
+    'Need help?',
+    'Chat with us on WhatsApp or send a quick text.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'WhatsApp', onPress: () => contactSupportViaWhatsApp(context) },
+      { text: 'Text Message', onPress: () => contactSupportViaSMS(context) },
+    ],
+    { cancelable: true }
+  )
+}
 
 interface LoginScreenProps extends AppStackScreenProps<"Login"> {}
 
@@ -447,6 +489,15 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
             />
           </View>
 
+        <TouchableOpacity
+          style={themed($helpButton)}
+          activeOpacity={0.8}
+          onPress={() => promptSupportOptions('Sign In')}
+        >
+          <MaterialIcons name="support-agent" size={18} color={colors.tint} />
+          <Text style={themed($helpButtonText)}>Need help? Message us</Text>
+        </TouchableOpacity>
+
           {/* Guest Access Button */}
           {/* <Button
             testID="guest-login-button"
@@ -752,6 +803,21 @@ const $signUpButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.tint,
   fontSize: 16,
   fontWeight: 'bold',
+})
+
+const $helpButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: spacing.xs,
+  marginTop: spacing.md,
+  paddingVertical: spacing.sm,
+})
+
+const $helpButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  color: colors.tint,
+  fontSize: 14,
+  fontWeight: '600',
 })
 
 const $responseText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({

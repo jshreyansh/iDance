@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Dimensions, ImageBackground, Modal, StatusBar, StyleSheet, TouchableOpacity, View, Animated } from "react-native"
+import {
+  Alert,
+  Dimensions,
+  ImageBackground,
+  Modal,
+  Platform,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  TouchableOpacity,
+  View,
+  Animated,
+  ScrollView,
+} from "react-native"
 import { useFocusEffect, useNavigation } from "@react-navigation/native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { LinearGradient } from "expo-linear-gradient"
@@ -15,11 +28,31 @@ import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { useAppTheme } from "@/theme/context"
 import { AccuracyBucket, BeatEngine, BeatEvent, RhythmEvaluator, RhythmScoreSnapshot } from "@/utils/rhythmSense"
+import { SkeletonOverlay } from "@/components/SkeletonOverlay"
+import { detectPoseFromFrame } from "@/services/nativePoseDetection"
+import { PoseLandmark, PoseLandmarks } from "@/services/poseDetection"
+import { Camera, useCameraDevice, useCameraPermission, useFrameProcessor, runAtTargetFps } from "react-native-vision-camera"
+import { Worklets } from "react-native-worklets-core"
+import { VisionCameraProxy } from "react-native-vision-camera"
+
+if (Platform.OS !== "web" && VisionCameraProxy) {
+  try {
+    VisionCameraProxy.initFrameProcessorPlugin?.()
+  } catch (error) {
+    console.warn("[RhythmSense] VisionCameraProxy init failed", error)
+  }
+}
 
 const SCREEN = Dimensions.get("window")
 const STORAGE_KEY = "rhythmSense.bestScore"
 
 type Stage = "intro" | "levels" | "play" | "results"
+
+type SoundPool = {
+  sounds: Audio.Sound[]
+  nextIndex: number
+  poolSize: number
+}
 
 interface FeedbackState {
   bucket: AccuracyBucket
@@ -54,6 +87,22 @@ type RhythmLevel = {
   displayPattern: string
 }
 
+type MotionSample = {
+  x: number
+  y: number
+  timestamp: number
+  span?: number
+}
+
+const LOWER_BODY_INDICES = [
+  PoseLandmark.LEFT_HIP,
+  PoseLandmark.RIGHT_HIP,
+  PoseLandmark.LEFT_KNEE,
+  PoseLandmark.RIGHT_KNEE,
+  PoseLandmark.LEFT_ANKLE,
+  PoseLandmark.RIGHT_ANKLE,
+]
+
 const LEVELS: RhythmLevel[] = [
   {
     id: "level-1",
@@ -76,13 +125,89 @@ const LEVELS: RhythmLevel[] = [
     pattern: [0, 4, 6, 8, 12, 14],
     displayPattern: "1 • 2 • 2& • 3 • 4 • 4&",
   },
+  {
+    id: "level-4",
+    title: "Level 4",
+    description: "Add the triplet push",
+    pattern: [0, 3, 4, 7, 8, 11, 12, 15],
+    displayPattern: "1 • 1a • 2 • 2a • 3 • 3a • 4 • 4a",
+  },
+  {
+    id: "level-5",
+    title: "Level 5",
+    description: "Offbeats & anticipations",
+    pattern: [2, 4, 7, 8, 10, 13, 15],
+    displayPattern: "1& • 2 • 2a • 3 • 3& • 4e • 4a",
+  },
+  {
+    id: "level-6",
+    title: "Level 6",
+    description: "Broken sixteenth run",
+    pattern: [1, 2, 5, 6, 9, 11, 13, 15],
+    displayPattern: "1e • 1& • 2e • 2& • 3e • 3a • 4e • 4a",
+  },
+  {
+    id: "level-7",
+    title: "Level 7",
+    description: "Offset pickups",
+    pattern: [2, 5, 7, 10, 11, 12, 13, 15],
+    displayPattern: "1& • 2e • 2a • 3& • 3a • 4 • 4e • 4a",
+  },
+  {
+    id: "level-8",
+    title: "Level 8",
+    description: "Stacked sixteenth grid",
+    pattern: [0, 1, 2, 3, 6, 9, 10, 14],
+    displayPattern: "1 • 1e • 1& • 1a • 2& • 3e • 3& • 4&",
+  },
+  {
+    id: "level-9",
+    title: "Level 9",
+    description: "Full syncopation challenge",
+    pattern: [0, 3, 5, 6, 9, 11, 12, 14, 15],
+    displayPattern: "1 • 1a • 2e • 2& • 3e • 3a • 4 • 4& • 4a",
+  },
 ]
 
-const BASE_BPM = 80
+const LOCKED_LEVEL_MIN = 4
+
+const createSoundPool = async (
+  asset: number,
+  options?: {
+    poolSize?: number
+    volume?: number
+  },
+): Promise<SoundPool> => {
+  const poolSize = options?.poolSize ?? 3
+  const volume = options?.volume ?? 1
+  const sounds: Audio.Sound[] = []
+
+  for (let i = 0; i < poolSize; i++) {
+    const sound = new Audio.Sound()
+    await sound.loadAsync(asset, { shouldPlay: false, volume })
+    sounds.push(sound)
+  }
+
+  return { sounds, nextIndex: 0, poolSize }
+}
+
+const playFromPool = (pool: SoundPool | null) => {
+  if (!pool || pool.poolSize === 0) return
+  const sound = pool.sounds[pool.nextIndex]
+  pool.nextIndex = (pool.nextIndex + 1) % pool.poolSize
+
+  sound
+    .setPositionAsync(0)
+    .then(() => sound.playAsync().catch(() => sound.replayAsync().catch(() => {})))
+    .catch(() => sound.replayAsync().catch(() => {}))
+}
+
+const BASE_BPM = 70
 
 export const RhythmSenseScreen: React.FC = () => {
   const navigation = useNavigation()
   const { theme } = useAppTheme()
+  const isPoseSupported = Platform.OS !== "web"
 
   const [stage, setStage] = useState<Stage>("intro")
   const [selectedLevel, setSelectedLevel] = useState<RhythmLevel>(LEVELS[0])
@@ -92,6 +217,7 @@ export const RhythmSenseScreen: React.FC = () => {
   const [remainingSeconds, setRemainingSeconds] = useState(20)
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
   const [currentSubdivision, setCurrentSubdivision] = useState(0)
+  const stageRef = useRef<Stage>(stage)
   const feedbackAnim = useRef(new Animated.Value(0)).current
   const tapPulseAnim = useRef(new Animated.Value(1)).current
   const beatPulseAnim = useRef(new Animated.Value(1)).current
@@ -102,15 +228,35 @@ export const RhythmSenseScreen: React.FC = () => {
   const beatUnsubscribeRef = useRef<(() => void) | null>(null)
   const metronomeReadyRef = useRef(false)
   const metronomeSoundsRef = useRef<{
-    accent: Audio.Sound | null
-    snare: Audio.Sound | null
-    hihat: Audio.Sound | null
+    accent: SoundPool | null
+    snare: SoundPool | null
+    hihat: SoundPool | null
   }>({
     accent: null,
     snare: null,
     hihat: null,
   })
   const patternSetRef = useRef(new Set(activePattern))
+  const [poseInputEnabled, setPoseInputEnabled] = useState(false)
+  const [poseDetected, setPoseDetected] = useState(false)
+  const [poseDetectionQuality, setPoseDetectionQuality] = useState(0)
+  const [poseStatusMessage, setPoseStatusMessage] = useState<string | null>(null)
+  const [currentPose, setCurrentPose] = useState<PoseLandmarks | null>(null)
+  const lastVirtualTapRef = useRef(0)
+  const lastPoseUpdateRef = useRef(0)
+  const lowerBodyHistoryRef = useRef<MotionSample | null>(null)
+  const lowerBodyBufferRef = useRef<MotionSample[]>([])
+  const lowerBodyStableRef = useRef<MotionSample | null>(null)
+  const lowerBodyVisibilityFramesRef = useRef(0)
+  const lastMotionTriggerRef = useRef(0)
+  const { hasPermission: hasCameraPermission, requestPermission: requestCameraPermission } = useCameraPermission()
+  const frontCamera = useCameraDevice("front")
+  const poseInputAvailable = isPoseSupported && !!frontCamera
+  const poseCameraActive = poseInputEnabled && poseInputAvailable && hasCameraPermission && stage === "play"
+
+  useEffect(() => {
+    stageRef.current = stage
+  }, [stage])
 
   useEffect(() => {
     Audio.setAudioModeAsync({
@@ -126,6 +272,37 @@ export const RhythmSenseScreen: React.FC = () => {
     patternSetRef.current = new Set(activePattern)
   }, [activePattern])
 
+  useEffect(() => {
+    if (!poseCameraActive) {
+      setCurrentPose(null)
+      setPoseDetected(false)
+      setPoseDetectionQuality(0)
+      setPoseStatusMessage(null)
+      lowerBodyHistoryRef.current = null
+      lowerBodyBufferRef.current = []
+      lowerBodyStableRef.current = null
+      lowerBodyVisibilityFramesRef.current = 0
+    }
+  }, [poseCameraActive])
+
+  useEffect(() => {
+    if (!poseCameraActive) return
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastPoseUpdateRef.current > 900) {
+        setPoseDetected(false)
+        setPoseDetectionQuality(0)
+        setCurrentPose(null)
+      }
+    }, 400)
+    return () => clearInterval(watchdog)
+  }, [poseCameraActive])
+
+  useEffect(() => {
+    if (!isPoseSupported && poseInputEnabled) {
+      setPoseInputEnabled(false)
+    }
+  }, [isPoseSupported, poseInputEnabled])
+
   const cleanupBeatEngine = useCallback(() => {
     beatUnsubscribeRef.current?.()
     beatUnsubscribeRef.current = null
@@ -135,14 +312,9 @@ export const RhythmSenseScreen: React.FC = () => {
 
   const ensureMetronomeSounds = useCallback(async () => {
     if (!metronomeReadyRef.current) {
-      const accent = new Audio.Sound()
-      await accent.loadAsync(bassAsset, { shouldPlay: false, volume: 1 })
-
-      const snare = new Audio.Sound()
-      await snare.loadAsync(snareAsset, { shouldPlay: false, volume: 0.9 })
-
-      const hihat = new Audio.Sound()
-      await hihat.loadAsync(hihatAsset, { shouldPlay: false, volume: 0.8 })
+      const accent = await createSoundPool(bassAsset, { poolSize: 4, volume: 1 })
+      const snare = await createSoundPool(snareAsset, { poolSize: 4, volume: 0.9 })
+      const hihat = await createSoundPool(hihatAsset, { poolSize: 4, volume: 0.8 })
 
       metronomeSoundsRef.current = { accent, snare, hihat }
       metronomeReadyRef.current = true
@@ -178,6 +350,36 @@ export const RhythmSenseScreen: React.FC = () => {
     })
   }, [ensureMetronomeSounds])
 
+  const handlePoseInputToggle = useCallback(
+    async (value: boolean) => {
+      if (!value) {
+        setPoseInputEnabled(false)
+        return
+      }
+
+      if (!isPoseSupported) {
+        Alert.alert("Not supported", "Motion input is available on iOS and Android only.")
+        return
+      }
+
+      if (!frontCamera) {
+        Alert.alert("Camera unavailable", "We couldn't find a front-facing camera.")
+        return
+      }
+
+      if (!hasCameraPermission) {
+        const granted = await requestCameraPermission()
+        if (!granted) {
+          Alert.alert("Camera permission needed", "Allow camera access to track your footwork.")
+          return
+        }
+      }
+
+      setPoseInputEnabled(true)
+    },
+    [frontCamera, hasCameraPermission, isPoseSupported, requestCameraPermission],
+  )
+
   useEffect(() => {
     if (!feedback) return
     feedbackAnim.setValue(1)
@@ -203,23 +405,16 @@ export const RhythmSenseScreen: React.FC = () => {
       const position = event.subdivisionIndex % 16
       if (!patternSetRef.current.has(position)) return
 
-      const { accent, hihat } = metronomeSoundsRef.current as {
-        accent: Audio.Sound | null
-        snare: Audio.Sound | null
-        hihat: Audio.Sound | null
+      const { accent, snare, hihat } = metronomeSoundsRef.current
+
+      let soundPool: SoundPool | null = accent
+      if (event.subdivision === "&") {
+        soundPool = snare ?? accent
+      } else if (event.subdivision === "e" || event.subdivision === "a") {
+        soundPool = hihat ?? accent
       }
 
-      const sound =
-        event.subdivision === "&" || event.subdivision === "e" || event.subdivision === "a"
-          ? hihat ?? accent
-          : accent
-
-      if (sound) {
-        sound
-          .setPositionAsync(0)
-          .then(() => sound.playAsync().catch(() => sound.replayAsync().catch(() => {})))
-          .catch(() => sound.replayAsync().catch(() => {}))
-      }
+      playFromPool(soundPool)
 
       requestAnimationFrame(() => {
         Animated.sequence([
@@ -240,7 +435,7 @@ export const RhythmSenseScreen: React.FC = () => {
   )
 
   const handleRoundComplete = useCallback(async () => {
-    if (stage === "results") return
+    if (stageRef.current === "results") return
     cleanupBeatEngine()
     if (countdownTimerRef.current) {
       clearInterval(countdownTimerRef.current)
@@ -256,7 +451,7 @@ export const RhythmSenseScreen: React.FC = () => {
         return prev
       })
     }
-  }, [cleanupBeatEngine, score, stage])
+  }, [cleanupBeatEngine, score])
 
   const handleStartGame = useCallback(
     async (level: RhythmLevel) => {
@@ -333,6 +528,225 @@ export const RhythmSenseScreen: React.FC = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
   }, [stage])
 
+  const triggerVirtualTap = useCallback(() => {
+    const now = Date.now()
+    if (now - lastVirtualTapRef.current < 220) {
+      return
+    }
+    lastVirtualTapRef.current = now
+    handleTapInput()
+  }, [handleTapInput])
+
+  const detectMotionGestures = useCallback(
+    (pose: PoseLandmarks, timestampMs: number) => {
+      const anchors = LOWER_BODY_INDICES
+        .map((idx) => pose.landmarks[idx])
+        .filter((kp) => kp && typeof kp.visibility === "number" && kp.visibility > 0.45)
+
+      if (anchors.length < 3) {
+        lowerBodyVisibilityFramesRef.current = Math.max(lowerBodyVisibilityFramesRef.current - 1, -6)
+        if (lowerBodyVisibilityFramesRef.current <= -6) {
+          lowerBodyHistoryRef.current = null
+          lowerBodyBufferRef.current = []
+          lowerBodyStableRef.current = null
+        }
+        return
+      }
+
+      lowerBodyVisibilityFramesRef.current = Math.min(lowerBodyVisibilityFramesRef.current + 1, 12)
+
+      const avg = anchors.reduce(
+        (acc, kp) => {
+          acc.x += kp.x
+          acc.y += kp.y
+          return acc
+        },
+        { x: 0, y: 0 },
+      )
+      const avgX = avg.x / anchors.length
+      const avgY = avg.y / anchors.length
+      const minY = Math.min(...anchors.map((kp) => kp.y))
+      const maxY = Math.max(...anchors.map((kp) => kp.y))
+      const spanY = Math.max(0.15, maxY - minY)
+
+      const sample: MotionSample = { x: avgX, y: avgY, timestamp: timestampMs, span: spanY }
+      const prev = lowerBodyHistoryRef.current
+
+      if (prev) {
+        const deltaTime = sample.timestamp - prev.timestamp
+        if (deltaTime > 1500) {
+          lowerBodyStableRef.current = prev
+        }
+      }
+
+      lowerBodyHistoryRef.current = sample
+
+      const buffer = lowerBodyBufferRef.current
+      buffer.push(sample)
+      if (buffer.length > 6) {
+        buffer.shift()
+      }
+
+      const smoothed = buffer.reduce(
+        (acc, item) => {
+          acc.x += item.x
+          acc.y += item.y
+          acc.span = (acc.span || 0) + (item.span || spanY)
+          return acc
+        },
+        { x: 0, y: 0, span: 0 },
+      )
+      const frameCount = buffer.length
+      const smoothSample: MotionSample = {
+        x: smoothed.x / frameCount,
+        y: smoothed.y / frameCount,
+        timestamp: sample.timestamp,
+        span: (smoothed.span || 0) / frameCount,
+      }
+
+      const baseline = lowerBodyStableRef.current
+      if (!baseline) {
+        lowerBodyStableRef.current = { ...smoothSample }
+        return
+      }
+
+      const timeSinceBaseline = smoothSample.timestamp - baseline.timestamp
+      if (timeSinceBaseline < 120) {
+        return
+      }
+
+      const spanValue = smoothSample.span ?? spanY
+      const spanScale = 0.5 + Math.min(Math.max(spanValue, 0.15), 0.7) * 1.2
+      const stepThreshold = 0.035 * spanScale
+      const jumpThreshold = 0.028 * spanScale
+      const depthThreshold = 0.18
+      const baselineSpan = baseline.span ?? spanValue
+
+      const deltaX = Math.abs(smoothSample.x - baseline.x)
+      const deltaY = baseline.y - smoothSample.y
+      const spanRatio = Math.abs(spanValue - baselineSpan) / Math.max(baselineSpan, 0.2)
+
+      const stepDetected = deltaX > stepThreshold
+      const jumpDetected = Math.abs(deltaY) > jumpThreshold
+      const depthDetected = spanRatio > depthThreshold
+
+      const sinceLastTrigger = smoothSample.timestamp - lastMotionTriggerRef.current
+
+      if (
+        (stepDetected || jumpDetected || depthDetected) &&
+        timeSinceBaseline <= 1000 &&
+        sinceLastTrigger > 90
+      ) {
+        triggerVirtualTap()
+        lastMotionTriggerRef.current = smoothSample.timestamp
+        lowerBodyStableRef.current = { ...smoothSample }
+        lowerBodyBufferRef.current = []
+        return
+      }
+
+      const stabilityThresholdX = stepThreshold * 0.45
+      const stabilityThresholdY = jumpThreshold * 0.45
+      const stabilitySpan = depthThreshold * 0.4
+
+      if (
+        deltaX < stabilityThresholdX &&
+        Math.abs(deltaY) < stabilityThresholdY &&
+        spanRatio < stabilitySpan
+      ) {
+        lowerBodyStableRef.current = { ...smoothSample }
+      } else if (timeSinceBaseline > 1400) {
+        lowerBodyStableRef.current = { ...smoothSample }
+      }
+    },
+    [triggerVirtualTap],
+  )
+
+  const handlePoseDetected = useCallback(
+    (pose: PoseLandmarks | null, timestampMs: number) => {
+      if (!poseInputEnabled || stage !== "play") {
+        return
+      }
+
+      if (!pose || !pose.landmarks) {
+        setPoseDetected(false)
+        setPoseDetectionQuality(0)
+        setPoseStatusMessage("Move into frame so we can track your movement")
+        setCurrentPose(null)
+        lowerBodyHistoryRef.current = null
+        lowerBodyBufferRef.current = []
+        lowerBodyStableRef.current = null
+        lowerBodyVisibilityFramesRef.current = 0
+        return
+      }
+
+      lastPoseUpdateRef.current = Date.now()
+      setCurrentPose(pose)
+
+      const visibleLandmarks = pose.landmarks.filter(
+        (kp) => kp && typeof kp.visibility === "number" && kp.visibility > 0.35,
+      )
+      const quality = Math.min(100, (visibleLandmarks.length / 20) * 100)
+      setPoseDetectionQuality(quality)
+      const detected = visibleLandmarks.length >= 16
+      setPoseDetected(detected)
+
+      const lowerBodyVisible = LOWER_BODY_INDICES.filter((idx) => {
+        const kp = pose.landmarks[idx]
+        return kp && typeof kp.visibility === "number" && kp.visibility > 0.5
+      }).length >= 4
+
+      if (!detected || !lowerBodyVisible) {
+        setPoseStatusMessage("Step back so we can see your hips, knees, and ankles")
+        lowerBodyHistoryRef.current = null
+        lowerBodyBufferRef.current = []
+        lowerBodyStableRef.current = null
+        lowerBodyVisibilityFramesRef.current = 0
+        return
+      }
+
+      if (quality < 60) {
+        setPoseStatusMessage("Keep lighting even so your lower body stays visible")
+      } else {
+        setPoseStatusMessage(null)
+      }
+
+      detectMotionGestures(pose, timestampMs)
+    },
+    [detectMotionGestures, poseInputEnabled, stage],
+  )
+
+  const handlePoseDetectedWorklet = useMemo(() => {
+    if (Platform.OS === "web") {
+      return () => {}
+    }
+    return Worklets.createRunOnJS(handlePoseDetected)
+  }, [handlePoseDetected])
+
+  const poseFrameActive = poseInputEnabled && stage === "play" && Platform.OS !== "web"
+
+  const frameProcessor = useFrameProcessor(
+    (frame) => {
+      "worklet"
+
+      if (!poseFrameActive) {
+        return
+      }
+
+      runAtTargetFps(30, () => {
+        try {
+          const frameTimestamp = frame?.timestamp ? frame.timestamp * 1000 : Date.now()
+          const pose = detectPoseFromFrame(frame, frameTimestamp)
+          if (pose && pose.landmarks && pose.landmarks.length > 0) {
+            handlePoseDetectedWorklet(pose, pose.timestamp || frameTimestamp)
+          }
+        } catch (error) {
+          // Swallow errors inside worklet; occasional failures are expected
+        }
+      })
+    },
+    [handlePoseDetectedWorklet, poseFrameActive],
+  )
+
   const renderStage = useMemo(() => {
     switch (stage) {
       case "intro":
@@ -342,6 +756,9 @@ export const RhythmSenseScreen: React.FC = () => {
             bestScore={bestScore}
             onStart={() => handleStartGame(LEVELS[0])}
             onSelectLevels={() => setStage("levels")}
+            poseInputEnabled={poseInputEnabled}
+            poseInputSupported={poseInputAvailable}
+            onTogglePoseInput={handlePoseInputToggle}
           />
         )
       case "levels":
@@ -381,6 +798,13 @@ export const RhythmSenseScreen: React.FC = () => {
             onReplay={() => handleStartGame(selectedLevel)}
             onChangeLevel={() => setStage("levels")}
             onTapInput={handleTapInput}
+            poseInputPreference={poseInputEnabled}
+            poseCameraActive={poseCameraActive}
+            poseDetected={poseDetected}
+            poseDetectionQuality={poseDetectionQuality}
+            poseStatusMessage={poseStatusMessage}
+            onTogglePoseInput={handlePoseInputToggle}
+            poseInputAvailable={poseInputAvailable}
           />
         )
       default:
@@ -399,12 +823,45 @@ export const RhythmSenseScreen: React.FC = () => {
     cleanupBeatEngine,
     handleStartGame,
     handleTapInput,
+    poseInputEnabled,
+    poseCameraActive,
+    poseDetected,
+    poseDetectionQuality,
+    poseStatusMessage,
+    handlePoseInputToggle,
+    poseInputAvailable,
   ])
 
   return (
     <View style={{ flex: 1, backgroundColor: "black" }}>
+      {poseCameraActive && frontCamera ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Camera
+            style={StyleSheet.absoluteFill}
+            device={frontCamera}
+            isActive={poseCameraActive}
+            video
+            audio={false}
+            frameProcessor={frameProcessor}
+            frameProcessorFps={30}
+          />
+          {currentPose?.landmarks?.length ? (
+            <SkeletonOverlay
+              landmarks={currentPose.landmarks}
+              width={SCREEN.width}
+              height={SCREEN.height}
+              color={theme.colors.white}
+            />
+          ) : null}
+          <LinearGradient
+            colors={["rgba(0,0,0,0.3)", "rgba(0,0,0,0.85)"]}
+            style={StyleSheet.absoluteFillObject}
+            pointerEvents="none"
+          />
+        </View>
+      ) : null}
       <StatusBar hidden />
-      <Screen preset="fixed" backgroundColor="black">
+      <Screen preset="fixed" backgroundColor={poseCameraActive ? "transparent" : "black"}>
         {renderStage}
       </Screen>
       <SafeAreaView style={styles.topOverlay} pointerEvents="box-none">
@@ -425,7 +882,10 @@ const IntroStage: React.FC<{
   bestScore: number | null
   onStart: () => void
   onSelectLevels: () => void
-}> = ({ activeLevel, bestScore, onStart, onSelectLevels }) => {
+  poseInputEnabled: boolean
+  poseInputSupported: boolean
+  onTogglePoseInput: (value: boolean) => void
+}> = ({ activeLevel, bestScore, onStart, onSelectLevels, poseInputEnabled, poseInputSupported, onTogglePoseInput }) => {
   const {
     theme: { colors },
   } = useAppTheme()
@@ -461,6 +921,31 @@ const IntroStage: React.FC<{
             <Text style={{ color: colors.tint, fontWeight: "600" }}>Best accuracy: {bestScore}%</Text>
           </View>
         ) : null}
+        <View
+          style={[
+            styles.poseToggleCard,
+            { borderColor: colors.border + "66", backgroundColor: colors.background + "F0" },
+            !poseInputSupported && { opacity: 0.6 },
+          ]}
+        >
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={[styles.poseToggleTitle, { color: colors.text }]}>Motion Input (Beta)</Text>
+            <Text style={[styles.poseToggleDescription, { color: colors.textDim }]}>
+              Step or hop in place to register taps like a DJ.
+            </Text>
+            {!poseInputSupported ? (
+              <Text style={[styles.poseToggleHint, { color: colors.textDim }]}>Available on iOS / Android</Text>
+            ) : null}
+          </View>
+          <Switch
+            value={poseInputEnabled}
+            disabled={!poseInputSupported}
+            onValueChange={onTogglePoseInput}
+            trackColor={{ false: colors.tintInactive + "55", true: colors.tint + "55" }}
+            thumbColor={poseInputEnabled ? colors.tint : "#f4f3f4"}
+            ios_backgroundColor={colors.tintInactive + "55"}
+          />
+        </View>
         <TouchableOpacity style={[styles.primaryButton, { backgroundColor: colors.tint }]} onPress={onStart}>
           <Text style={styles.primaryButtonText}>Start</Text>
         </TouchableOpacity>
@@ -482,47 +967,87 @@ const LevelSelectStage: React.FC<{
   const {
     theme: { colors },
   } = useAppTheme()
+  const selectedLevelNumber =
+    parseInt(selectedLevel.title.replace(/[^0-9]/g, ""), 10) || levels.findIndex((lvl) => lvl.id === selectedLevel.id) + 1 || 1
+  const selectedIsLocked = selectedLevelNumber >= LOCKED_LEVEL_MIN
+
+  const showLockedAlert = () => {
+    Alert.alert("Locked Level", "Improve your level to unlock.")
+  }
 
   return (
     <View style={styles.stageContainer}>
-      <Text preset="heading" style={styles.sectionTitle}>
-        Choose a level
-      </Text>
-      <Text style={[styles.sectionSubtitle, { color: colors.textDim }]}>
-        Each level adds more hits to the four-count groove.
-      </Text>
-      <View style={styles.cardGrid}>
-        {levels.map((level) => {
-          const isActive = level.id === selectedLevel.id
-          return (
-            <TouchableOpacity
-              key={level.id}
-              onPress={() => onSelectLevel(level)}
-              activeOpacity={0.85}
-              style={[
-                styles.trackCard,
-                { borderColor: isActive ? colors.tint : colors.palette.neutral500 },
-                isActive && { backgroundColor: colors.tint + "1A" },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.trackTitle, { color: colors.text }]}>{level.title}</Text>
-                <Text style={[styles.trackMeta, { color: colors.textDim }]}>{level.description}</Text>
-                <Text style={[styles.trackMeta, { color: colors.textDim, marginTop: 6 }]}>{level.displayPattern}</Text>
-              </View>
-            </TouchableOpacity>
-          )
-        })}
-      </View>
-      <TouchableOpacity
-        style={[styles.primaryButton, { backgroundColor: colors.tint, marginTop: 24 }]}
-        onPress={() => onStartLevel(selectedLevel)}
-      >
-        <Text style={styles.primaryButtonText}>Start Level</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={[styles.secondaryButton, { marginTop: 16 }]} onPress={onBack}>
-        <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Back</Text>
-      </TouchableOpacity>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.levelScrollContent}>
+        <Text preset="heading" style={styles.sectionTitle}>
+          Choose a level
+        </Text>
+        <Text style={[styles.sectionSubtitle, { color: colors.textDim }]}>
+          Each level adds more hits to the four-count groove.
+        </Text>
+        <View style={styles.cardGrid}>
+          {levels.map((level, index) => {
+            const levelNumber = parseInt(level.title.replace(/[^0-9]/g, ""), 10) || index + 1
+            const isLocked = levelNumber >= LOCKED_LEVEL_MIN
+            const isActive = level.id === selectedLevel.id
+            return (
+              <TouchableOpacity
+                key={level.id}
+                onPress={() => {
+                  if (isLocked) {
+                    showLockedAlert()
+                    return
+                  }
+                  onSelectLevel(level)
+                }}
+                activeOpacity={0.85}
+                style={[
+                  styles.trackCard,
+                  { borderColor: isActive ? colors.tint : colors.palette.neutral500 },
+                  isActive && { backgroundColor: colors.tint + "1A" },
+                  isLocked && styles.lockedTrackCard,
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.trackTitle, { color: colors.text }]}>{level.title}</Text>
+                  <Text style={[styles.trackMeta, { color: colors.textDim }]}>{level.description}</Text>
+                </View>
+                {isLocked ? (
+                  <View style={styles.lockedBadge}>
+                    <Text style={[styles.lockedBadgeText, { color: colors.text }]}>Locked</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            )
+          })}
+        </View>
+      </ScrollView>
+      <SafeAreaView edges={["bottom"]} style={styles.levelActionsSafeArea}>
+        <View style={[styles.levelActionsBar, { backgroundColor: colors.background + "F2" }]}>
+          <TouchableOpacity
+            style={[
+              styles.primaryButton,
+              { backgroundColor: colors.tint, flex: 1, opacity: selectedIsLocked ? 0.55 : 1 },
+            ]}
+            onPress={() => {
+              if (selectedIsLocked) {
+                showLockedAlert()
+                return
+              }
+              onStartLevel(selectedLevel)
+            }}
+          >
+            <Text style={styles.primaryButtonText}>
+              {selectedIsLocked ? "Locked" : "Start Level"}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.floatingSecondaryButton, { borderColor: colors.text + "33" }]}
+            onPress={onBack}
+          >
+            <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     </View>
   )
 }
@@ -543,6 +1068,13 @@ const PlayStage: React.FC<{
   onChangeLevel: () => void
   onExit: () => void
   onTapInput: () => void
+  poseInputPreference: boolean
+  poseCameraActive: boolean
+  poseDetected: boolean
+  poseDetectionQuality: number
+  poseStatusMessage: string | null
+  onTogglePoseInput: (value: boolean) => void
+  poseInputAvailable: boolean
 }> = ({
   stage,
   level,
@@ -559,11 +1091,46 @@ const PlayStage: React.FC<{
   onChangeLevel,
   onExit,
   onTapInput,
+  poseInputPreference,
+  poseCameraActive,
+  poseDetected,
+  poseDetectionQuality,
+  poseStatusMessage,
+  onTogglePoseInput,
+  poseInputAvailable,
 }) => {
   const {
     theme: { colors },
   } = useAppTheme()
   const patternSet = useMemo(() => new Set(pattern), [pattern])
+  const showStageGradient = !poseCameraActive
+  const gradientColors: [string, string] = ["rgba(10,10,20,0.9)", "rgba(0,0,0,0.92)"]
+  const renderMotionToggleInline = () => (
+    <View
+      style={[
+        styles.motionInlineContainer,
+        { backgroundColor: colors.background + "E6", borderColor: colors.border + "33" },
+      ]}
+    >
+      <View style={styles.motionInlineRow}>
+        <Text style={[styles.motionInlineLabel, { color: colors.textDim }]}>Motion</Text>
+        <Switch
+          value={poseInputPreference}
+          onValueChange={onTogglePoseInput}
+          trackColor={{ false: colors.tintInactive + "55", true: colors.tint + "55" }}
+          thumbColor={poseInputPreference ? colors.tint : "#f4f3f4"}
+          ios_backgroundColor={colors.tintInactive + "55"}
+          disabled={!poseInputAvailable && !poseInputPreference}
+          style={styles.motionInlineSwitch}
+        />
+      </View>
+      {poseInputPreference ? (
+        <Text style={[styles.motionInlineStatus, { color: colors.text }]}>
+          {poseStatusMessage || (poseDetected ? `Tracking ${Math.round(poseDetectionQuality)}%` : "Searching...")}
+        </Text>
+      ) : null}
+    </View>
+  )
 
   const renderTopHUD = () => (
     <View style={styles.beatScaleWrapper}>
@@ -617,6 +1184,7 @@ const PlayStage: React.FC<{
           })}
         </View>
       </View>
+      <View style={styles.motionInlineWrapper}>{renderMotionToggleInline()}</View>
     </View>
   )
 
@@ -683,13 +1251,22 @@ const PlayStage: React.FC<{
 
   return (
     <View style={StyleSheet.absoluteFillObject}>
-      <LinearGradient colors={["rgba(10,10,20,0.9)", "rgba(0,0,0,0.92)"]} style={StyleSheet.absoluteFillObject} />
+      {showStageGradient ? (
+        <LinearGradient colors={gradientColors} style={StyleSheet.absoluteFillObject} />
+      ) : (
+        <View style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+      )}
       {renderTopHUD()}
       {renderAccuracyBar()}
       <View style={styles.tapModeContent}>
         {renderFeedback()}
-        <Text style={[styles.tapModeTitle, { color: colors.text }]}>Tap with the beat</Text>
-        <Text style={[styles.tapModeSubtitle, { color: colors.textDim }]}>{level?.displayPattern}</Text>
+        <Text style={[styles.tapModeTitle, { color: colors.text }]}>
+          {poseInputPreference ? "Flick with the beat" : "Tap with the beat"}
+        </Text>
+        <Text style={[styles.tapModeSubtitle, { color: colors.textDim }]}>
+          {level?.displayPattern}
+          {poseInputPreference ? "  •  Keep hips + knees in frame" : ""}
+        </Text>
         {renderBottomHud()}
         <View style={styles.tapPadContainer}>
           <Animated.View style={{ transform: [{ scale: tapPulseAnim }] }}>
@@ -800,6 +1377,27 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 16,
   },
+  poseToggleCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 24,
+  },
+  poseToggleTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  poseToggleDescription: {
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  poseToggleHint: {
+    fontSize: 12,
+    marginTop: 8,
+  },
   levelSummaryTitle: {
     fontSize: 12,
     letterSpacing: 0.6,
@@ -897,6 +1495,9 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
   },
+  lockedTrackCard: {
+    opacity: 0.55,
+  },
   trackArtwork: {
     width: 64,
     height: 64,
@@ -910,6 +1511,20 @@ const styles = StyleSheet.create({
   trackMeta: {
     fontSize: 12,
     marginBottom: 4,
+  },
+  lockedBadge: {
+    alignSelf: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.3)",
+    backgroundColor: "rgba(0,0,0,0.2)",
+  },
+  lockedBadgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
   },
   trackBlurb: {
     fontSize: 14,
@@ -1095,6 +1710,37 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 24,
   },
+  motionInlineWrapper: {
+    alignItems: "flex-end",
+    marginTop: 12,
+  },
+  motionInlineContainer: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minWidth: 140,
+  },
+  motionInlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  motionInlineLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    marginRight: 6,
+    textTransform: "uppercase",
+  },
+  motionInlineStatus: {
+    fontSize: 11,
+    marginTop: 4,
+    textAlign: "right",
+  },
+  motionInlineSwitch: {
+    transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }],
+  },
   tapPadContainer: {
     marginTop: "auto",
     alignItems: "center",
@@ -1196,6 +1842,35 @@ const styles = StyleSheet.create({
     color: "white",
     fontWeight: "600",
     letterSpacing: 0.4,
+  },
+  levelScrollContent: {
+    paddingBottom: 200,
+  },
+  levelActionsSafeArea: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+  },
+  levelActionsBar: {
+    flexDirection: "row",
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+  floatingSecondaryButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 })
 

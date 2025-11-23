@@ -63,171 +63,199 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   const notificationListener = useRef<Notifications.Subscription | null>(null)
   const responseListener = useRef<Notifications.Subscription | null>(null)
 
+  // COMMENTED OUT - Notification code disabled temporarily
   const refreshHistory = useCallback(async () => {
-    if (isGuest(authToken)) return
-
-    try {
-      const history: NotificationHistoryResponse | null = await NotificationManager.getHistory(
-        authToken as string,
-        50,
-        0,
-      )
-
-      if (history) {
-        setNotifications(history.notifications)
-        setUnreadCount(history.unread_count)
-        await NotificationManager.setBadgeCount(history.unread_count)
-      }
-    } catch (error) {
-      console.error('❌ Error refreshing notification history:', error)
-    }
+    // No-op - notifications disabled
+    return
+    // if (isGuest(authToken)) return
+    //
+    // try {
+    //   const history: NotificationHistoryResponse | null = await NotificationManager.getHistory(
+    //     authToken as string,
+    //     50,
+    //     0,
+    //   )
+    //
+    //   if (history) {
+    //     setNotifications(history.notifications)
+    //     setUnreadCount(history.unread_count)
+    //     await NotificationManager.setBadgeCount(history.unread_count)
+    //   }
+    // } catch (error) {
+    //   console.error('❌ Error refreshing notification history:', error)
+    // }
   }, [authToken])
 
+  // COMMENTED OUT - Notification code disabled temporarily
+  // Initialize notifications when user logs in
+  // useEffect(() => {
+  //   let isMounted = true
+  //
+  //   if (!isAuthenticated || isGuest(authToken)) {
+  //     setNotifications([])
+  //     setUnreadCount(0)
+  //     setExpoPushToken(null)
+  //     setIsInitialized(true)
+  //     return () => {
+  //       isMounted = false
+  //     }
+  //   }
+  //
+  //   setIsInitialized(false)
+  //
+  //   const initializeNotifications = async () => {
+  //     try {
+  //       console.log('🔔 Initializing notifications...')
+  //       const success = await NotificationManager.initialize(authToken as string)
+  //
+  //       if (!isMounted) return
+  //
+  //       const token = NotificationManager.getPushToken()
+  //       setExpoPushToken(token)
+  //       setIsInitialized(true)
+  //       if (success) {
+  //         await refreshHistory()
+  //       }
+  //     } catch (error) {
+  //       if (!isMounted) return
+  //       console.error('❌ Error initializing notifications:', error)
+  //       setIsInitialized(true)
+  //     }
+  //   }
+  //
+  //   initializeNotifications()
+  //
+  //   return () => {
+  //     isMounted = false
+  //   }
+  // }, [authToken, isAuthenticated, refreshHistory])
+
+  // Return safe defaults - no initialization
   useEffect(() => {
-    let isMounted = true
+    setNotifications([])
+    setUnreadCount(0)
+    setExpoPushToken(null)
+    setIsInitialized(true)
+  }, [authToken, isAuthenticated])
 
-    if (!isAuthenticated || isGuest(authToken)) {
-      setNotifications([])
-      setUnreadCount(0)
-      setExpoPushToken(null)
-      setIsInitialized(true)
-      return () => {
-        isMounted = false
-      }
-    }
+  // COMMENTED OUT - Notification code disabled temporarily
+  // Set up notification listeners
+  // useEffect(() => {
+  //   if (!isInitialized || isGuest(authToken)) {
+  //     notificationListener.current?.remove()
+  //     notificationListener.current = null
+  //     responseListener.current?.remove()
+  //     responseListener.current = null
+  //     return () => undefined
+  //   }
+  //
+  //   notificationListener.current = NotificationManager.addNotificationReceivedListener((notification) => {
+  //     console.log('📩 Notification received:', notification)
+  //     refreshHistory().catch((err) => console.error('❌ Error refreshing on receive:', err))
+  //   })
+  //
+  //   responseListener.current = NotificationManager.addNotificationResponseReceivedListener((response) => {
+  //     console.log('👆 Notification tapped:', response)
+  //     const data = response.notification.request.content.data
+  //     if (data?.deep_link && typeof data.deep_link === 'string') {
+  //       handleDeepLink(data.deep_link)
+  //     }
+  //   })
+  //
+  //   return () => {
+  //     notificationListener.current?.remove()
+  //     notificationListener.current = null
+  //     responseListener.current?.remove()
+  //     responseListener.current = null
+  //   }
+  // }, [authToken, isInitialized, refreshHistory])
 
-    setIsInitialized(false)
+  // COMMENTED OUT - Notification code disabled temporarily
+  // Refresh token when app comes to foreground
+  // useEffect(() => {
+  //   if (!isInitialized || isGuest(authToken)) return
+  //
+  //   const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+  //     if (nextAppState === 'active') {
+  //       console.log('🔄 App came to foreground, refreshing notification state')
+  //       try {
+  //         await NotificationManager.refreshTokenIfNeeded(authToken as string)
+  //         await refreshHistory()
+  //       } catch (error) {
+  //         console.error('❌ Error refreshing notification state on foreground:', error)
+  //       }
+  //     }
+  //   }
+  //
+  //   const subscription = AppState.addEventListener('change', handleAppStateChange)
+  //   return () => subscription.remove()
+  // }, [authToken, isInitialized, refreshHistory])
 
-    const initializeNotifications = async () => {
-      try {
-        console.log('🔔 Initializing notifications...')
-        const success = await NotificationManager.initialize(authToken as string)
-
-        if (!isMounted) return
-
-        const token = NotificationManager.getPushToken()
-        setExpoPushToken(token)
-        setIsInitialized(true)
-        if (success) {
-          await refreshHistory()
-        }
-      } catch (error) {
-        if (!isMounted) return
-        console.error('❌ Error initializing notifications:', error)
-        setIsInitialized(true)
-      }
-    }
-
-    initializeNotifications()
-
-    return () => {
-      isMounted = false
-    }
-  }, [authToken, isAuthenticated, refreshHistory])
-
-  useEffect(() => {
-    if (!isInitialized || isGuest(authToken)) {
-      notificationListener.current?.remove()
-      notificationListener.current = null
-      responseListener.current?.remove()
-      responseListener.current = null
-      return () => undefined
-    }
-
-    notificationListener.current = NotificationManager.addNotificationReceivedListener((notification) => {
-      console.log('📩 Notification received:', notification)
-      refreshHistory().catch((err) => console.error('❌ Error refreshing on receive:', err))
-    })
-
-    responseListener.current = NotificationManager.addNotificationResponseReceivedListener((response) => {
-      console.log('👆 Notification tapped:', response)
-      const data = response.notification.request.content.data
-      if (data?.deep_link && typeof data.deep_link === 'string') {
-        handleDeepLink(data.deep_link)
-      }
-    })
-
-    return () => {
-      notificationListener.current?.remove()
-      notificationListener.current = null
-      responseListener.current?.remove()
-      responseListener.current = null
-    }
-  }, [authToken, isInitialized, refreshHistory])
-
-  useEffect(() => {
-    if (!isInitialized || isGuest(authToken)) return
-
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active') {
-        console.log('🔄 App came to foreground, refreshing notification state')
-        try {
-          await NotificationManager.refreshTokenIfNeeded(authToken as string)
-          await refreshHistory()
-        } catch (error) {
-          console.error('❌ Error refreshing notification state on foreground:', error)
-        }
-      }
-    }
-
-    const subscription = AppState.addEventListener('change', handleAppStateChange)
-    return () => subscription.remove()
-  }, [authToken, isInitialized, refreshHistory])
-
+  // COMMENTED OUT - Notification code disabled temporarily
   const markAsRead = async (notificationId: string) => {
-    if (isGuest(authToken)) return
-    try {
-      const success = await NotificationManager.markAsRead(authToken as string, notificationId)
-      if (success) {
-        await refreshHistory()
-      }
-    } catch (error) {
-      console.error('❌ Error marking notification as read:', error)
-    }
+    // No-op - notifications disabled
+    return
+    // if (isGuest(authToken)) return
+    // try {
+    //   const success = await NotificationManager.markAsRead(authToken as string, notificationId)
+    //   if (success) {
+    //     await refreshHistory()
+    //   }
+    // } catch (error) {
+    //   console.error('❌ Error marking notification as read:', error)
+    // }
   }
 
   const markAllAsRead = async () => {
-    if (isGuest(authToken)) return
-    try {
-      const success = await NotificationManager.markAllAsRead(authToken as string)
-      if (success) {
-        await refreshHistory()
-      }
-    } catch (error) {
-      console.error('❌ Error marking all notifications as read:', error)
-    }
+    // No-op - notifications disabled
+    return
+    // if (isGuest(authToken)) return
+    // try {
+    //   const success = await NotificationManager.markAllAsRead(authToken as string)
+    //   if (success) {
+    //     await refreshHistory()
+    //   }
+    // } catch (error) {
+    //   console.error('❌ Error marking all notifications as read:', error)
+    // }
   }
 
   const deleteNotification = async (notificationId: string) => {
-    if (isGuest(authToken)) return
-    try {
-      const success = await NotificationManager.deleteNotification(authToken as string, notificationId)
-      if (success) {
-        await refreshHistory()
-      }
-    } catch (error) {
-      console.error('❌ Error deleting notification:', error)
-    }
+    // No-op - notifications disabled
+    return
+    // if (isGuest(authToken)) return
+    // try {
+    //   const success = await NotificationManager.deleteNotification(authToken as string, notificationId)
+    //   if (success) {
+    //     await refreshHistory()
+    //   }
+    // } catch (error) {
+    //   console.error('❌ Error deleting notification:', error)
+    // }
   }
 
   const updatePreferences = async (preferences: UpdatePreferencesRequest) => {
-    if (isGuest(authToken)) return
-    try {
-      await NotificationManager.updatePreferences(authToken as string, preferences)
-      await refreshHistory()
-    } catch (error) {
-      console.error('❌ Error updating notification preferences:', error)
-    }
+    // No-op - notifications disabled
+    return
+    // if (isGuest(authToken)) return
+    // try {
+    //   await NotificationManager.updatePreferences(authToken as string, preferences)
+    //   await refreshHistory()
+    // } catch (error) {
+    //   console.error('❌ Error updating notification preferences:', error)
+    // }
   }
 
   const getPreferences = async (): Promise<UserNotificationSettings | null> => {
-    if (isGuest(authToken)) return null
-    try {
-      return await NotificationManager.getPreferences(authToken as string)
-    } catch (error) {
-      console.error('❌ Error fetching notification preferences:', error)
-      return null
-    }
+    // No-op - notifications disabled
+    return null
+    // if (isGuest(authToken)) return null
+    // try {
+    //   return await NotificationManager.getPreferences(authToken as string)
+    // } catch (error) {
+    //   console.error('❌ Error fetching notification preferences:', error)
+    //   return null
+    // }
   }
 
   const handleDeepLink = (deepLink: string) => {

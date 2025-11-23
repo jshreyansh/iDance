@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { View, Text, TouchableOpacity, Dimensions, StatusBar, Alert, Modal, ActivityIndicator, Linking, Platform, Animated } from 'react-native'
+import { Audio } from 'expo-av'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import Video from 'react-native-video'
@@ -9,6 +10,7 @@ import { uploadTempVideo, getDanceScore, stitchVideos } from '@/infra/api/endpoi
 import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
 import { realtimeFeedbackService, FeedbackState } from '@/services/realtimeFeedback'
+import { SkeletonOverlay } from '@/components/SkeletonOverlay'
 import { detectPoseFromFrame } from '@/services/nativePoseDetection'
 import { extractPosesFromNativeVideo } from '@/utils/nativeVideoPoseExtraction'
 import { PoseLandmarks } from '@/services/poseDetection'
@@ -50,6 +52,7 @@ if (Platform.OS !== 'web' && VisionCameraProxy) {
 }
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
+const baseBeat = require('../../assets/snare.mp3')
 
 type RecordingState = 'loading' | 'preview' | 'countdown' | 'recording' | 'review' | 'hidden'
 
@@ -166,6 +169,8 @@ export function AIRecordingOverlay({
   const [extractionProgress, setExtractionProgress] = useState<number>(0)
   const greatFeedbackAnim = useRef(new Animated.Value(0)).current
   const scoreHistoryRef = useRef<number[]>([]) // Track score history for review drawer
+  const aiSessionIdRef = useRef<number>(0)
+  const [aiSessionVersion, setAiSessionVersion] = useState(0)
   const [currentPose, setCurrentPose] = useState<PoseLandmarks | null>(null) // Current detected pose for skeleton overlay
   const [viewMode, setViewMode] = useState<'side-by-side' | 'pip' | 'pip-reverse'>('side-by-side') // View mode: side-by-side, picture-in-picture, or reverse PIP (user as background)
   const [showViewModeDropdown, setShowViewModeDropdown] = useState<boolean>(false) // Show view mode dropdown menu
@@ -203,6 +208,11 @@ export function AIRecordingOverlay({
   const loadingTimeoutTimer = useRef<NodeJS.Timeout | null>(null)
   const seekAttemptTimer = useRef<NodeJS.Timeout | null>(null)
   const frameProcessorRef = useRef<any>(null)
+  const canShowRecordingViews =
+    recordingState === 'loading' ||
+    recordingState === 'preview' ||
+    recordingState === 'countdown' ||
+    recordingState === 'recording'
   
   // Sync cameraReady state with ref
   useEffect(() => {
@@ -416,11 +426,13 @@ export function AIRecordingOverlay({
         realtimeFeedbackService.stop()
         realtimeFeedbackService.dispose().catch(console.error)
         setFeedbackInitialized(false)
+        resetAISession()
       }
       return
     }
 
-    const initAIFeedback = async () => {
+  const initAIFeedback = async () => {
+    const currentSessionId = aiSessionIdRef.current
       try {
         console.log('🚀 Initializing AI feedback for AIRecordingOverlay...')
         setFeedbackError('')
@@ -492,6 +504,9 @@ export function AIRecordingOverlay({
 
         // Register callback for score updates
         realtimeFeedbackService.onFeedback((feedback) => {
+          if (aiSessionIdRef.current !== currentSessionId) {
+            return
+          }
           setOnDeviceFeedback(feedback)
           setOnDeviceScore(feedback.currentScore)
 
@@ -520,6 +535,11 @@ export function AIRecordingOverlay({
           // Track score history for review drawer
           scoreHistoryRef.current.push(feedback.currentScore)
         })
+
+        if (aiSessionIdRef.current !== currentSessionId) {
+          console.log('⚠️ AI session changed during initialization, skipping start')
+          return
+        }
 
         setFeedbackInitialized(true)
         console.log('✅ AI feedback initialized successfully')
@@ -564,7 +584,7 @@ export function AIRecordingOverlay({
     }
 
     initAIFeedback()
-  }, [visible, aiEnabled, videoUrl, practiceMode, preExtractedPoses])
+  }, [visible, aiEnabled, videoUrl, practiceMode, preExtractedPoses, resetAISession, aiSessionVersion])
   
   // Cleanup function
   const cleanup = useCallback(async () => {
@@ -635,6 +655,40 @@ export function AIRecordingOverlay({
   }, [deleteRecordedVideo, feedbackInitialized])
   
   // Start countdown
+  const countdownSoundRef = useRef<Audio.Sound | null>(null)
+
+  const ensureCountdownSound = useCallback(async (): Promise<Audio.Sound> => {
+    if (countdownSoundRef.current) {
+      return countdownSoundRef.current
+    }
+    const { sound } = await Audio.Sound.createAsync(baseBeat, { shouldPlay: false })
+    countdownSoundRef.current = sound
+    return sound
+  }, [])
+
+  const playCountdownBeat = useCallback(async () => {
+    try {
+      const sound = await ensureCountdownSound()
+      await sound.setPositionAsync(0)
+      await sound.playAsync()
+    } catch (error) {
+      console.warn('⚠️ Countdown beat failed:', error)
+    }
+  }, [ensureCountdownSound])
+
+  useEffect(() => {
+    if (visible) {
+      ensureCountdownSound().catch(() => {})
+    }
+
+    return () => {
+      if (countdownSoundRef.current) {
+        countdownSoundRef.current.unloadAsync().catch(() => {})
+        countdownSoundRef.current = null
+      }
+    }
+  }, [visible, ensureCountdownSound])
+
   const startCountdown = useCallback(() => {
     // Clear any existing countdown timer
     if (countdownTimer.current) {
@@ -643,6 +697,7 @@ export function AIRecordingOverlay({
     }
     
     setCountdownNumber(5)
+    playCountdownBeat()
     
     countdownTimer.current = setInterval(() => {
       setCountdownNumber(prev => {
@@ -655,10 +710,12 @@ export function AIRecordingOverlay({
           startRecording()
           return 8
         }
-        return prev + 1
+        const nextValue = prev + 1
+        playCountdownBeat()
+        return nextValue
       })
-    }, 600) // 600ms per count
-  }, [])
+    }, 1000) // 1000ms per count
+  }, [playCountdownBeat, startRecording])
   
   // Frame processor callback (JS side)
   const handlePoseDetected = useCallback((pose: any, timestamp: number) => {
@@ -1107,13 +1164,24 @@ export function AIRecordingOverlay({
     }
   }, [recordingTime, isRecordingActive, practiceMode, stopRecording])
   
+  const resetAISession = useCallback(() => {
+    aiSessionIdRef.current += 1
+    setAiSessionVersion(prev => prev + 1)
+    scoreHistoryRef.current = []
+    setOnDeviceScore(0)
+    setOnDeviceFeedback(null)
+    setShowGreatFeedback(false)
+    greatFeedbackAnim.setValue(0)
+  }, [greatFeedbackAnim])
+
   // Handle save
   const handleSave = useCallback(() => {
     if (recordedVideo && onSave) {
       onSave(recordedVideo.uri, recordedVideo.duration)
     }
+    resetAISession()
     onClose()
-  }, [recordedVideo, onSave, onClose])
+  }, [recordedVideo, onSave, onClose, resetAISession])
   
   // Handle retake
   const handleRetake = useCallback(async () => {
@@ -1127,13 +1195,14 @@ export function AIRecordingOverlay({
     setCountdownNumber(5)
     setReferenceVideoPaused(true)
     isStartingRecording.current = false
+    resetAISession()
     
     // Re-seek video to correct position for preview
     if (referenceVideoRef.current) {
       const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
       referenceVideoRef.current.seek(seekTime)
     }
-  }, [deleteRecordedVideo, practiceMode, initialTimestamp])
+  }, [deleteRecordedVideo, practiceMode, initialTimestamp, resetAISession])
   
   if (!visible) return null
   
@@ -1150,7 +1219,7 @@ export function AIRecordingOverlay({
         {/* Practice Settings - Removed from top, will be shown above Start Recording button */}
         
         {/* Side-by-Side Layout (Default) - Portrait Container */}
-        {viewMode === 'side-by-side' && !isSwitchingViewMode && (recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && (
+        {viewMode === 'side-by-side' && !isSwitchingViewMode && canShowRecordingViews && (
           <View style={{ 
             flex: 1, 
             justifyContent: 'center', 
@@ -1387,7 +1456,7 @@ export function AIRecordingOverlay({
         )}
         
         {/* Picture-in-Picture Layout (Alternative) */}
-        {viewMode === 'pip' && !isSwitchingViewMode && (
+        {viewMode === 'pip' && !isSwitchingViewMode && canShowRecordingViews && (
           <>
         {/* Reference Video Background */}
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -1592,7 +1661,7 @@ export function AIRecordingOverlay({
         )}
         
         {/* Reverse PIP Layout - User Camera as Background, Reference Video as PIP */}
-        {viewMode === 'pip-reverse' && !isSwitchingViewMode && (
+        {viewMode === 'pip-reverse' && !isSwitchingViewMode && canShowRecordingViews && (
           <>
             {/* User Camera Background (Full Screen) */}
             {frontDevice && visionCameraPermission && cameraFormat && !isSwitchingViewMode && (recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && (
@@ -2705,152 +2774,6 @@ export function AIRecordingOverlay({
         )}
       </View>
     </Modal>
-  )
-}
-
-// Skeleton Overlay Component - Draws stickman skeleton on PIP camera
-function SkeletonOverlay({
-  landmarks,
-  width,
-  height,
-  color,
-}: {
-  landmarks: any[]
-  width: number
-  height: number
-  color?: string // Optional color prop - defaults to green if not provided
-}) {
-  const skeletonColor = color || '#00FF00' // Default green if no color provided
-  // Skeleton connections (MediaPipe Pose 33-keypoint format)
-  // Using index pairs for connections
-  const connections = [
-    // Upper body
-    [11, 12], // shoulders
-    [11, 13], // left shoulder to elbow
-    [13, 15], // left elbow to wrist
-    [12, 14], // right shoulder to elbow
-    [14, 16], // right elbow to wrist
-    
-    // Torso
-    [11, 23], // left shoulder to hip
-    [12, 24], // right shoulder to hip
-    [23, 24], // hips
-    
-    // Lower body
-    [23, 25], // left hip to knee
-    [25, 27], // left knee to ankle
-    [24, 26], // right hip to knee
-    [26, 28], // right knee to ankle
-    
-    // Additional connections for better visibility
-    [0, 11], // nose to left shoulder (neck)
-    [0, 12], // nose to right shoulder (neck)
-  ]
-
-  // Check if we have enough visible landmarks (lower threshold for preview visibility)
-  const visibleLandmarks = landmarks.slice(0, 33).filter(
-    (kp) => kp && kp.visibility && kp.visibility > 0.25 // Lower threshold (0.25 instead of 0.3)
-  )
-
-  // Show skeleton even with fewer landmarks (3 minimum) for better user feedback
-  if (visibleLandmarks.length < 3) {
-    return null // Not enough visible points
-  }
-
-  return (
-    <View style={{ 
-      width, 
-      height, 
-      position: 'relative', 
-      overflow: 'visible',
-      zIndex: 100,
-      elevation: 100,
-    }}>
-      {/* Draw skeleton lines (bones) */}
-      {connections.map(([startIdx, endIdx], idx) => {
-        const start = landmarks[startIdx]
-        const end = landmarks[endIdx]
-
-        // Lower visibility threshold for better skeleton display
-        if (
-          !start || !end ||
-          (start.visibility && start.visibility < 0.25) ||
-          (end.visibility && end.visibility < 0.25)
-        ) {
-          return null
-        }
-
-        // Convert normalized coordinates (0-1) to pixel coordinates
-        const startX = start.x * width
-        const startY = start.y * height
-        const endX = end.x * width
-        const endY = end.y * height
-
-        // Calculate line properties
-        const dx = endX - startX
-        const dy = endY - startY
-        const length = Math.sqrt(dx * dx + dy * dy)
-        const angle = Math.atan2(dy, dx) * (180 / Math.PI)
-
-        if (length < 2) return null // Skip very short lines
-
-        return (
-          <View
-            key={`bone-${idx}`}
-            style={{
-              position: 'absolute',
-              left: startX,
-              top: startY,
-              width: length,
-              height: 3, // Thicker lines for better visibility
-              backgroundColor: skeletonColor,
-              borderRadius: 1.5,
-              opacity: 0.95, // More visible
-              shadowColor: skeletonColor,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 1,
-              shadowRadius: 6,
-              elevation: 6, // Android shadow
-              transform: [{ rotate: `${angle}deg` }],
-              transformOrigin: '0 0',
-            }}
-          />
-        )
-      })}
-
-      {/* Draw keypoints (joints) as dots */}
-      {landmarks.slice(0, 33).map((kp, idx) => {
-        // Lower visibility threshold for better skeleton display
-        if (!kp || (kp.visibility && kp.visibility < 0.25)) return null
-
-        const x = kp.x * width
-        const y = kp.y * height
-
-        // Highlight important joints (shoulders, elbows, wrists, hips, knees, ankles)
-        const isImportantJoint = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].includes(idx)
-        const size = isImportantJoint ? 4 : 2
-        // Use same color for all joints (less important joints will have lower opacity from visibility)
-        const jointColor = skeletonColor
-
-        return (
-          <View
-            key={`joint-${idx}`}
-            style={{
-              position: 'absolute',
-              left: x - size / 2,
-              top: y - size / 2,
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              backgroundColor: jointColor,
-              borderWidth: 1,
-              borderColor: '#FFFFFF',
-              opacity: Math.min(1, (kp.visibility || 0.7) * 1.2),
-            }}
-          />
-        )
-      })}
-    </View>
   )
 }
 

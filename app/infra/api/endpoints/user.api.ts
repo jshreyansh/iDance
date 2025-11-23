@@ -22,8 +22,9 @@ export const updateUserProfile = async (profileData: any, token: string) => {
 }
 
 // GET /api/users/{userId}/public-profile - fetch public user profile
-export const getPublicProfile = async (userId: string, token: string) => {
+export const getPublicProfile = async (userId: string, token: string, page: number = 1, limit: number = 18) => {
   return api.get(`/api/users/${userId}/public-profile`, {
+    params: { page, limit },
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',

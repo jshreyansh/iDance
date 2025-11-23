@@ -8,6 +8,7 @@ import * as FileSystem from 'expo-file-system'
 import { uploadTempVideo, getDanceScore, stitchVideos } from '@/infra/api/endpoints/video.api'
 import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
+import { Audio } from 'expo-av'
 
 // Conditionally import VisionCamera only for native platforms
 let VisionCamera: any = null
@@ -24,6 +25,7 @@ if (Platform.OS !== 'web') {
 }
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
+const countdownBeat = require('../../assets/snare.mp3')
 
 type RecordingState = 'loading' | 'preview' | 'countdown' | 'recording' | 'review' | 'hidden'
 
@@ -103,6 +105,11 @@ export function RecordingOverlay({
     { fps: 30 },                                          // Smooth 30 FPS
     { videoStabilizationMode: 'auto' },                  // Reduce shake for better quality
   ])
+
+  const [viewMode, setViewMode] = useState<'side-by-side' | 'pip' | 'pip-reverse'>('side-by-side')
+  const [showViewModeDropdown, setShowViewModeDropdown] = useState(false)
+  const [isSwitchingViewMode, setIsSwitchingViewMode] = useState(false)
+  const viewModeSwitchTimer = useRef<NodeJS.Timeout | null>(null)
   
   
   // Refs
@@ -114,11 +121,42 @@ export function RecordingOverlay({
   const isStartingRecording = useRef<boolean>(false)
   const loadingTimeoutTimer = useRef<NodeJS.Timeout | null>(null)
   const seekAttemptTimer = useRef<NodeJS.Timeout | null>(null)
+  const countdownSoundRef = useRef<Audio.Sound | null>(null)
+  const canShowRecordingViews =
+    recordingState === 'loading' ||
+    recordingState === 'preview' ||
+    recordingState === 'countdown' ||
+    recordingState === 'recording'
   
   // Sync cameraReady state with ref
   useEffect(() => {
     cameraReadyRef.current = cameraReady
   }, [cameraReady])
+
+  useEffect(() => {
+    if (!visible) return
+
+    if (viewModeSwitchTimer.current) {
+      clearTimeout(viewModeSwitchTimer.current)
+      viewModeSwitchTimer.current = null
+    }
+
+    setIsSwitchingViewMode(true)
+    setCameraReady(false)
+    cameraReadyRef.current = false
+
+    viewModeSwitchTimer.current = setTimeout(() => {
+      setIsSwitchingViewMode(false)
+      viewModeSwitchTimer.current = null
+    }, 500)
+
+    return () => {
+      if (viewModeSwitchTimer.current) {
+        clearTimeout(viewModeSwitchTimer.current)
+        viewModeSwitchTimer.current = null
+      }
+    }
+  }, [viewMode, visible])
   
   // State machine: Transition from LOADING to PREVIEW when prerequisites are met
   useEffect(() => {
@@ -302,6 +340,10 @@ export function RecordingOverlay({
       clearTimeout(seekAttemptTimer.current)
       seekAttemptTimer.current = null
     }
+    if (viewModeSwitchTimer.current) {
+      clearTimeout(viewModeSwitchTimer.current)
+      viewModeSwitchTimer.current = null
+    }
     
     // Reset all state
     setRecordingState('hidden')
@@ -315,6 +357,9 @@ export function RecordingOverlay({
     setReferenceVideoPaused(true)
     cameraReadyRef.current = false
     isStartingRecording.current = false
+    setIsSwitchingViewMode(false)
+    setViewMode('side-by-side')
+    setShowViewModeDropdown(false)
   }, [deleteRecordedVideo])
   
   // Start countdown
@@ -326,6 +371,7 @@ export function RecordingOverlay({
     }
     
     setCountdownNumber(5)
+    playCountdownBeat()
     
     countdownTimer.current = setInterval(() => {
       setCountdownNumber(prev => {
@@ -337,11 +383,13 @@ export function RecordingOverlay({
           }
           startRecording()
           return 8
+        } else {
+          playCountdownBeat()
         }
         return prev + 1
       })
-    }, 600) // 600ms per count
-  }, [])
+    }, 1000) // 600ms per count
+  }, [playCountdownBeat])
   
   // Start recording
   const startRecording = useCallback(async () => {
@@ -510,7 +558,103 @@ export function RecordingOverlay({
       referenceVideoRef.current.seek(seekTime)
     }
   }, [deleteRecordedVideo, practiceMode, initialTimestamp])
+
+  const ensureCountdownSound = useCallback(async (): Promise<Audio.Sound> => {
+    if (countdownSoundRef.current) {
+      return countdownSoundRef.current
+    }
+    const { sound } = await Audio.Sound.createAsync(countdownBeat, { shouldPlay: false })
+    countdownSoundRef.current = sound
+    return sound
+  }, [])
+
+  const playCountdownBeat = useCallback(async () => {
+    try {
+      const sound = await ensureCountdownSound()
+      await sound.setPositionAsync(0)
+      await sound.playAsync()
+    } catch (error) {
+      console.warn('⚠️ Countdown beat failed:', error)
+    }
+  }, [ensureCountdownSound])
+
+  useEffect(() => {
+    if (visible) {
+      ensureCountdownSound().catch(() => {})
+    }
+
+    return () => {
+      if (countdownSoundRef.current) {
+        countdownSoundRef.current.unloadAsync().catch(() => {})
+        countdownSoundRef.current = null
+      }
+    }
+  }, [visible, ensureCountdownSound])
   
+  const renderReferenceVideo = (style: any) => (
+    <Video
+      ref={referenceVideoRef}
+      source={{ uri: videoUrl }}
+      style={style}
+      resizeMode="cover"
+      paused={recordingState !== 'recording'}
+      progressUpdateInterval={100}
+      repeat={false}
+      muted={false}
+      volume={1.0}
+      rate={practiceMode?.playbackSpeed || 1.0}
+      ignoreSilentSwitch="ignore"
+      playInBackground={false}
+      playWhenInactive={false}
+      onLoad={(data) => {
+        setReferenceVideoLoaded(true)
+
+        if (referenceVideoRef.current) {
+          const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
+
+          const attemptSeek = (attempt: number = 1) => {
+            if (referenceVideoRef.current) {
+              referenceVideoRef.current.seek(seekTime)
+
+              const delay = attempt === 1 ? 800 : 1500
+
+              if (seekAttemptTimer.current) {
+                clearTimeout(seekAttemptTimer.current)
+              }
+
+              seekAttemptTimer.current = setTimeout(() => {
+                setReferenceVideoSeeked(true)
+                seekAttemptTimer.current = null
+              }, delay)
+            }
+          }
+
+          attemptSeek(1)
+        }
+      }}
+      onSeek={() => {
+        setReferenceVideoSeeked(true)
+        if (seekAttemptTimer.current) {
+          clearTimeout(seekAttemptTimer.current)
+          seekAttemptTimer.current = null
+        }
+      }}
+      onProgress={(data) => {
+        if (recordingState === 'recording' && practiceMode?.isActive) {
+          const currentTime = data.currentTime
+          if (currentTime >= practiceMode.segmentEnd - 0.05) {
+            stopRecording()
+          }
+        }
+      }}
+      onEnd={() => {
+        if (recordingState === 'recording' && isRecordingActive) {
+          stopRecording()
+        }
+      }}
+    />
+  )
+
   if (!visible) return null
   
   return (
@@ -523,114 +667,171 @@ export function RecordingOverlay({
       <View style={{ flex: 1, backgroundColor: 'black' }}>
         <StatusBar barStyle="light-content" hidden />
         
-        {/* Reference Video Background */}
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <Video
-            ref={referenceVideoRef}
-            source={{ uri: videoUrl }}
-            style={{ flex: 1 }}
-            resizeMode="cover"
-            paused={recordingState !== 'recording'}
-            progressUpdateInterval={100}
-            repeat={false}
-            muted={false}
-            volume={1.0}
-            rate={practiceMode?.playbackSpeed || 1.0}
-            ignoreSilentSwitch="ignore"
-            playInBackground={false}
-            playWhenInactive={false}
-            onLoad={(data) => {
-              setReferenceVideoLoaded(true)
-              
-              // Seek to correct position with retry mechanism
-              if (referenceVideoRef.current) {
-                const seekTime = practiceMode?.isActive 
-                  ? practiceMode.segmentStart 
-                  : (initialTimestamp || 0)
-                
-                // Attempt seek with longer delay for first load
-                const attemptSeek = (attempt: number = 1) => {
-                  if (referenceVideoRef.current) {
-                    referenceVideoRef.current.seek(seekTime)
-                    
-                    // Use progressively longer delays to handle cold start
-                    const delay = attempt === 1 ? 800 : 1500
-                    
-                    if (seekAttemptTimer.current) {
-                      clearTimeout(seekAttemptTimer.current)
-                    }
-                    
-                    seekAttemptTimer.current = setTimeout(() => {
-                      setReferenceVideoSeeked(true)
-                      seekAttemptTimer.current = null
-                    }, delay)
-                  }
-                }
-                
-                attemptSeek(1)
-              }
+        {/* Recording Layouts */}
+        {canShowRecordingViews && (
+          <>
+            {viewMode === 'side-by-side' && !isSwitchingViewMode && (
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 }}>
+                <View style={{ flexDirection: 'row', width: '100%', height: 320, gap: 1 }}>
+                  <View style={{ flex: 1, backgroundColor: 'black', borderRadius: 8, overflow: 'hidden' }}>
+                    {renderReferenceVideo({ width: '100%', height: '100%' })}
+                  </View>
+                  <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.2)' }} />
+                  <View style={{ flex: 1, backgroundColor: 'black', borderRadius: 8, overflow: 'hidden', position: 'relative' }}>
+                    {frontDevice && visionCameraPermission && cameraFormat ? (
+                      <VisionCamera
+                        style={{ flex: 1 }}
+                        device={frontDevice}
+                        format={cameraFormat}
+                        isActive={viewMode === 'side-by-side' && !isSwitchingViewMode && canShowRecordingViews}
+                        ref={cameraRef}
+                        video={true}
+                        audio={false}
+                        onInitialized={() => {
+                          if (!isSwitchingViewMode) {
+                            setCameraReady(true)
+                            cameraReadyRef.current = true
+                          }
+                        }}
+                        onError={(error: any) => {
+                          console.error('❌ Camera error:', error)
+                          Alert.alert('Camera Error', error.message)
+                        }}
+                      />
+                    ) : (
+                      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                        <ActivityIndicator size="large" color="white" />
+                        <Text style={{ color: 'white', marginTop: 12 }}>Preparing camera...</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {viewMode === 'pip' && canShowRecordingViews && (
+              <>
+                <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+                  {renderReferenceVideo({ flex: 1 })}
+                </View>
+                {frontDevice && visionCameraPermission && cameraFormat && !isSwitchingViewMode && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 80,
+                      right: 20,
+                      width: 120,
+                      height: 160,
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      borderWidth: 2,
+                      borderColor: 'white',
+                      backgroundColor: 'black',
+                    }}
+                  >
+                    <VisionCamera
+                      style={{ flex: 1 }}
+                      device={frontDevice}
+                      format={cameraFormat}
+                      isActive={viewMode === 'pip' && !isSwitchingViewMode && canShowRecordingViews}
+                      ref={cameraRef}
+                      video={true}
+                      audio={false}
+                      onInitialized={() => {
+                        if (!isSwitchingViewMode) {
+                          setCameraReady(true)
+                          cameraReadyRef.current = true
+                        }
+                      }}
+                      onError={(error: any) => {
+                        console.error('❌ Camera error:', error)
+                        Alert.alert('Camera Error', error.message)
+                      }}
+                    />
+                  </View>
+                )}
+              </>
+            )}
+
+            {viewMode === 'pip-reverse' && canShowRecordingViews && (
+              <>
+                {frontDevice && visionCameraPermission && cameraFormat && !isSwitchingViewMode ? (
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+                    <VisionCamera
+                      style={{ flex: 1 }}
+                      device={frontDevice}
+                      format={cameraFormat}
+                      isActive={viewMode === 'pip-reverse' && !isSwitchingViewMode && canShowRecordingViews}
+                      ref={cameraRef}
+                      video={true}
+                      audio={false}
+                      onInitialized={() => {
+                        if (!isSwitchingViewMode) {
+                          setCameraReady(true)
+                          cameraReadyRef.current = true
+                        }
+                      }}
+                      onError={(error: any) => {
+                        console.error('❌ Camera error:', error)
+                        Alert.alert('Camera Error', error.message)
+                      }}
+                    />
+                  </View>
+                ) : !frontDevice || !visionCameraPermission || !cameraFormat ? (
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'black' }}>
+                    <ActivityIndicator size="large" color="white" />
+                    <Text style={{ color: 'white', marginTop: 12 }}>Camera unavailable</Text>
+                  </View>
+                ) : null}
+
+                {isSwitchingViewMode && (
+                  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'black' }} />
+                )}
+
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 80,
+                    right: 20,
+                    width: 120,
+                    height: 160,
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    borderWidth: 2,
+                    borderColor: 'white',
+                    backgroundColor: 'black',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.5,
+                    shadowRadius: 8,
+                    elevation: 8,
+                  }}
+                >
+                  {renderReferenceVideo({ width: '100%', height: '100%' })}
+                </View>
+              </>
+            )}
+          </>
+        )}
+
+        {isSwitchingViewMode && (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(0,0,0,0.5)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              zIndex: 9998,
             }}
-            onSeek={() => {
-              // Confirm seek was successful
-              setReferenceVideoSeeked(true)
-              
-              // Clear any pending seek timer since we got confirmation
-              if (seekAttemptTimer.current) {
-                clearTimeout(seekAttemptTimer.current)
-                seekAttemptTimer.current = null
-              }
-            }}
-            onProgress={(data) => {
-              // Monitor reference video progress during recording
-              if (recordingState === 'recording' && practiceMode?.isActive) {
-                const currentTime = data.currentTime
-                
-                // Auto-stop when segment end is reached
-                if (currentTime >= practiceMode.segmentEnd - 0.05) {
-                  stopRecording()
-                }
-              }
-            }}
-            onEnd={() => {
-              // Auto-stop recording when reference video ends (full video mode)
-              if (recordingState === 'recording' && isRecordingActive) {
-                stopRecording()
-              }
-            }}
-          />
-        </View>
-        
-        {/* PIP Camera (show during loading, preview, countdown and recording) */}
-        {(recordingState === 'loading' || recordingState === 'preview' || recordingState === 'countdown' || recordingState === 'recording') && frontDevice && visionCameraPermission && cameraFormat && (
-          <View style={{
-            position: 'absolute',
-            top: 80,
-            right: 20,
-            width: 120,
-            height: 160,
-            borderRadius: 12,
-            overflow: 'hidden',
-            borderWidth: 2,
-            borderColor: 'white',
-            backgroundColor: 'black',
-          }}>
-            <VisionCamera
-              style={{ flex: 1 }}
-              device={frontDevice}
-              format={cameraFormat}
-              isActive={true}
-              ref={cameraRef}
-              video={true}
-              audio={false}
-              onInitialized={() => {
-                setCameraReady(true)
-                cameraReadyRef.current = true
-              }}
-              onError={(error) => {
-                console.error('❌ Camera error:', error)
-                Alert.alert('Camera Error', error.message)
-              }}
-            />
+          >
+            <View style={{ alignItems: 'center', gap: 12 }}>
+              <ActivityIndicator size="large" color="white" />
+              <Text style={{ color: 'white', fontSize: 14, fontWeight: '600' }}>Switching view mode...</Text>
+            </View>
           </View>
         )}
         
@@ -1026,6 +1227,142 @@ export function RecordingOverlay({
           >
             <MaterialIcons name="close" size={24} color="white" />
           </TouchableOpacity>
+        )}
+
+        {canShowRecordingViews && frontDevice && visionCameraPermission && cameraFormat && (
+          <>
+            <TouchableOpacity
+              onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}
+              style={{
+                position: 'absolute',
+                top: 60,
+                right: 20,
+                minWidth: 150,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 20,
+                backgroundColor: 'rgba(0,0,0,0.7)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 6,
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.2)',
+                zIndex: 10002,
+              }}
+            >
+              <MaterialIcons
+                name={
+                  viewMode === 'side-by-side'
+                    ? 'view-column'
+                    : viewMode === 'pip'
+                    ? 'picture-in-picture'
+                    : 'flip-camera-ios'
+                }
+                size={18}
+                color="white"
+              />
+              <Text style={{ color: 'white', fontSize: 12, fontWeight: '600' }}>
+                {viewMode === 'side-by-side'
+                  ? 'Side-by-Side'
+                  : viewMode === 'pip'
+                  ? 'PIP'
+                  : 'Reverse PIP'}
+              </Text>
+              <MaterialIcons
+                name={showViewModeDropdown ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
+                size={18}
+                color="white"
+              />
+            </TouchableOpacity>
+
+            {showViewModeDropdown && (
+              <>
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 108,
+                    right: 20,
+                    minWidth: 180,
+                    backgroundColor: 'rgba(0,0,0,0.95)',
+                    borderRadius: 12,
+                    paddingVertical: 8,
+                    borderWidth: 1,
+                    borderColor: 'rgba(255,255,255,0.2)',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.3,
+                    shadowRadius: 8,
+                    elevation: 8,
+                    zIndex: 10003,
+                  }}
+                >
+                  {[
+                    { mode: 'side-by-side', label: 'Side-by-Side', icon: 'view-column' },
+                    { mode: 'pip', label: 'Picture-in-Picture', icon: 'picture-in-picture' },
+                    { mode: 'pip-reverse', label: 'Reverse PIP', icon: 'flip-camera-ios' },
+                  ].map(({ mode, label, icon }) => (
+                    <TouchableOpacity
+                      key={mode}
+                      onPress={() => {
+                        if (!isSwitchingViewMode && viewMode !== mode) {
+                          setShowViewModeDropdown(false)
+                          setTimeout(() => setViewMode(mode as typeof viewMode), 50)
+                        } else if (viewMode === mode) {
+                          setShowViewModeDropdown(false)
+                        }
+                      }}
+                      disabled={isSwitchingViewMode}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingHorizontal: 16,
+                        paddingVertical: 12,
+                        backgroundColor: viewMode === mode ? 'rgba(255,255,255,0.1)' : 'transparent',
+                        opacity: isSwitchingViewMode ? 0.5 : 1,
+                      }}
+                    >
+                      <MaterialIcons
+                        name={icon as any}
+                        size={20}
+                        color={viewMode === mode ? theme.colors.tint : 'rgba(255,255,255,0.7)'}
+                      />
+                      <Text
+                        style={{
+                          color: viewMode === mode ? 'white' : 'rgba(255,255,255,0.7)',
+                          fontSize: 14,
+                          fontWeight: viewMode === mode ? '600' : '400',
+                          marginLeft: 12,
+                        }}
+                      >
+                        {label}
+                      </Text>
+                      {viewMode === mode && (
+                        <MaterialIcons
+                          name="check"
+                          size={20}
+                          color={theme.colors.tint}
+                          style={{ marginLeft: 'auto' }}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  activeOpacity={1}
+                  onPress={() => setShowViewModeDropdown(false)}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    zIndex: 10001,
+                  }}
+                />
+              </>
+            )}
+          </>
         )}
       </View>
     </Modal>
@@ -2530,7 +2867,7 @@ function ReviewDrawer({
         </View>
 
         {/* Action Buttons */}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex:1,flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
             onPress={() => {
               // Pause videos to release any locks (react-native-video doesn't need explicit unload)
@@ -2542,6 +2879,7 @@ function ReviewDrawer({
               }, 100)
             }}
             style={{
+              flex:1,
               paddingVertical: 16,
               paddingHorizontal: 16,
               borderRadius: 12,
@@ -2568,6 +2906,7 @@ function ReviewDrawer({
               }, 100)
             }}
             style={{
+              flex:1,
               paddingVertical: 16,
               paddingHorizontal: 16,
               borderRadius: 12,
@@ -2583,7 +2922,7 @@ function ReviewDrawer({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={handleGetScore}
             disabled={isScoring}
             style={{
@@ -2610,7 +2949,7 @@ function ReviewDrawer({
                 </Text>
               </View>
             )}
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
         </View>
       </View>

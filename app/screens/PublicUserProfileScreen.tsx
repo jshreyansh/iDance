@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity, FlatList, Dimensions, Platform, Modal, Alert } from 'react-native'
 import { useRoute, useNavigation } from '@react-navigation/native'
 import { Screen } from '@/components/Screen'
@@ -20,6 +20,7 @@ const CARD_SPACING = 4
 const GRID_PADDING = 10
 const NUM_COLUMNS = 3
 const CARD_WIDTH = (SCREEN_WIDTH - (GRID_PADDING * 2) - (CARD_SPACING * (NUM_COLUMNS - 1))) / NUM_COLUMNS
+const PAGE_SIZE = 18
 
 interface PublicUserProfileScreenProps {
   route: {
@@ -59,6 +60,8 @@ interface PublicProfileData {
     timestamp: string
     previewImage: string
     videoUrl: string
+    likesCount?: number
+    isLiked?: boolean
     metadata: any
   }>
   pagination: {
@@ -87,6 +90,9 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   const [isOwnProfile, setIsOwnProfile] = useState<boolean>(false)
   const [followersCount, setFollowersCount] = useState<number>(0)
   const [followingCount, setFollowingCount] = useState<number>(0)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [hasMoreContent, setHasMoreContent] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
   
   // Web video modal states
   const [showVideoModal, setShowVideoModal] = useState(false)
@@ -101,8 +107,68 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 
   const { userId } = route.params as { userId: string }
 
+  const fetchPublicProfile = useCallback(
+    async (page: number = 1, append: boolean = false) => {
+      const isLoadMore = page > 1
+      try {
+        if (isLoadMore) {
+          setIsLoadingMore(true)
+        } else {
+          setLoading(true)
+          setError(null)
+        }
+
+        const token = await getToken()
+        if (!token) {
+          setError('Authentication required')
+          return
+        }
+
+        const response = await getPublicProfile(userId, token, page, PAGE_SIZE)
+        const nextData: PublicProfileData = response.data
+
+        setProfileData((prev) => {
+          if (append && prev) {
+            return {
+              ...nextData,
+              content: [...(prev.content || []), ...(nextData.content || [])],
+            }
+          }
+          return nextData
+        })
+
+        const d: any = nextData || {}
+        const status = d.followStatus || d.follow || {}
+        const stats = d.followStats || d.follow || {}
+        if (typeof status.isFollowing !== 'undefined') setIsFollowing(!!status.isFollowing)
+        if (typeof status.isFollower !== 'undefined') setIsFollower(!!status.isFollower)
+        if (typeof stats.followingCount === 'number') setFollowingCount(stats.followingCount)
+        if (typeof stats.followersCount === 'number') setFollowersCount(stats.followersCount)
+
+        const pagination = nextData.pagination
+        if (pagination) {
+          setCurrentPage(pagination.page || page)
+          setHasMoreContent(!!pagination.hasMore)
+        } else {
+          setHasMoreContent(false)
+        }
+      } catch (err: any) {
+        console.error('Error fetching public profile:', err)
+        setError(err.response?.data?.message || err.message || 'Failed to load profile')
+      } finally {
+        if (isLoadMore) {
+          setIsLoadingMore(false)
+        } else {
+          setLoading(false)
+        }
+      }
+    },
+    [userId],
+  )
+
   useEffect(() => {
-    fetchPublicProfile()
+    fetchPublicProfile(1, false)
+    setCurrentPage(1)
     ;(async () => {
       try {
         const current = await getUserData()
@@ -110,37 +176,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
         setIsOwnProfile(!!currentId && currentId === userId)
       } catch {}
     })()
-  }, [userId])
-
-  const fetchPublicProfile = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      
-      const token = await getToken()
-      if (!token) {
-        setError('Authentication required')
-        return
-      }
-
-      const response = await getPublicProfile(userId, token)
-      setProfileData(response.data)
-
-      // Attempt to derive follow status + stats from the same response
-      const d: any = response?.data || {}
-      const status = d.followStatus || d.follow || {}
-      const stats = d.followStats || d.follow || {}
-      if (typeof status.isFollowing !== 'undefined') setIsFollowing(!!status.isFollowing)
-      if (typeof status.isFollower !== 'undefined') setIsFollower(!!status.isFollower)
-      if (typeof stats.followingCount === 'number') setFollowingCount(stats.followingCount)
-      if (typeof stats.followersCount === 'number') setFollowersCount(stats.followersCount)
-    } catch (err: any) {
-      console.error('Error fetching public profile:', err)
-      setError(err.response?.data?.message || err.message || 'Failed to load profile')
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [userId, fetchPublicProfile])
 
   const handleBackPress = () => {
     navigation.goBack()
@@ -220,6 +256,11 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
     setShowActions(true)
   }
 
+  const handleLoadMore = useCallback(() => {
+    if (loading || isLoadingMore || !hasMoreContent) return
+    fetchPublicProfile(currentPage + 1, true)
+  }, [loading, isLoadingMore, hasMoreContent, currentPage, fetchPublicProfile])
+
   // Filter content by type
   const sessions = profileData?.content.filter(item => item.type === 'session') || []
   const breakdowns = profileData?.content.filter(item => item.type === 'breakdown') || []
@@ -254,7 +295,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           </Text>
           <Text 
             style={{ color: theme.colors.tint, fontSize: 16, textAlign: 'center' }}
-            onPress={fetchPublicProfile}
+            onPress={() => fetchPublicProfile(1, false)}
           >
             Tap to retry
           </Text>
@@ -380,6 +421,15 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
         }}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={
+          isLoadingMore && hasMoreContent ? (
+            <View style={{ paddingVertical: 16 }}>
+              <ActivityIndicator size="small" color={theme.colors.tint} />
+            </View>
+          ) : null
+        }
       />
     )
   }

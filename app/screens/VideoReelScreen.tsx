@@ -35,6 +35,7 @@ import { VoiceVisualizerChip } from '@/components/VideoReel/VoiceVisualizerChip'
 import { VoiceSessionOverlay } from '@/components/VideoReel/VoiceSessionOverlay'
 import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 import { colors } from '@/theme/colors'
+import { RhythmSensePrompt } from '@/components/RhythmSensePrompt'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -300,19 +301,24 @@ export const VideoReelScreen = () => {
             .map((p: any) => ({
               id: p.id,
               sessionId: p.sessionId || p.id, // NEW: Extract sessionId from user content
-              videoUrl: p.videoUrl,
+              videoUrl: p.videoUrl || p.processedVideoUrl || p.processedVideoURL,
               thumbnail: p.previewImage,
               caption: p.title,
               user: { id: userId, name: userName, avatar: undefined },
-              likes: 0, // User content doesn't have likes in this context
+              likes: typeof p.likesCount === 'number' ? p.likesCount : 0,
             }))
             .filter((i: ReelItem) => !!i.videoUrl)
           
           if (isMounted) {
             setItems(mapped)
             const counts: Record<string, number> = {}
-            mapped.forEach(m => { counts[m.id] = 0 })
+            const liked: Record<string, boolean> = {}
+            mapped.forEach((m, idx) => {
+              counts[m.id] = typeof m.likes === 'number' ? m.likes : 0
+              liked[m.id] = userContent[idx]?.isLiked === true
+            })
             setLikeCountMap(counts)
+            setLikedMap(prev => ({ ...prev, ...liked }))
             
             if (initialIndex !== undefined && initialIndex >= 0) {
               setCurrentIndex(initialIndex)
@@ -757,6 +763,11 @@ export const VideoReelScreen = () => {
     await handleAIRecordPress()
   }, [handleGuestRestriction, aiRecordLoading, showTrimMode, practiceOn, videoDuration, extractedPoses, setShowTrimMode, setPracticeOn, setLoopStartTime, setLoopEndTime, setIsLooping, setShowAIReadyModal, handleAIRecordPress])
 
+  const handleRecordButtonPress = useCallback(() => {
+    if (handleGuestRestriction()) return
+    setShowRecordingOverlay(true)
+  }, [handleGuestRestriction])
+
   // Cleanup effect to pause all videos when screen loses focus or unmounts
   useFocusEffect(
     useCallback(() => {
@@ -847,6 +858,7 @@ export const VideoReelScreen = () => {
       showMuteIcon={showMuteIcon}
       onShowMuteIcon={setShowMuteIcon}
       handleGuestRestriction={handleGuestRestriction}
+      onRecordPress={handleRecordButtonPress}
       showGuestModal={showGuestModal}
       setShowGuestModal={setShowGuestModal}
       practiceOn={practiceOn}
@@ -950,8 +962,8 @@ export const VideoReelScreen = () => {
         } else {
         }
         
-        // Mark first video as ready when it loads (for loading overlay)
-        if (!firstVideoReady && index === 0) {
+        // Mark the initially requested video as ready when it loads (for loading overlay)
+        if (!firstVideoReady && index === currentIndex) {
           setFirstVideoReady(true)
         }
       }}
@@ -1155,6 +1167,7 @@ export const VideoReelScreen = () => {
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
+      <RhythmSensePrompt onLaunch={() => (navigation as any).navigate('RhythmSense')} />
 
       {/* Full Voice Session Overlay - Shows when user taps voice chip for full experience */}
       {showFullVoiceOverlay && isCallActive && practiceOn && (
@@ -1651,7 +1664,7 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void> }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void> }) {
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   const shimmerAnim = useRef(new Animated.Value(0)).current
@@ -2014,6 +2027,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
             await handleAIRecordPress()
           }}
           aiRecordLoading={aiRecordLoading}
+          onRecordPress={onRecordPress}
           theme={theme}
         />
       )}

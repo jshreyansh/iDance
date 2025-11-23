@@ -25,6 +25,7 @@ interface PracticeControlsProps {
   hasBreakdownData: boolean
   onAIRecordPress?: () => void | Promise<void>
   aiRecordLoading?: boolean
+  onRecordPress?: () => void | Promise<void>
   theme: Theme
 }
 
@@ -48,10 +49,22 @@ export function PracticeControls({
   hasBreakdownData,
   onAIRecordPress,
   aiRecordLoading = false,
+  onRecordPress,
   theme,
 }: PracticeControlsProps) {
   const primaryColor = theme.colors.palette.primary500
   const accentColor = theme.colors.palette.accent500
+  const BUTTON_SIZE = 48
+  const BUTTON_GAP = 12
+  const baseButtonStyle = {
+    width: BUTTON_SIZE,
+    height: BUTTON_SIZE,
+    borderRadius: BUTTON_SIZE / 2,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: BUTTON_GAP,
+  } as const
   
   // Get voice button color based on session state
   const getVoiceButtonColor = () => {
@@ -90,19 +103,11 @@ export function PracticeControls({
   }
 
   return (
-    <View style={{ position: 'absolute', right: 20, bottom: 380, alignItems: 'center' }}>
+    <View style={{ position: 'absolute', right: 16, bottom: 360, alignItems: 'center' }}>
       <TouchableOpacity
         onPress={onToggleMute}
         activeOpacity={0.8}
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-        }}
+        style={baseButtonStyle}
       >
         <MaterialIcons
           name={muted ? 'volume-off' : 'volume-up'}
@@ -114,15 +119,7 @@ export function PracticeControls({
       <TouchableOpacity
         onPress={onToggleMirror}
         activeOpacity={0.8}
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-        }}
+        style={baseButtonStyle}
       >
         <MaterialIcons
           name="flip"
@@ -134,15 +131,7 @@ export function PracticeControls({
       <TouchableOpacity
         onPress={onToggleTrimMode}
         activeOpacity={0.8}
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-        }}
+        style={baseButtonStyle}
       >
         <MaterialIcons
           name="content-cut"
@@ -154,20 +143,12 @@ export function PracticeControls({
       <TouchableOpacity
         onPress={onToggleSpeedModal}
         activeOpacity={0.8}
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: 16,
-        }}
+        style={baseButtonStyle}
       >
         <Text
           style={{
             color: playbackSpeed !== 1.0 ? theme.colors.tint : 'white',
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: '600',
           }}
         >
@@ -230,18 +211,38 @@ export function PracticeControls({
       </View> */}
 
       <TouchableOpacity
+        onPress={onRecordPress}
+        activeOpacity={0.85}
+        disabled={!onRecordPress}
+        style={[
+          baseButtonStyle,
+          {
+            backgroundColor: theme.colors.tint,
+            shadowColor: theme.colors.tint,
+            shadowOpacity: 0.35,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 4,
+            opacity: onRecordPress ? 1 : 0.5,
+          },
+        ]}
+      >
+        <MaterialIcons name="fiber-manual-record" size={22} color="#fff" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
         onPress={onStepsPress}
         activeOpacity={0.8}
         disabled={loadingSteps}
         style={{
-          width: 56,
+          width: BUTTON_SIZE,
           alignItems: 'center',
           justifyContent: 'center',
-          paddingVertical: 10,
-          paddingHorizontal: 6,
-          borderRadius: 28,
+          paddingVertical: 8,
+          paddingHorizontal: 4,
+          borderRadius: BUTTON_SIZE / 2,
           backgroundColor: 'rgba(0,0,0,0.6)',
-          marginBottom: 16,
+          marginBottom: BUTTON_GAP,
         }}
       >
         {loadingSteps ? (
