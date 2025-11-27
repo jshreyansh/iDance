@@ -24,6 +24,7 @@ import { FeedScreen } from '@/screens/FeedScreen'
 import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
+import { JustDanceScreen } from '@/screens/JustDanceScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 import { useLogo } from "@/utils/useLogo"
@@ -38,6 +39,7 @@ export type DemoTabParamList = {
   DemoPodcastList: undefined
   Record: undefined
   DanceLibrary: undefined
+  JustDance: undefined
 }
 
 /**
@@ -56,6 +58,7 @@ const Tab = createBottomTabNavigator<DemoTabParamList>()
 const HomeWrapper = () => <FeedScreen />
 const RecordWrapper = () => <RecordScreen />
 const DebugWrapper = () => <ActivitiesScreen />
+const JustDanceWrapper = () => <JustDanceScreen />
 
 // Basic wrappers for screens that need navigation props
 const CommunityWrapper = () => <DemoCommunityScreen navigation={{} as any} route={{} as any} />
@@ -181,6 +184,24 @@ function DemoNavigatorContent() {
                   activeTab === 'Home' && themed($sidebarItemTextActive)
                 ]}>Home</Text>
               </TouchableOpacity>
+
+              {/* <TouchableOpacity 
+                style={[
+                  themed($sidebarItem),
+                  activeTab === 'JustDance' && themed($sidebarItemActive)
+                ]}
+                onPress={() => setActiveTab('JustDance')}
+              >
+                <MaterialIcons 
+                  name="music-note" 
+                  color={activeTab === 'JustDance' ? colors.tint : colors.tintInactive} 
+                  size={24} 
+                />
+                <Text style={[
+                  themed($sidebarItemText),
+                  activeTab === 'JustDance' && themed($sidebarItemTextActive)
+                ]}>Just Dance</Text>
+              </TouchableOpacity> */}
               
               <TouchableOpacity 
                 style={[
@@ -318,6 +339,7 @@ function DemoNavigatorContent() {
           {/* Main Content Area */}
           <View style={themed($mainContent)}>
             {activeTab === 'Home' && <HomeWrapper />}
+            {activeTab === 'JustDance' && <JustDanceWrapper />}
             {activeTab === 'DemoCommunity' && <CommunityWrapper />}
             {/* {activeTab === 'Record' && <RecordWrapper />} */}
             {activeTab === 'DemoPodcastList' && <PodcastWrapper />}
@@ -372,6 +394,17 @@ function DemoNavigatorContent() {
             tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
               <MaterialIcons name="home" color={focused ? colors.tint : colors.tintInactive} size={20} />
+            ),
+          }}
+        />
+
+        <Tab.Screen
+          name="JustDance"
+          component={JustDanceScreen}
+          options={{
+            tabBarLabel: 'Just Dance',
+            tabBarIcon: ({ focused }) => (
+              <MaterialIcons name="music-note" color={focused ? colors.tint : colors.tintInactive} size={20} />
             ),
           }}
         />

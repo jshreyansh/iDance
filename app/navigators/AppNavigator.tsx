@@ -30,6 +30,7 @@ import { LearningPlaygroundScreen } from "@/screens/LearningPlaygroundScreen"
 import { AppLearningPlaygroundScreen } from "@/screens/AppLearningPlaygroundScreen"
 import { DanceStyleDetailScreen } from "@/screens/DanceStyleDetailScreen"
 import { VideoReelScreen } from "@/screens/VideoReelScreen"
+import { JustDancePlaygroundScreen } from "@/screens/JustDancePlaygroundScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler } from "./navigationUtilities"
@@ -68,6 +69,7 @@ export type AppStackParamList = {
   DanceLibrary: undefined // <-- Added DanceLibrary screen
   DanceStyleDetail: { danceStyle: any } // <-- Added DanceStyleDetail screen
   VideoReel: { initialPostId?: string } // <-- Reels viewer (native only)
+  JustDancePlayground: { sessionData: any } // <-- JustDance playground screen with session data
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -169,6 +171,11 @@ const AppStack = () => {
           <Stack.Screen 
             name="DanceStyleDetail" 
             component={DanceStyleDetailScreen}
+          />
+          
+          <Stack.Screen 
+            name="JustDancePlayground" 
+            component={JustDancePlaygroundScreen}
           />
         </>
       ) : (
