@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { View, ScrollView, ActivityIndicator, StyleSheet, TouchableOpacity, Alert, Linking, Platform, Dimensions } from 'react-native'
+import { View, ScrollView, ActivityIndicator, StyleSheet, TouchableOpacity, Alert, Linking, Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -35,12 +35,23 @@ export const MyPlanScreen: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [onboardingData, setOnboardingData] = useState<UserOnboardingData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [selectedPricing, setSelectedPricing] = useState<'monthly' | 'yearly'>('yearly')
 
   // Refresh data when screen comes into focus (e.g., after completing onboarding)
   useFocusEffect(
     React.useCallback(() => {
       fetchUserData()
     }, [])
+  )
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const parent = navigation.getParent()
+      parent?.setOptions({ tabBarStyle: { display: 'none' } })
+      return () => {
+        parent?.setOptions({ tabBarStyle: undefined })
+      }
+    }, [navigation])
   )
 
   useEffect(() => {
@@ -103,111 +114,6 @@ export const MyPlanScreen: React.FC = () => {
     return 7
   }
 
-const PLAN_CONTACT_NUMBER = '918770026706'
-
-const openWhatsApp = () => {
-    const whatsappUrl = 'https://chat.whatsapp.com/HaD1yUlJYY6BpLVDQtvsCu'
-    
-    Linking.openURL(whatsappUrl).catch((err) => {
-      console.error('Error opening WhatsApp:', err)
-      Alert.alert(
-        'WhatsApp not available',
-        'Please install WhatsApp to join our community group.'
-      )
-    })
-  }
-
-  const openMessages = () => {
-    const message = "Hey Dance Buddy user here. Looking to get my personalized dance plan ?"
-    const encodedMessage = encodeURIComponent(message)
-    const phoneNumber = '14259519883'
-    
-    // Use sms: URL scheme for Messages/SMS
-    const smsUrl = Platform.OS === 'ios'
-      ? `sms:${phoneNumber}&body=${encodedMessage}`
-      : `sms:${phoneNumber}?body=${encodedMessage}`
-    
-    Linking.openURL(smsUrl).catch((err) => {
-      console.error('Error opening Messages:', err)
-      Alert.alert(
-        'Messages not available',
-        'Please contact us at +1 (425) 951-9883'
-      )
-    })
-  }
-
-const getPlanMessage = (planName: string) =>
-  encodeURIComponent(`Hey! I'm interested in the ${planName} plan on Dance Buddy.`)
-
-const contactViaWhatsApp = (planName: string) => {
-  const message = getPlanMessage(planName)
-  const whatsappUrl = `whatsapp://send?phone=${PLAN_CONTACT_NUMBER}&text=${message}`
-
-  Linking.openURL(whatsappUrl).catch((error) => {
-    console.warn('WhatsApp contact failed:', error)
-    Alert.alert('WhatsApp unavailable', 'Trying to open SMS instead.', [
-      {
-        text: 'OK',
-        onPress: () => contactViaSMS(planName),
-      },
-    ])
-  })
-}
-
-const contactViaSMS = (planName: string) => {
-  const message = getPlanMessage(planName)
-  const smsUrl =
-    Platform.OS === 'ios'
-      ? `sms:${PLAN_CONTACT_NUMBER}&body=${message}`
-      : `sms:${PLAN_CONTACT_NUMBER}?body=${message}`
-
-  Linking.openURL(smsUrl).catch((smsError) => {
-    console.error('SMS contact failed:', smsError)
-    Alert.alert('Unable to contact', 'Please reach us at +91 87700 26706')
-  })
-}
-
-const promptContactOptions = (planName: string) => {
-  Alert.alert(
-    'Claim Your Free Access Now',
-    'Just one message unlocks your free plan',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'WhatsApp', onPress: () => contactViaWhatsApp(planName) },
-      { text: 'Text Message', onPress: () => contactViaSMS(planName) },
-    ],
-    { cancelable: true }
-  )
-}
-
-  const handleSubscriptionPayment = () => {
-    Alert.alert(
-      'Creator Subscription',
-      'Subscribe for $5/month to unlock all dance styles and premium content.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel'
-        },
-        {
-          text: 'Subscribe',
-          onPress: () => {
-            Alert.alert(
-              'Payment',
-              'Payment integration coming soon. Please contact us on WhatsApp for now.',
-              [
-                {
-                  text: 'OK',
-                  onPress: openWhatsApp
-                }
-              ]
-            )
-          }
-        }
-      ]
-    )
-  }
-
   const handlePersonalizeJourney = () => {
     (navigation as any).navigate('PersonalizeJourney')
   }
@@ -216,17 +122,60 @@ const promptContactOptions = (planName: string) => {
     (navigation as any).navigate('DanceLibraryPro')
   }
 
-const handleShaadiChoreography = () => {
-  promptContactOptions('For Shaadi')
-}
+  const PLAN_CONTACT_NUMBER = '918770026706'
 
-const handleEventsChoreography = () => {
-  promptContactOptions('For Events')
-}
+  const getPlanMessage = () => {
+    const planType = selectedPricing === 'yearly' ? 'Yearly Premium' : 'Monthly Premium'
+    return encodeURIComponent(`Hey! I'm interested in claiming the ${planType} plan on Dance Buddy.`)
+  }
 
-const handlePersonalPlan = () => {
-  promptContactOptions('For You')
-}
+  const contactViaWhatsApp = () => {
+    const message = getPlanMessage()
+    const whatsappUrl = `whatsapp://send?phone=${PLAN_CONTACT_NUMBER}&text=${message}`
+
+    Linking.openURL(whatsappUrl).catch((error) => {
+      console.warn('WhatsApp contact failed:', error)
+      Alert.alert('WhatsApp unavailable', 'Trying to open SMS instead.', [
+        {
+          text: 'OK',
+          onPress: () => contactViaSMS(),
+        },
+      ])
+    })
+  }
+
+  const contactViaSMS = () => {
+    const message = getPlanMessage()
+    const smsUrl =
+      Platform.OS === 'ios'
+        ? `sms:${PLAN_CONTACT_NUMBER}&body=${message}`
+        : `sms:${PLAN_CONTACT_NUMBER}?body=${message}`
+
+    Linking.openURL(smsUrl).catch((smsError) => {
+      console.error('SMS contact failed:', smsError)
+      Alert.alert('Unable to contact', 'Please reach us at +91 87700 26706')
+    })
+  }
+
+  const handleSubscribe = () => {
+    Alert.alert(
+      'Claim Your Free Access Now',
+      'Just one message unlocks your free Premium plan',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'WhatsApp', onPress: contactViaWhatsApp },
+        { text: 'Text Message', onPress: contactViaSMS },
+      ],
+      { cancelable: true }
+    )
+  }
+
+  const handleOpenSessionLink = () => {
+    Linking.openURL('https://calendly.com/jshreyansh/dance-buddy-personal-dance-coaching').catch((err) => {
+      console.error('Error opening session link:', err)
+      Alert.alert('Unable to open link', 'Please try again or contact us on WhatsApp.')
+    })
+  }
 
   if (loading) {
     return (
@@ -262,167 +211,183 @@ const handlePersonalPlan = () => {
 
   const plan = onboardingData.personalizedPlan
 
+  const comparisonRows = [
+    { feature: 'All Dance Styles', free: 'Limited Access', premium: 'Full Access' },
+    { feature: 'Step Breakdowns', free: 'Basic segments', premium: 'Advanced AI breakdowns' },
+    { feature: 'AI Feedback', free: 'Basic tips', premium: 'Real-time coaching' },
+    { feature: 'Record & Practice', free: 'Limited duration', premium: 'Unlimited recording' },
+    { feature: 'Personalized Dance Plan', free: 'Not included', premium: 'Included' },
+    { feature: '1:1 Pro Coaching', free: 'Not included', premium: 'Included' },
+    { feature: 'Creator Tools', free: 'Not included', premium: 'Included' },
+    { feature: 'Commercial Projects', free: 'Not included', premium: 'Included' },
+    { feature: 'Workshops & Events', free: 'Not included', premium: 'Included' },
+    { feature: 'No Ads', free: '—', premium: 'Included' },
+  ]
+
+  const premiumAddOns = [
+    'Personalized dance progression plan',
+    '1-on-1 sessions with DanceBuddy Pro dancers',
+    'Access to commercial choreography projects',
+    'Creator toolkit for dance influencers',
+    'Premium workshops and dance events',
+    'Unlimited slow mode, looping, and recording',
+    'Full AI guidance & real-time coaching',
+  ]
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Scrollable Content */}
-      <ScrollView 
+      {/* Top Close Button */}
+      <View style={[themed($topBar), { paddingTop: insets.top }]}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation.canGoBack()) {
+              navigation.goBack()
+            } else {
+              (navigation as any).navigate('Home')
+            }
+          }}
+          style={themed($closeButton)}
+        >
+          <MaterialIcons name="close" size={24} color={theme.colors.text} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[themed($scrollContent), { paddingTop: insets.top + 20 }]}
-        showsVerticalScrollIndicator={true}
-        bounces={true}
+        contentContainerStyle={[themed($contentContainer), { paddingBottom: 320 }]}
+        showsVerticalScrollIndicator={false}
       >
-        {/* Header Section */}
-        <View style={themed($headerSection)}>
-          <View style={themed($proBadge)}>
-            <MaterialIcons name="workspace-premium" size={20} color={theme.colors.tint} />
-            <Text text="Premium" style={themed($proBadgeText)} />
+        {/* Session CTA */}
+        <View style={themed($ctaCard)}>
+          <View style={themed($ctaHeader)}>
+            <MaterialIcons name="auto-awesome" size={24} color={theme.colors.tint} />
+            <View style={themed($ctaHeaderTextGroup)}>
+              <Text text="Unlock Your First Dance Session" style={themed($ctaTitle)} />
+              <Text text="One-on-one with a DanceBuddy Pro coach" style={themed($ctaSubtitle)} />
+            </View>
           </View>
-     
-        </View>
-
-        {/* Plans Carousel Section */}
-        <View style={themed($carouselSection)}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={Dimensions.get('window').width * 0.51 + 16}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            pagingEnabled={false}
-            contentContainerStyle={themed($carouselContainer)}
-          >
-            {/* Personal Plan Card */}
-            <TouchableOpacity
-              onPress={handlePersonalPlan}
-              activeOpacity={0.9}
-              style={themed($carouselCard)}
-            >
-              <View style={themed($carouselCardGradient)}>
-                <View style={themed($carouselCardContent)}>
-                  <Text text="For You" style={themed($carouselCardTitle)} numberOfLines={2} />
-                  <View style={themed($carouselCardPricing)}>
-                    <Text text="$5.00" style={themed($carouselCardPrice)} />
-                    <Text text="₹400" style={themed($carouselCardPriceInr)} />
-                  </View>
-                  <Text text="Get your customized dance plan" style={themed($carouselCardDescription)} numberOfLines={3} />
-                </View>
-                <TouchableOpacity
-                  onPress={handlePersonalPlan}
-                  activeOpacity={0.9}
-                  style={themed($carouselCardButton)}
-                >
-                  <Text text="Get Started" style={themed($carouselCardButtonText)} />
-                </TouchableOpacity>
-              </View>
-            </TouchableOpacity>
-
-            {/* Shaadi Choreography Card */}
-            <TouchableOpacity
-              onPress={handleShaadiChoreography}
-              activeOpacity={0.9}
-              style={themed($carouselCard)}
-            >
-              <View style={themed($carouselCardGradient)}>
-                <View style={themed($carouselCardContent)}>
-                  <Text text="For Shaadi" style={themed($carouselCardTitle)} numberOfLines={2} />
-                  <View style={themed($carouselCardPricing)}>
-                    <Text text="$60.00" style={themed($carouselCardPrice)} />
-                    <Text text="₹5,000" style={themed($carouselCardPriceInr)} />
-                  </View>
-                  <Text text="Customized wedding dance choreography" style={themed($carouselCardDescription)} numberOfLines={3} />
-                </View>
-                <TouchableOpacity
-                  onPress={handleShaadiChoreography}
-                  activeOpacity={0.9}
-                  style={themed($carouselCardButton)}
-                >
-                  <Text text="Get Started" style={themed($carouselCardButtonText)} />
-                </TouchableOpacity>
-              </View>
-            </TouchableOpacity>
-
-            {/* Events Choreography Card */}
-            <TouchableOpacity
-              onPress={handleEventsChoreography}
-              activeOpacity={0.9}
-              style={themed($carouselCard)}
-            >
-              <View style={themed($carouselCardGradient)}>
-                <View style={themed($carouselCardContent)}>
-                  <Text text="For Events" style={themed($carouselCardTitle)} numberOfLines={2} />
-                  <View style={themed($carouselCardPricing)}>
-                    <Text text="$20.00" style={themed($carouselCardPrice)} />
-                    <Text text="₹1,600" style={themed($carouselCardPriceInr)} />
-                  </View>
-                  <Text text="Perfect choreography for special events" style={themed($carouselCardDescription)} numberOfLines={3} />
-                </View>
-                <TouchableOpacity
-                  onPress={handleEventsChoreography}
-                  activeOpacity={0.9}
-                  style={themed($carouselCardButton)}
-                >
-                  <Text text="Get Started" style={themed($carouselCardButtonText)} />
-                </TouchableOpacity>
-              </View>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-
-        {/* Feature Cards */}
-        <View style={themed($featureCardsContainer)}>
-          {/* Personalize Dance Journey Card */}
-          <TouchableOpacity
-            onPress={handlePersonalizeJourney}
-            activeOpacity={0.9}
-            style={themed($featureCard)}
-          >
-            <LinearGradient
-              colors={[theme.colors.tint + '20', theme.colors.tint + '10']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.gradientCard}
-            >
-              <View style={themed($featureCardHeader)}>
-                <View style={themed($featureIconContainer)}>
-                  <MaterialIcons name="auto-awesome" size={32} color={theme.colors.tint} />
-                </View>
-                <Text text="Personalize Dance Journey" style={themed($featureCardTitle)} />
-              </View>
-              <Text text="Get your customized dance plan based on your goals, preferences, and skill level" style={themed($featureCardDescription)} />
-              <View style={themed($featureCardFooter)}>
-                <Text text="View Plan" style={themed($featureCardAction)} />
-                <MaterialIcons name="arrow-forward" size={20} color={theme.colors.tint} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          {/* Dance Library Card */}
-          <TouchableOpacity
-            onPress={handleDanceLibrary}
-            activeOpacity={0.9}
-            style={themed($featureCard)}
-          >
-            <LinearGradient
-              colors={[theme.colors.palette.accent500 + '20', theme.colors.palette.accent500 + '10']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.gradientCard}
-            >
-              <View style={themed($featureCardHeader)}>
-                <View style={themed($featureIconContainer)}>
-                  <MaterialIcons name="library-music" size={32} color={theme.colors.palette.accent500} />
-                </View>
-                <Text text="Dance Library" style={themed($featureCardTitle)} />
-              </View>
-              <Text text="Explore all dance styles, learn choreography, and discover new moves" style={themed($featureCardDescription)} />
-              <View style={themed($featureCardFooter)}>
-                <Text text="Explore Styles" style={themed($featureCardAction)} />
-                <MaterialIcons name="arrow-forward" size={20} color={theme.colors.palette.accent500} />
-              </View>
-            </LinearGradient>
+          <Text
+            text="Choose a slot that fits your schedule. We’ll curate a routine and prep a coach just for you."
+            style={themed($ctaDescription)}
+          />
+          <TouchableOpacity onPress={handleOpenSessionLink} style={themed($ctaButton)}>
+            <Text text="Book Free Session" style={themed($ctaButtonText)} />
+            <MaterialIcons name="north-east" size={18} color="#0B0B0B" />
           </TouchableOpacity>
         </View>
+
+        {/* Feature Comparison Table */}
+        <View style={themed($comparisonSection)}>
+          <Text text="What's Included" style={themed($comparisonTitle)} />
+          <View style={themed($comparisonTable)}>
+            {/* Header */}
+            <View style={themed($comparisonRow)}>
+              <View style={themed($comparisonFeatureColumn)}>
+                <Text text="Feature" style={themed($comparisonHeaderText)} />
+              </View>
+              <View style={themed($comparisonFreeColumn)}>
+                <Text text="Free" style={themed($comparisonHeaderText)} />
+              </View>
+              <View style={themed($comparisonPremiumColumn)}>
+                <Text text="Premium" style={themed($comparisonHeaderText)} />
+              </View>
+            </View>
+            {/* Rows */}
+            {comparisonRows.map((row) => (
+              <View key={row.feature} style={themed($comparisonRow)}>
+                <View style={themed($comparisonFeatureColumn)}>
+                  <Text text={row.feature} style={themed($comparisonFeatureText)} />
+                </View>
+                <View style={themed($comparisonFreeColumn)}>
+                  <Text text={row.free} style={themed($comparisonValueText)} />
+                </View>
+                <View style={themed($comparisonPremiumColumn)}>
+                  <Text text={row.premium} style={themed($comparisonValueTextPremium)} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+
+
       </ScrollView>
+
+      {/* Fixed Bottom Pricing Section - Above Bottom Nav */}
+      <View style={[themed($fixedPricingSection), { paddingBottom: (insets.bottom || 0)}]}>
+        {/* Pricing Toggle */}
+        <View style={themed($pricingToggleContainer)}>
+          <TouchableOpacity
+            onPress={() => setSelectedPricing('monthly')}
+            style={[
+              themed($pricingToggle),
+              selectedPricing === 'monthly' && themed($pricingToggleActive)
+            ]}
+          >
+            <Text
+              text="Monthly"
+              style={[
+                themed($pricingToggleText),
+                selectedPricing === 'monthly' && themed($pricingToggleTextActive)
+              ]}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setSelectedPricing('yearly')}
+            style={[
+              themed($pricingToggle),
+              selectedPricing === 'yearly' && themed($pricingToggleActive)
+            ]}
+          >
+            <Text
+              text="Yearly"
+              style={[
+                themed($pricingToggleText),
+                selectedPricing === 'yearly' && themed($pricingToggleTextActive)
+              ]}
+            />
+            {selectedPricing === 'yearly' && (
+              <View style={themed($pricingToggleBadge)}>
+                <Text text="Save 30%" style={themed($pricingToggleBadgeText)} />
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Pricing Display */}
+        <View style={themed($pricingDisplayContainer)}>
+          {selectedPricing === 'yearly' ? (
+            <View style={themed($pricingDisplayYearly)}>
+              <View style={themed($pricingDisplayHeader)}>
+                <Text text="Yearly Plan" style={themed($pricingDisplayTitle)} />
+                <View style={themed($pricingDisplayBadge)}>
+                  <Text text="Most Popular" style={themed($pricingDisplayBadgeText)} />
+                </View>
+              </View>
+              <View style={themed($pricingDisplayPriceRow)}>
+                <Text text="₹2,499" style={themed($pricingDisplayPrice)} />
+                <Text text="/year" style={themed($pricingDisplayPeriod)} />
+              </View>
+              <Text text="Save ₹1,089 (30% off)" style={themed($pricingDisplaySavings)} />
+            </View>
+          ) : (
+            <View style={themed($pricingDisplayMonthly)}>
+              <Text text="Monthly Plan" style={themed($pricingDisplayTitle)} />
+              <View style={themed($pricingDisplayPriceRow)}>
+                <Text text="₹299" style={themed($pricingDisplayPrice)} />
+                <Text text="/month" style={themed($pricingDisplayPeriod)} />
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* CTA Button */}
+        <TouchableOpacity
+          onPress={handleSubscribe}
+          style={themed($subscribeButtonFixed)}
+        >
+          <Text text={`Start Premium - ${selectedPricing === 'yearly' ? 'Yearly' : 'Monthly'}`} style={themed($subscribeButtonTextFixed)} />
+        </TouchableOpacity>
+      </View>
     </View>
   )
 }
@@ -438,6 +403,10 @@ const styles = StyleSheet.create({
   },
   gradientCard: {
     borderRadius: 16,
+    padding: 16,
+  },
+  premiumPreviewCard: {
+    borderRadius: 20,
     padding: 16,
   },
 })
@@ -461,9 +430,28 @@ const $errorText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   marginTop: spacing.md,
 })
 
-const $scrollContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingBottom: 140,
-  flexGrow: 1,
+// Top Bar Styles
+const $topBar: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  paddingHorizontal: spacing.md,
+  paddingBottom: spacing.xs,
+  zIndex: 10,
+})
+
+const $closeButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  width: 32,
+  height: 32,
+  borderRadius: 16,
+  backgroundColor: 'rgba(255,255,255,0.1)',
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+// Content Container (Fixed, No Scroll)
+const $contentContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  paddingHorizontal: spacing.lg,
+  paddingTop: spacing.sm,
 })
 
 const $headerSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
@@ -485,10 +473,10 @@ const $proBadge: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
 })
 
 const $proBadgeText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 12,
+  fontSize: 14,
   fontWeight: '800',
   color: colors.tint,
-  letterSpacing: 1,
+  letterSpacing: 0.5,
 })
 
 const $headerTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
@@ -506,19 +494,6 @@ const $headerSubtitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   marginBottom: spacing.lg,
 })
 
-const $featureCardsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  paddingHorizontal: spacing.lg,
-  gap: spacing.md,
-  marginBottom: spacing.lg,
-})
-
-const $featureCard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginBottom: spacing.md,
-  borderRadius: 20,
-  overflow: 'hidden',
-  borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.1)',
-})
 
 const $featureCardHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   flexDirection: 'row',
@@ -562,106 +537,459 @@ const $featureCardAction: ThemedStyle<TextStyle> = ({ colors }) => ({
   color: colors.tint,
 })
 
-const $carouselSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginTop: spacing.md,
-  marginBottom: spacing.lg,
-})
-
-const $carouselContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+// Preview Section Styles
+const $previewSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   paddingHorizontal: spacing.lg,
-  paddingRight: spacing.xl,
+  marginBottom: spacing.xl,
 })
 
-const $carouselCard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  width: Dimensions.get('window').width * 0.51,
-  marginRight: spacing.md,
-  borderRadius: 20,
-  overflow: 'hidden',
-  borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.1)',
-  backgroundColor: '#000000',
-})
-
-const $carouselCardGradient: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  borderRadius: 20,
-  paddingHorizontal: spacing.lg,
-  paddingTop: spacing.lg,
-  paddingBottom: spacing.lg,
-  flexDirection: 'column',
-  justifyContent: 'space-between',
-  alignItems: 'flex-start',
-  height: 320,
-  backgroundColor: '#000000',
-  width: '100%',
-})
-
-const $carouselCardContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  alignItems: 'flex-start',
-  width: '100%',
-  flex: 1,
-  minHeight: 200,
-})
-
-const $carouselCardTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  fontSize: 18,
+const $previewSectionTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 20,
   fontWeight: '700',
   color: colors.text,
   marginBottom: spacing.md,
-  textAlign: 'left',
-  width: '100%',
-  height: 48,
-  lineHeight: 24,
+  textAlign: 'center',
 })
 
-const $carouselCardPricing: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  alignItems: 'flex-start',
-  width: '100%',
-  marginBottom: spacing.md,
-  gap: spacing.xs,
-  height: 62,
-  justifyContent: 'flex-start',
+const $previewCardsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  gap: spacing.md,
 })
 
-const $carouselCardPrice: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 32,
-  fontWeight: '800',
-  color: colors.text,
-  textAlign: 'left',
-  lineHeight: 38,
-  height: 38,
+const $previewCard: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+  borderRadius: 16,
+  overflow: 'hidden',
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+  position: 'relative',
+  minHeight: 140,
 })
 
-const $carouselCardPriceInr: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 16,
+const $previewCardOverlay: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0,0,0,0.7)',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1,
+  gap: 8,
+})
+
+const $previewCardLockText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 14,
   fontWeight: '600',
   color: colors.textDim,
-  textAlign: 'left',
-  lineHeight: 20,
-  height: 20,
 })
 
-const $carouselCardDescription: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+const $previewCardContent: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  padding: spacing.md,
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: 140,
+  gap: spacing.xs,
+})
+
+const $previewCardTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontSize: 14,
-  color: colors.textDim,
-  textAlign: 'left',
-  lineHeight: 20,
-  width: '100%',
-  height: 80,
+  fontWeight: '600',
+  color: colors.text,
+  textAlign: 'center',
   marginTop: spacing.xs,
 })
 
-const $carouselCardButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
-  backgroundColor: colors.tint,
-  paddingHorizontal: spacing.lg,
-  paddingVertical: spacing.md,
-  borderRadius: 12,
-  width: '100%',
-  alignItems: 'center',
-  justifyContent: 'center',
+const $previewCardSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.textDim,
+  textAlign: 'center',
 })
 
-const $carouselCardButtonText: ThemedStyle<TextStyle> = () => ({
+// Comparison Table Styles
+const $comparisonSection: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.md,
+})
+
+const $comparisonTitle: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
   fontSize: 16,
+  fontWeight: '700',
+  color: colors.text,
+  marginBottom: spacing.sm,
+  textAlign: 'center',
+})
+
+const $comparisonTable: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+  overflow: 'hidden',
+})
+
+const $comparisonRow: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  borderBottomWidth: 1,
+  borderBottomColor: 'rgba(255,255,255,0.05)',
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.sm,
+})
+
+const $comparisonFeatureColumn: ThemedStyle<ViewStyle> = () => ({
+  flex: 1.2,
+  alignItems: 'flex-start',
+})
+
+const $comparisonFreeColumn: ThemedStyle<ViewStyle> = () => ({
+  flex: 0.9,
+  alignItems: 'flex-start',
+})
+
+const $comparisonPremiumColumn: ThemedStyle<ViewStyle> = () => ({
+  flex: 0.9,
+  alignItems: 'flex-start',
+})
+
+const $comparisonHeaderText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  fontWeight: '700',
+  color: colors.text,
+})
+
+const $comparisonFeatureText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.text,
+  fontWeight: '500',
+})
+
+const $comparisonValueText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.textDim,
+})
+
+const $comparisonValueTextPremium: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.tint,
+  fontWeight: '600',
+})
+
+const $ctaCard: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  borderRadius: 16,
+  padding: spacing.md,
+  backgroundColor: colors.tint + '15',
+  marginBottom: spacing.md,
+  gap: spacing.sm,
+})
+
+const $ctaHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  gap: spacing.sm,
+  alignItems: 'center',
+})
+
+const $ctaHeaderTextGroup: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  gap: spacing.xxs,
+  flex: 1,
+})
+
+const $ctaTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 16,
+  fontWeight: '700',
+  color: colors.text,
+})
+
+const $ctaSubtitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 13,
+  color: colors.textDim,
+})
+
+const $ctaDescription: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.text,
+  lineHeight: 18,
+})
+
+const $ctaButton: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  marginTop: spacing.xs,
+  backgroundColor: '#FFFFFF',
+  borderRadius: 10,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: spacing.xs,
+  paddingVertical: spacing.sm,
+})
+
+const $ctaButtonText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 13,
+  fontWeight: '700',
+  color: '#0B0B0B',
+})
+
+// Fixed Bottom Pricing Section Styles
+const $fixedPricingSection: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  backgroundColor: colors.background,
+  borderTopWidth: 1,
+  borderTopColor: 'rgba(255,255,255,0.1)',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: -2 },
+  shadowOpacity: 0.2,
+  shadowRadius: 8,
+  elevation: 12,
+  zIndex: 1000,
+  paddingHorizontal: spacing.lg,
+  paddingTop: spacing.xs,
+  paddingBottom: spacing.xs,
+})
+
+const $pricingToggleContainer: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  flexDirection: 'row',
+  backgroundColor: colors.background + '80',
+  borderRadius: 10,
+  padding: 3,
+  marginBottom: spacing.sm,
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+})
+
+const $pricingToggle: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flex: 1,
+  paddingVertical: spacing.xs,
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 7,
+  position: 'relative',
+})
+
+const $pricingToggleActive: ThemedStyle<ViewStyle> = ({ colors }) => ({
+  backgroundColor: colors.tint,
+})
+
+const $pricingToggleText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  fontWeight: '600',
+  color: colors.textDim,
+})
+
+const $pricingToggleTextActive: ThemedStyle<TextStyle> = () => ({
+  color: '#FFFFFF',
+})
+
+const $pricingToggleBadge: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  position: 'absolute',
+  top: -6,
+  right: 2,
+  backgroundColor: '#FF6B6B',
+  borderRadius: 6,
+  paddingHorizontal: 4,
+  paddingVertical: 1,
+})
+
+const $pricingToggleBadgeText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 8,
+  fontWeight: '700',
+  color: '#FFFFFF',
+})
+
+const $pricingCardsContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.lg,
+})
+
+const $pricingCardYearly: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  borderRadius: 20,
+  padding: spacing.xl,
+  backgroundColor: colors.tint + '15',
+  borderWidth: 2,
+  borderColor: colors.tint,
+  alignItems: 'center',
+})
+
+const $pricingCardMonthly: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  borderRadius: 20,
+  padding: spacing.xl,
+  backgroundColor: colors.background,
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+  alignItems: 'center',
+})
+
+const $pricingCardHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.sm,
+  marginBottom: spacing.sm,
+})
+
+const $pricingCardTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 18,
+  fontWeight: '700',
+  color: colors.text,
+})
+
+const $pricingCardBadge: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.tint,
+  borderRadius: 12,
+  paddingHorizontal: spacing.sm,
+  paddingVertical: spacing.xs,
+})
+
+const $pricingCardBadgeText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 12,
+  fontWeight: '700',
+  color: '#FFFFFF',
+})
+
+const $pricingCardPrice: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 36,
+  fontWeight: '800',
+  color: colors.text,
+  marginTop: spacing.sm,
+  marginBottom: spacing.xs,
+})
+
+const $pricingCardPeriod: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
+  fontSize: 14,
+  color: colors.textDim,
+  marginBottom: spacing.xs,
+})
+
+const $pricingCardSavings: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 14,
+  color: colors.tint,
+  fontWeight: '600',
+})
+
+const $subscribeButton: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.tint,
+  borderRadius: 16,
+  paddingVertical: spacing.md,
+  paddingHorizontal: spacing.lg,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginBottom: spacing.md,
+  shadowColor: colors.tint,
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 8,
+})
+
+const $subscribeButtonText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 16,
+  fontWeight: '700',
+  color: '#FFFFFF',
+})
+
+const $continueFreeButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: spacing.sm,
+})
+
+const $continueFreeButtonText: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 14,
+  color: colors.textDim,
+  fontWeight: '500',
+})
+
+// Pricing Display Styles (Fixed Bottom)
+const $pricingDisplayContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  marginBottom: spacing.sm,
+})
+
+const $pricingDisplayYearly: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  borderRadius: 10,
+  paddingVertical: spacing.xs,
+  paddingHorizontal: spacing.sm,
+  backgroundColor: colors.tint + '15',
+  borderWidth: 1.5,
+  borderColor: colors.tint,
+  alignItems: 'center',
+})
+
+const $pricingDisplayMonthly: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  borderRadius: 12,
+  padding: spacing.sm,
+  backgroundColor: colors.background,
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+  alignItems: 'center',
+})
+
+const $pricingDisplayHeader: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+  marginBottom: 2,
+})
+
+const $pricingDisplayTitle: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  fontWeight: '700',
+  color: colors.text,
+})
+
+const $pricingDisplayBadge: ThemedStyle<ViewStyle> = ({ spacing, colors }) => ({
+  backgroundColor: colors.tint,
+  borderRadius: 6,
+  paddingHorizontal: 4,
+  paddingVertical: 1,
+})
+
+const $pricingDisplayBadgeText: ThemedStyle<TextStyle> = () => ({
+  fontSize: 8,
+  fontWeight: '700',
+  color: '#FFFFFF',
+})
+
+const $pricingDisplayPriceRow: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+  flexDirection: 'row',
+  alignItems: 'baseline',
+  gap: spacing.xs,
+  marginBottom: 1,
+})
+
+const $pricingDisplayPrice: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 22,
+  fontWeight: '800',
+  color: colors.text,
+  lineHeight: 26,
+})
+
+const $pricingDisplayPeriod: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 12,
+  color: colors.textDim,
+  fontWeight: '500',
+})
+
+const $pricingDisplaySavings: ThemedStyle<TextStyle> = ({ colors }) => ({
+  fontSize: 10,
+  color: colors.tint,
+  fontWeight: '600',
+  marginTop: 1,
+})
+
+const $subscribeButtonFixed: ThemedStyle<ViewStyle> = ({ colors, spacing }) => ({
+  backgroundColor: colors.tint,
+  borderRadius: 12,
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.lg,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginBottom: spacing.xs,
+  shadowColor: colors.tint,
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.3,
+  shadowRadius: 4,
+  elevation: 4,
+})
+
+const $subscribeButtonTextFixed: ThemedStyle<TextStyle> = () => ({
+  fontSize: 14,
   fontWeight: '700',
   color: '#FFFFFF',
 })

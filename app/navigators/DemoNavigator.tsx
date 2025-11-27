@@ -399,41 +399,45 @@ function DemoNavigatorContent() {
   }
 
   // Mobile Bottom Tab Navigation
+  const defaultTabBarStyles = [
+    themed([$tabBar, { height: bottom + (Platform.OS === 'ios' ? 38 : 48) }]),
+    {
+      backgroundColor: 'transparent',
+      borderTopWidth: 0.1,
+      borderTopColor: colors.separator,
+      shadowColor: colors.text,
+      shadowOpacity: isDark ? 0.3 : 0.08,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: -2 },
+      elevation: 8, // Android shadow
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: 0,
+      overflow: 'hidden',
+      display: 'flex',
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+    },
+  ]
+
   return (
     <EpisodeProvider>
       <Tab.Navigator
-        screenOptions={{
+        screenOptions={({ route }) => ({
           headerShown: false,
           tabBarHideOnKeyboard: true,
           tabBarShowLabel: false,
-          tabBarStyle: [
-            themed([$tabBar, { height: bottom + 48 }]),
-            {
-              backgroundColor: 'transparent',
-              borderTopWidth: 0.1,
-              borderTopColor: colors.separator,
-              shadowColor: colors.text,
-              shadowOpacity: isDark ? 0.3 : 0.08,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: -2 },
-              elevation: 8, // Android shadow
-              borderTopLeftRadius: 0,
-              borderTopRightRadius: 0,
-              overflow: 'hidden',
-              // Ensure tab bar is always visible
-              display: 'flex',
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-            },
-          ],
+          tabBarStyle:
+            route.name === 'MyPlan'
+              ? [{ display: 'none' }]
+              : defaultTabBarStyles,
           tabBarActiveTintColor: colors.palette.neutral900,
           tabBarInactiveTintColor: colors.tintInactive,
           tabBarLabelStyle: themed($tabBarLabel),
           tabBarItemStyle: themed($tabBarItem),
           tabBarBackground: TabBarBackground,
-        }}
+        })}
       >
         <Tab.Screen
           name="Home"

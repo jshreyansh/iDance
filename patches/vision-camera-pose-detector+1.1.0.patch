@@ -1,3 +1,89 @@
+diff --git a/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorModule.java b/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorModule.java
+index ec367f3..8885852 100644
+--- a/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorModule.java
++++ b/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorModule.java
+@@ -15,9 +15,10 @@ import com.google.mlkit.vision.pose.PoseDetection;
+ import com.google.mlkit.vision.pose.PoseDetector;
+ import com.google.mlkit.vision.pose.PoseLandmark;
+ import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions;
+-import com.mrousavy.camera.frameprocessor.Frame;
+-import com.mrousavy.camera.frameprocessor.FrameProcessorPlugin;
+-import com.mrousavy.camera.parsers.Orientation;
++import com.mrousavy.camera.frameprocessors.Frame;
++import com.mrousavy.camera.frameprocessors.FrameProcessorPlugin;
++import com.mrousavy.camera.core.types.Orientation;
++import com.mrousavy.camera.core.FrameInvalidError;
+ 
+ import java.util.HashMap;
+ import java.util.Map;
+@@ -35,9 +36,10 @@ public class VisionCameraPoseDetectorModule extends FrameProcessorPlugin {
+   public Object callback(@NonNull Frame frame, @Nullable Map<String, Object> arguments) {
+     try {
+       Image mediaImage = frame.getImage();
+-      Log.e("Log", frame.getPixelFormat());
++      Log.e("Log", frame.getPixelFormat().toString());
+       if (mediaImage != null) {
+-        InputImage image = InputImage.fromMediaImage(mediaImage, Orientation.Companion.fromUnionValue(frame.getOrientation()).toDegrees());
++        Orientation orientation = frame.getOrientation();
++        InputImage image = InputImage.fromMediaImage(mediaImage, getRotationDegrees(orientation));
+         Task<Pose> result = detector.process(image);
+         Pose pose = Tasks.await(result);
+ 
+@@ -109,9 +111,26 @@ public class VisionCameraPoseDetectorModule extends FrameProcessorPlugin {
+ 
+         return landmarks;
+       }
++    } catch (FrameInvalidError e) {
++      e.printStackTrace();
+     } catch (Exception e) {
+       e.printStackTrace();
+     }
+     return null;
+   }
++
++  private int getRotationDegrees(Orientation orientation) {
++    switch (orientation) {
++      case PORTRAIT:
++        return 0;
++      case LANDSCAPE_RIGHT:
++        return 90;
++      case PORTRAIT_UPSIDE_DOWN:
++        return 180;
++      case LANDSCAPE_LEFT:
++        return 270;
++      default:
++        return 0;
++    }
++  }
+ }
+diff --git a/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorPackage.java b/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorPackage.java
+index 405c1cd..20254da 100644
+--- a/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorPackage.java
++++ b/node_modules/vision-camera-pose-detector/android/src/main/java/com/visioncameraposedetector/VisionCameraPoseDetectorPackage.java
+@@ -6,17 +6,20 @@ import com.facebook.react.ReactPackage;
+ import com.facebook.react.bridge.NativeModule;
+ import com.facebook.react.bridge.ReactApplicationContext;
+ import com.facebook.react.uimanager.ViewManager;
+-import com.mrousavy.camera.frameprocessor.FrameProcessorPlugin;
+-import com.mrousavy.camera.frameprocessor.FrameProcessorPluginRegistry;
++import com.mrousavy.camera.frameprocessors.FrameProcessorPlugin;
++import com.mrousavy.camera.frameprocessors.FrameProcessorPluginRegistry;
+ 
+ import java.util.Collections;
+ import java.util.List;
+ 
+ public class VisionCameraPoseDetectorPackage implements ReactPackage {
++  static {
++    FrameProcessorPluginRegistry.addFrameProcessorPlugin("detectPose", (proxy, options) -> new VisionCameraPoseDetectorModule());
++  }
++
+   @NonNull
+   @Override
+   public List<NativeModule> createNativeModules(@NonNull ReactApplicationContext reactContext) {
+-    FrameProcessorPluginRegistry.addFrameProcessorPlugin("detectPose", options -> new VisionCameraPoseDetectorModule());
+     return Collections.emptyList();
+   }
+ 
 diff --git a/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m b/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m
 index d459077..f99c369 100644
 --- a/node_modules/vision-camera-pose-detector/ios/VisionCameraPoseDetector.m

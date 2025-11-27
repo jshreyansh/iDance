@@ -2,7 +2,7 @@
   "name": "Dance Buddy",
   "slug": "iDance",
   "scheme": "dansync",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "orientation": "portrait",
   "userInterfaceStyle": "automatic",
   "icon": "./assets/images/app-icon-all.png",
@@ -23,7 +23,7 @@
   "android": {
     "icon": "./assets/images/app-icon-android-legacy.png",
     "package": "com.shreyansh.imove",
-    "versionCode": 8,
+    "versionCode": 9,
     "adaptiveIcon": {
       "foregroundImage": "./assets/images/app-icon-android-adaptive-foreground.png",
       "backgroundImage": "./assets/images/app-icon-android-adaptive-background.png"

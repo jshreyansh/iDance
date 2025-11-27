@@ -13,7 +13,7 @@ import {
   Animated,
   ScrollView,
 } from "react-native"
-import { useFocusEffect, useNavigation } from "@react-navigation/native"
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { LinearGradient } from "expo-linear-gradient"
 import { BlurView } from "expo-blur"
@@ -202,12 +202,17 @@ const playFromPool = (pool: SoundPool | null) => {
     .catch(() => sound.replayAsync().catch(() => {}))
 }
 
-const BASE_BPM = 70
+const BASE_BPM = 140
 
 export const RhythmSenseScreen: React.FC = () => {
   const navigation = useNavigation()
+  const route = useRoute<any>()
   const { theme } = useAppTheme()
   const isPoseSupported = Platform.OS !== "web"
+  
+  // Get BPM from route params or use default
+  const routeBPM = route.params?.bpm
+  const bpm = routeBPM && typeof routeBPM === 'number' && routeBPM > 0 ? routeBPM : BASE_BPM
 
   const [stage, setStage] = useState<Stage>("intro")
   const [selectedLevel, setSelectedLevel] = useState<RhythmLevel>(LEVELS[0])
@@ -312,9 +317,9 @@ export const RhythmSenseScreen: React.FC = () => {
 
   const ensureMetronomeSounds = useCallback(async () => {
     if (!metronomeReadyRef.current) {
-      const accent = await createSoundPool(bassAsset, { poolSize: 4, volume: 1 })
+      const accent = await createSoundPool(hihatAsset, { poolSize: 4, volume: 1 })
       const snare = await createSoundPool(snareAsset, { poolSize: 4, volume: 0.9 })
-      const hihat = await createSoundPool(hihatAsset, { poolSize: 4, volume: 0.8 })
+      const hihat = await createSoundPool(bassAsset, { poolSize: 4, volume: 0.8 })
 
       metronomeSoundsRef.current = { accent, snare, hihat }
       metronomeReadyRef.current = true
@@ -469,7 +474,7 @@ export const RhythmSenseScreen: React.FC = () => {
         await ensureMetronomeSounds()
         evaluatorRef.current = new RhythmEvaluator()
         setScore(evaluatorRef.current.getScore())
-        const beatEngine = new BeatEngine({ bpm: BASE_BPM })
+        const beatEngine = new BeatEngine({ bpm: bpm })
         beatEngineRef.current = beatEngine
 
         beatUnsubscribeRef.current = beatEngine.onBeat((event) => {
@@ -512,7 +517,24 @@ export const RhythmSenseScreen: React.FC = () => {
         console.error("[RhythmSense] failed to start game", error)
       }
   },
-    [cleanupBeatEngine, ensureMetronomeSounds, handleRoundComplete, playMetronomeClick],
+    [cleanupBeatEngine, ensureMetronomeSounds, handleRoundComplete, playMetronomeClick, bpm],
+  )
+
+  // Auto-start game if BPM is provided via route params (from Rhythm Drill)
+  const hasAutoStartedRef = useRef(false)
+  useFocusEffect(
+    useCallback(() => {
+      // If BPM is provided and we haven't auto-started yet, go directly to play mode
+      if (routeBPM && typeof routeBPM === 'number' && routeBPM > 0 && !hasAutoStartedRef.current && stage === "intro") {
+        hasAutoStartedRef.current = true
+        // Auto-start with Level 1
+        handleStartGame(LEVELS[0])
+      }
+      return () => {
+        // Reset on unmount so it can auto-start again if navigated back with BPM
+        hasAutoStartedRef.current = false
+      }
+    }, [routeBPM, handleStartGame, stage])
   )
 
   const handleTapInput = useCallback(() => {
@@ -805,6 +827,7 @@ export const RhythmSenseScreen: React.FC = () => {
             poseStatusMessage={poseStatusMessage}
             onTogglePoseInput={handlePoseInputToggle}
             poseInputAvailable={poseInputAvailable}
+            bpm={bpm}
           />
         )
       default:
@@ -1075,6 +1098,7 @@ const PlayStage: React.FC<{
   poseStatusMessage: string | null
   onTogglePoseInput: (value: boolean) => void
   poseInputAvailable: boolean
+  bpm: number
 }> = ({
   stage,
   level,
@@ -1098,6 +1122,7 @@ const PlayStage: React.FC<{
   poseStatusMessage,
   onTogglePoseInput,
   poseInputAvailable,
+  bpm,
 }) => {
   const {
     theme: { colors },
@@ -1141,7 +1166,7 @@ const PlayStage: React.FC<{
         </View>
         <View style={styles.hudChip}>
           <Text style={[styles.hudChipLabel, { color: colors.textDim }]}>BPM</Text>
-          <Text style={[styles.hudChipValue, { color: colors.text }]}>{BASE_BPM}</Text>
+          <Text style={[styles.hudChipValue, { color: colors.text }]}>{bpm}</Text>
         </View>
       </View>
       <View style={styles.beatScaleContainer}>

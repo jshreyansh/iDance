@@ -60,7 +60,7 @@ export function PracticeControls({
     width: BUTTON_SIZE,
     height: BUTTON_SIZE,
     borderRadius: BUTTON_SIZE / 2,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.44)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: BUTTON_GAP,
@@ -214,23 +214,12 @@ export function PracticeControls({
         onPress={onRecordPress}
         activeOpacity={0.85}
         disabled={!onRecordPress}
-        style={[
-          baseButtonStyle,
-          {
-            backgroundColor: theme.colors.tint,
-            shadowColor: theme.colors.tint,
-            shadowOpacity: 0.35,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 4,
-            opacity: onRecordPress ? 1 : 0.5,
-          },
-        ]}
+        style={baseButtonStyle}
       >
-        <MaterialIcons name="fiber-manual-record" size={22} color="#fff" />
+        <MaterialIcons name="videocam" size={22} color="#fff" />
       </TouchableOpacity>
 
-      <TouchableOpacity
+      {/* <TouchableOpacity
         onPress={onStepsPress}
         activeOpacity={0.8}
         disabled={loadingSteps}
@@ -278,7 +267,7 @@ export function PracticeControls({
             </Text>
           </>
         )}
-      </TouchableOpacity>
+      </TouchableOpacity> */}
     </View>
   )
 }

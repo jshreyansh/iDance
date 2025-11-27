@@ -96,4 +96,15 @@ export const updateSession = async (token: string, sessionId: string, updateData
     },
   })
   return response.data
+}
+
+// POST /api/sessions/{session_id}/bpm - Get BPM for a session
+export const getSessionBPM = async (token: string, sessionId: string) => {
+  const response = await api.post(`/api/sessions/${sessionId}/bpm`, {}, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+  return response.data
 } 

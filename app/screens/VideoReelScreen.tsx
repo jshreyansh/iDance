@@ -8,8 +8,10 @@ import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
 import { getDanceBreakdown, getSessionBreakdown, getBreakdownById } from '@/infra/api/endpoints/auth.api'
+import { getSessionBPM } from '@/infra/api/endpoints/session.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDesktopNavigation } from '@/context/DesktopNavigationContext'
 import { useWindowDimensions } from 'react-native'
 import { Icon } from '@/components/Icon'
@@ -33,6 +35,8 @@ import { PracticeControls } from '@/components/VideoReel/PracticeControls'
 import { ViewerActionRail } from '@/components/VideoReel/ViewerActionRail'
 import { VoiceVisualizerChip } from '@/components/VideoReel/VoiceVisualizerChip'
 import { VoiceSessionOverlay } from '@/components/VideoReel/VoiceSessionOverlay'
+import { VideoProgressBar } from '@/components/VideoReel/VideoProgressBar'
+import { TrimModeTimeline } from '@/components/VideoReel/TrimModeTimeline'
 import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 import { colors } from '@/theme/colors'
 import { RhythmSensePrompt } from '@/components/RhythmSensePrompt'
@@ -219,6 +223,8 @@ export const VideoReelScreen = () => {
   const [extractedPoses, setExtractedPoses] = useState<PoseLandmarks[] | null>(null)
   const [showAIReadyModal, setShowAIReadyModal] = useState(false)
   const [poseExtractionProgress, setPoseExtractionProgress] = useState(0)
+  // Rhythm Drill state
+  const [rhythmDrillLoading, setRhythmDrillLoading] = useState(false)
   // Practice warmup state
   const warmupAbortRef = useRef<AbortController | null>(null)
   const [isWarmupActive, setIsWarmupActive] = useState(false)
@@ -494,10 +500,7 @@ export const VideoReelScreen = () => {
         const newIndex = top.index
         const newItem = items[newIndex]
         setCurrentIndex(newIndex)
-        // Turn off practice mode when scrolling to new video
-        if (practiceOn) {
-          setPracticeOn(false)
-        }
+        // Keep practice mode on when switching videos (don't turn it off)
         // Reset video progress for new video
         setCurrentTime(0)
         
@@ -514,12 +517,14 @@ export const VideoReelScreen = () => {
           setLoopEndTime(0)
         }
         
-        // Reset all practice mode settings to default when switching videos
+        // Reset practice mode settings when switching videos (but keep practice mode on)
         setPlaybackSpeed(1.0)
         setShowTrimMode(false)
         setIsLooping(false)
         setIsMirrored(false)
         setShowSpeedModal(false)
+        // Reset seeking state (drag states are managed inside ReelCard and reset via useEffect)
+        setIsSeeking(false)
         // Ensure voice assistant is stopped when switching videos
         stopVoiceAssistant()
         // Reset breakdown data when switching videos
@@ -579,46 +584,59 @@ export const VideoReelScreen = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`
   }
 
-  // High-precision seeking (from AppLearningPlayground)
-  const seekToTimestamp = (timestamp: number, tolerance: number = 0, videoRef?: any) => {
+  // High-precision seeking - optimized for smooth performance
+  const seekToTimestamp = useCallback((timestamp: number, tolerance: number = 0, videoRef?: any) => {
     if (seekTimeout.current) {
       clearTimeout(seekTimeout.current)
     }
 
+    // Immediate visual update for responsiveness
+    const clampedTimestamp = Math.max(0, timestamp)
+    setCurrentTime(clampedTimestamp)
+
+    // Small delay for actual video seek to batch operations
     seekTimeout.current = setTimeout(() => {
       try {
-        // Actually seek the video if videoRef is provided
         if (videoRef && videoRef.current) {
           if (Platform.OS === 'ios') {
-            videoRef.current.seek(timestamp, tolerance)
+            videoRef.current.seek(clampedTimestamp, tolerance)
           } else {
-            videoRef.current.seek(timestamp)
+            videoRef.current.seek(clampedTimestamp)
           }
         }
-        
-        setCurrentTime(timestamp)
       } catch (error) {
         console.error('❌ Seek failed:', error)
       }
-    }, 10)
-  }
+    }, 5) // Reduced from 10ms for faster response
+  }, [])
 
-  // Enhanced seek handlers for slider (from AppLearningPlayground)
-  const onSeek = (value: number) => {
-    if (!isSeeking) {
-      setIsSeeking(true)
-    }
+  // Enhanced seek handlers for slider - optimized for smooth dragging
+  const onSeek = useCallback((value: number) => {
+    // Update time immediately for smooth visual feedback
     setCurrentTime(value)
-  }
+  }, [])
 
-  const onSeekStart = () => {
+  const onSeekStart = useCallback(() => {
     setIsSeeking(true)
-  }
+  }, [])
 
-  const onSeekComplete = (value: number, videoRef?: any) => {
+  const onSeekComplete = useCallback((value: number, videoRef?: any) => {
     setIsSeeking(false)
-    seekToTimestamp(value, 0, videoRef)
-  }
+    // Seek immediately on complete for responsive feel
+    if (videoRef && videoRef.current) {
+      try {
+        const clampedValue = Math.max(0, Math.min(value, videoDuration))
+        if (Platform.OS === 'ios') {
+          videoRef.current.seek(clampedValue, 0)
+        } else {
+          videoRef.current.seek(clampedValue)
+        }
+        setCurrentTime(clampedValue)
+      } catch (error) {
+        console.error('❌ Seek failed:', error)
+      }
+    }
+  }, [videoDuration])
 
   // Trim/Loop functionality (from AppLearningPlayground core)
   const toggleTrimMode = () => {
@@ -767,6 +785,49 @@ export const VideoReelScreen = () => {
     if (handleGuestRestriction()) return
     setShowRecordingOverlay(true)
   }, [handleGuestRestriction])
+
+  // Rhythm Drill handler - Get BPM from API and navigate to RhythmSense
+  const handleRhythmDrillPress = useCallback(async () => {
+    if (rhythmDrillLoading) return // Prevent multiple calls
+    if (handleGuestRestriction()) return
+
+    const currentVideo = items[currentIndex]
+    if (!currentVideo?.sessionId) {
+      Alert.alert('Session ID Missing', 'Unable to start rhythm drill. Session ID not available.')
+      return
+    }
+
+    try {
+      setRhythmDrillLoading(true)
+      
+      const token = await getToken()
+      if (!token) {
+        Alert.alert('Authentication Required', 'Please log in to use rhythm drill.')
+        setRhythmDrillLoading(false)
+        return
+      }
+
+      console.log('🎵 Starting rhythm drill for session:', currentVideo.sessionId)
+      const response = await getSessionBPM(token, currentVideo.sessionId)
+      
+      if (response?.success && response?.bpm) {
+        console.log('✅ BPM received:', response.bpm)
+        // Navigate to RhythmSense with BPM parameter
+        ;(navigation as any).navigate('RhythmSense', { bpm: response.bpm })
+      } else {
+        throw new Error(response?.error_message || 'Failed to get BPM')
+      }
+    } catch (error: any) {
+      console.error('❌ Error getting session BPM:', error)
+      Alert.alert(
+        'Rhythm Drill Error',
+        error.message || 'Failed to start rhythm drill. Please try again.',
+        [{ text: 'OK' }]
+      )
+    } finally {
+      setRhythmDrillLoading(false)
+    }
+  }, [rhythmDrillLoading, handleGuestRestriction, items, currentIndex, navigation])
 
   // Cleanup effect to pause all videos when screen loses focus or unmounts
   useFocusEffect(
@@ -938,8 +999,30 @@ export const VideoReelScreen = () => {
       onSpeedChange={(speed) => setPlaybackSpeed(speed)}
       onToggleSpeedModal={() => setShowSpeedModal(v => !v)}
       onVideoProgress={(data) => {
+        // Always update currentTime from video progress for smooth slider/badge updates
+        // Only skip if actively seeking (user is dragging slider thumb)
+        // Note: Drag state is checked inside onVideoProgressWithLoop via isDraggingRef
         if (!isSeeking) {
-          setCurrentTime(data.currentTime)
+          const newTime = data?.currentTime || 0
+          // Use requestAnimationFrame for smoother UI updates
+          if (typeof requestAnimationFrame !== 'undefined') {
+            requestAnimationFrame(() => {
+              // Ensure we have valid duration before updating
+              if (videoDuration > 0 && newTime >= 0 && newTime <= videoDuration) {
+                setCurrentTime(newTime)
+              } else if (videoDuration === 0 && newTime >= 0) {
+                // Allow updates even if duration not yet loaded
+                setCurrentTime(newTime)
+              }
+            })
+          } else {
+            // Fallback for platforms without requestAnimationFrame
+            if (videoDuration > 0 && newTime >= 0 && newTime <= videoDuration) {
+              setCurrentTime(newTime)
+            } else if (videoDuration === 0 && newTime >= 0) {
+              setCurrentTime(newTime)
+            }
+          }
         }
       }}
       onVideoLoad={(data) => {
@@ -1149,9 +1232,11 @@ export const VideoReelScreen = () => {
       setShowAIReadyModal={setShowAIReadyModal}
       handleAIRecordPress={handleAIRecordPress}
       handleAIRecordButtonPress={handleAIRecordButtonPress}
+      rhythmDrillLoading={rhythmDrillLoading}
+      handleRhythmDrillPress={handleRhythmDrillPress}
       />
     )
-  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress])
+  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress])
 
   // Generate random "tried this" count for each video (based on item ID for consistency)
   const getTriedThisCount = useCallback((itemId: string) => {
@@ -1167,7 +1252,7 @@ export const VideoReelScreen = () => {
   return (
     <View style={{ flex: 1, backgroundColor: 'black' }}>
       <StatusBar barStyle="light-content" hidden />
-      <RhythmSensePrompt onLaunch={() => (navigation as any).navigate('RhythmSense')} />
+      {/* <RhythmSensePrompt onLaunch={() => (navigation as any).navigate('RhythmSense')} /> */}
 
       {/* Full Voice Session Overlay - Shows when user taps voice chip for full experience */}
       {showFullVoiceOverlay && isCallActive && practiceOn && (
@@ -1664,7 +1749,21 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void> }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void> }) {
+  const { bottom: safeAreaBottom } = useSafeAreaInsets()
+  // Tab bar height matches DemoNavigator: safeAreaBottom + 48
+  // iOS: safeAreaBottom is typically 34, so tab bar = 34 + 48 = 82px
+  // Android: safeAreaBottom is typically 0, so tab bar = 0 + 48 = 48px
+  const tabBarHeight = safeAreaBottom + 48
+  // Bottom offset for buttons: use fixed 56px on Android (just above 48px tab bar + 8px padding)
+  // On iOS, use tabBarHeight + 4 to account for safe area
+  const bottomButtonsOffset = Platform.OS === 'ios' ? (tabBarHeight + 4) : 10
+  // Bottom offset for user info (avatar, name, description): above the buttons
+  // Buttons are ~52px tall, so add that plus some spacing
+  const bottomUserInfoOffset = bottomButtonsOffset + 60
+  // Bottom offset for practice mode controls: above the buttons
+  const bottomPracticeControlsOffset = bottomButtonsOffset + 56
+  
   const lastTap = useRef<number>(0)
   const videoRef = useRef<any>(null)
   const shimmerAnim = useRef(new Animated.Value(0)).current
@@ -1727,16 +1826,20 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     }
   }, [playbackSpeed, isActive])
 
+  // Reset drag state when video changes
+  useEffect(() => {
+    isDraggingRef.current = false
+  }, [item.id])
 
-  // Trim handles state
-  const [isDragging, setIsDragging] = useState(false)
-  const [draggingHandle, setDraggingHandle] = useState<'start' | 'end' | null>(null)
+
+  // UI state
   const [showPlayPauseIcon, setShowPlayPauseIcon] = useState(false)
-  const timelineWidth = SCREEN_WIDTH - 24 // Account for margins
-
   const [reportVisible, setReportVisible] = useState(false)
   const [actionsVisible, setActionsVisible] = useState(false)
   const [blockVisible, setBlockVisible] = useState(false)
+
+  // Track drag state for progress handler (used by TrimModeTimeline)
+  const isDraggingRef = useRef(false)
 
   const handleTap = () => {
     const now = Date.now()
@@ -1757,151 +1860,49 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     lastTap.current = now
   }
 
-  // Enhanced video progress handler with loop logic (from AppLearningPlayground)
-  const onVideoProgressWithLoop = (data: any) => {
+  // Enhanced video progress handler with loop logic - optimized for smooth updates
+  const onVideoProgressWithLoop = useCallback((data: any) => {
+    // Don't update progress while dragging current time or seeking to prevent glitches
+    if (isDraggingRef.current || isSeeking) {
+      return
+    }
+    
+    // Always update currentTime from video progress for smooth updates
+    // This ensures slider and badges update smoothly during playback
+    const newCurrentTime = data?.currentTime || 0
+    
     // Call the parent's onVideoProgress to update currentTime
     onVideoProgress(data)
     
     // Handle looping logic with segment boundary awareness
-    if (isLooping && loopEndTime > 0 && loopStartTime >= 0) {
-      const currentTime = data.currentTime
+    if (isLooping && loopEndTime > 0 && loopStartTime >= 0 && videoDuration > 0) {
       const tolerance = 0.1 // 100ms tolerance for better detection
       
       // Case 1: We're past the segment end → loop back to start
-      if (currentTime >= loopEndTime - tolerance) {
+      if (newCurrentTime >= loopEndTime - tolerance) {
         seekToTimestamp(loopStartTime, 0, videoRef)
       }
       // Case 2: We're before the segment start → seek forward to start
-      else if (currentTime < loopStartTime - tolerance) {
+      else if (newCurrentTime < loopStartTime - tolerance) {
         seekToTimestamp(loopStartTime, 0, videoRef)
       }
       // Case 3: We're within the segment → continue playing normally
     }
-  }
+  }, [isSeeking, isLooping, loopStartTime, loopEndTime, videoDuration, onVideoProgress, seekToTimestamp])
 
-  // Trim handles gesture handlers with improved precision
-  const [dragStartPosition, setDragStartPosition] = useState(0)
-  const [dragStartTime, setDragStartTime] = useState(0)
-  
-  // Current time badge drag handlers
-  const [isDraggingCurrentTime, setIsDraggingCurrentTime] = useState(false)
-  const [currentTimeDragStartPosition, setCurrentTimeDragStartPosition] = useState(0)
-  const [currentTimeDragStartTime, setCurrentTimeDragStartTime] = useState(0)
-  const [currentTimeDragPosition, setCurrentTimeDragPosition] = useState(0) // Track current drag position
-
-  const handleStartDrag = (handle: 'start' | 'end') => {
-    setIsDragging(true)
-    setDraggingHandle(handle)
-    
-    // Record the starting position and time for precise dragging
-    if (handle === 'start') {
-      setDragStartPosition(startPosition)
-      setDragStartTime(loopStartTime)
-    } else {
-      setDragStartPosition(endPosition)
-      setDragStartTime(loopEndTime)
-    }
-  }
-
-  const handleDrag = (event: any) => {
-    if (!isDragging || !draggingHandle) return
-    
-    const { translationX } = event.nativeEvent
-    
-    // Calculate new position based on starting position + translation
-    const newPosition = Math.max(0, Math.min(timelineWidth, dragStartPosition + translationX))
-    const progress = newPosition / timelineWidth
-    const time = progress * videoDuration
-    
-    // Add minimum step size for less sensitivity (0.1 seconds)
-    const stepSize = 0.1
-    const snappedTime = Math.round(time / stepSize) * stepSize
-    
-    if (draggingHandle === 'start') {
-      const newStartTime = Math.min(snappedTime, loopEndTime - 0.1) // Ensure start < end
-      updateTrimRange(newStartTime, loopEndTime)
-    } else {
-      const newEndTime = Math.max(snappedTime, loopStartTime + 0.1) // Ensure end > start
-      updateTrimRange(loopStartTime, newEndTime)
-    }
-  }
-
-  const handleEndDrag = () => {
-    setIsDragging(false)
-    setDraggingHandle(null)
-    setDragStartPosition(0)
-    setDragStartTime(0)
-  }
-  
-  // Current time badge drag handlers
-  const handleStartCurrentTimeDrag = () => {
-    setIsDraggingCurrentTime(true)
-    setCurrentTimeDragStartPosition(currentPosition)
-    setCurrentTimeDragStartTime(currentTime)
-    setCurrentTimeDragPosition(currentPosition)
-    // Pause video when starting to drag
-    if (isActive) {
-      onTogglePause()
-    }
-  }
-  
-  const handleCurrentTimeDrag = (event: any) => {
-    if (!isDraggingCurrentTime) return
-    
-    const { translationX } = event.nativeEvent
-    
-    // Calculate new position based on starting position + translation
-    const newPosition = Math.max(0, Math.min(timelineWidth, currentTimeDragStartPosition + translationX))
-    setCurrentTimeDragPosition(newPosition) // Update drag position for smooth badge movement
-    
-    const progress = newPosition / timelineWidth
-    const time = progress * videoDuration
-    
-    // Add minimum step size for less sensitivity (0.1 seconds)
-    const stepSize = 0.1
-    const snappedTime = Math.round(time / stepSize) * stepSize
-    
-    // Clamp to video duration
-    const clampedTime = Math.max(0, Math.min(snappedTime, videoDuration))
-    
-    // Update current time and seek video
-    onSeek(clampedTime)
-    seekToTimestamp(clampedTime, 0, videoRef)
-  }
-  
-  const handleEndCurrentTimeDrag = () => {
-    setIsDraggingCurrentTime(false)
-    setCurrentTimeDragStartPosition(0)
-    setCurrentTimeDragStartTime(0)
-    setCurrentTimeDragPosition(0)
-  }
-
-  // Calculate positions for trim handles (prevent division by zero and clamp values)
-  const startPosition = videoDuration > 0 ? (loopStartTime / videoDuration) * timelineWidth : 0
-  const endPosition = videoDuration > 0 ? (loopEndTime / videoDuration) * timelineWidth : timelineWidth
-  // Calculate current position - use drag position if actively dragging, otherwise use currentTime
-  const currentPosition = isDraggingCurrentTime && currentTimeDragPosition > 0
-    ? currentTimeDragPosition
-    : (videoDuration > 0 ? Math.min(Math.max(currentTime / videoDuration, 0), 1) * timelineWidth : 0)
+  // Callback to notify when dragging starts/stops (used by TrimModeTimeline)
+  const handleDragStateChange = useCallback((isDragging: boolean) => {
+    isDraggingRef.current = isDragging
+  }, [])
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
-      {/* Bottom spacer for tab bar - creates gap between videos like TikTok */}
-      <View style={{
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 84,
-        backgroundColor: 'black',
-        zIndex: 0
-      }} />
-
       <Pressable
         onPress={handleTap}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       >
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 84 }}>
+        {/* Video fills the entire card - tab bar overlays on top */}
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <Video
             ref={videoRef}
             source={{ uri: item.videoUrl }}
@@ -1993,6 +1994,64 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         />
       )}
 
+      {/* Floating L and R indicators - shown when practice mode is on */}
+      {practiceOn && (
+        <>
+          {/* Left indicator - shows R when mirrored, L when not mirrored */}
+          <View
+            style={{
+              position: 'absolute',
+              left: 42,
+              top: SCREEN_HEIGHT * 0.25, // Position above the middle of the screen
+              zIndex: 1, // Behind controls but above video
+              pointerEvents: 'none',
+              
+
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 52,
+                fontWeight: '900',
+                color: '#FFFFFF',
+                textShadowColor: 'rgba(0, 0, 0, 0.75)',
+                textShadowOffset: { width: 2, height: 2 },
+                textShadowRadius: 4,
+                letterSpacing: 2,
+              }}
+            >
+              {isMirrored ? 'R' : 'L'}
+            </Text>
+            
+          </View>
+
+          {/* Right indicator - shows L when mirrored, R when not mirrored */}
+          <View
+            style={{
+              position: 'absolute',
+              right: 42,
+              top: SCREEN_HEIGHT * 0.25, // Position above the middle of the screen
+              zIndex: 0, // Behind controls but above video
+              pointerEvents: 'none',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 52,
+                fontWeight: '900',
+                color: '#FFFFFF',
+                textShadowColor: 'rgba(0, 0, 0, 0.75)',
+                textShadowOffset: { width: 2, height: 2 },
+                textShadowRadius: 4,
+                letterSpacing: 2,
+              }}
+            >
+              {isMirrored ? 'L' : 'R'}
+            </Text>
+          </View>
+        </>
+      )}
+
       {/* Practice mode controls - shown when practice toggle is on */}
       {practiceOn && (
         <PracticeControls
@@ -2034,358 +2093,175 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Practice Mode Video Controls and Progress Bar - Always show when practice mode is on */}
       {practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: 150 }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: bottomPracticeControlsOffset }}>
           {/* Show normal progress bar when not in trim mode */}
           {!showTrimMode && (
-            <View style={{ position: 'relative' }}>
-              {/* Current time badge - positioned above the slider thumb */}
-              <View style={{
-                position: 'absolute',
-                left: videoDuration > 0 
-                  ? Math.max(0, Math.min((currentTime / videoDuration) * (SCREEN_WIDTH - 48) - 30, SCREEN_WIDTH - 108))
-                  : 0,
-                top: -32,
-                backgroundColor: 'rgba(0,0,0,0.85)',
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 12,
-                zIndex: 10
-              }}>
-                <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
-                  {formatCurrentTime(currentTime)}
-                </Text>
-              </View>
-
-              {/* Total duration badge - positioned on the right */}
-              <View style={{
-                position: 'absolute',
-                right: 0,
-                top: -32,
-                backgroundColor: 'rgba(0,0,0,0.75)',
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 12,
-                zIndex: 10
-              }}>
-                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {videoDuration > 0 ? formatTotalDuration(videoDuration) : '--:--'}
-                </Text>
-              </View>
-
-              <Slider
-                style={{ width: '100%', height: 20 }}
-                minimumValue={0}
-                maximumValue={videoDuration > 0 ? videoDuration : 1}
-                value={Math.min(currentTime, videoDuration > 0 ? videoDuration : 1)}
-                onValueChange={onSeek}
-                onSlidingStart={onSeekStart}
-                onSlidingComplete={(value) => onSeekComplete(value, videoRef)}
-                minimumTrackTintColor={theme.colors.tint}
-                maximumTrackTintColor="rgba(255, 255, 255, 0.3)"
-                thumbTintColor="white"
-                disabled={videoDuration <= 0}
-              />
-            </View>
+            <VideoProgressBar
+              currentTime={currentTime}
+              videoDuration={videoDuration}
+              isSeeking={isSeeking}
+              onSeek={onSeek}
+              onSeekStart={onSeekStart}
+              onSeekComplete={onSeekComplete}
+              formatCurrentTime={formatCurrentTime}
+              formatTotalDuration={formatTotalDuration}
+              theme={theme}
+              videoRef={videoRef}
+            />
           )}
 
           {/* Professional Trim Handles - shown when in trim mode */}
           {showTrimMode && (
-            <View style={{ position: 'relative' }}>
-              {/* Current time badge - draggable to seek video */}
-              <PanGestureHandler
-                onHandlerStateChange={(event: any) => {
-                  if (event.nativeEvent.state === State.BEGAN) {
-                    handleStartCurrentTimeDrag()
-                  } else if (event.nativeEvent.state === State.END || event.nativeEvent.state === State.CANCELLED) {
-                    handleEndCurrentTimeDrag()
-                  }
-                }}
-                onGestureEvent={handleCurrentTimeDrag}
-              >
-                <View style={{
-                  position: 'absolute',
-                  left: Math.max(0, Math.min(currentPosition - 30, timelineWidth - 60)),
-                  top: -32,
-                  backgroundColor: isDraggingCurrentTime ? 'rgba(0,0,0,0.95)' : 'rgba(0,0,0,0.85)',
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: 12,
-                  zIndex: 10,
-                  minWidth: 60,
-                  alignItems: 'center',
-                }}>
-                  <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>
-                    {formatCurrentTime(currentTime)}
-                  </Text>
-                </View>
-              </PanGestureHandler>
-
-              {/* Total duration badge - positioned on the right */}
-              <View style={{
-                position: 'absolute',
-                right: 0,
-                top: -32,
-                backgroundColor: 'rgba(0,0,0,0.75)',
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 12,
-                zIndex: 10
-              }}>
-                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>
-                  {videoDuration > 0 ? formatTotalDuration(videoDuration) : '--:--'}
-                </Text>
-              </View>
-
-              {/* Professional Trim Timeline with Video Thumbnails */}
-              <View style={{ height: 50, justifyContent: 'center', position: 'relative' }}>
-                {/* Video Thumbnail Strip */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  scrollEnabled={false}
-                  style={{ 
-                    height: 40,
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: 5,
-                  }}
-                  contentContainerStyle={{
-                    flexDirection: 'row',
-                    height: 40,
-                  }}
-                >
-                  {/* {(() => {
-                    // Calculate number of thumbnails needed to fill timeline width
-                    const thumbnailWidth = 40 // Each thumbnail is 40px wide
-                    const numThumbnails = Math.ceil(timelineWidth / thumbnailWidth) + 1 // Add 1 for safety
-                    const thumbnailUrl = item.thumbnail || 'https://placehold.co/200x200?text=Video'
-                    
-                    return Array.from({ length: numThumbnails }, (_, index) => (
-                      <Image
-                        key={index}
-                        source={{ uri: thumbnailUrl }}
-                        style={{
-                          width: thumbnailWidth,
-                          height: 40,
-                          backgroundColor: 'rgba(255,255,255,0.1)',
-                        }}
-                        resizeMode="cover"
-                      />
-                    ))
-                  })()} */}
-                </ScrollView>
-                
-                {/* Selected range highlight overlay */}
-                <View style={{
-                  position: 'absolute',
-                  left: startPosition,
-                  width: endPosition - startPosition,
-                  height: 40,
-                  backgroundColor: 'rgba(0, 0, 0, 0.38)',
-                  borderRadius: 4,
-                  top: 5,
-                  borderLeftWidth: 3,
-                  borderRightWidth: 3,
-                  borderTopWidth: 1,
-                  borderBottomWidth: 1,
-                  borderColor: theme.colors.white,
-                }} />
-                
-                {/* Current time indicator */}
-                <View style={{
-                  position: 'absolute',
-                  left: currentPosition - 1.5,
-                  width: 3,
-                  height: 40,
-                  backgroundColor: 'white',
-                  borderRadius: 1.5,
-                  top: 5,
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 3,
-                  elevation: 3,
-                  zIndex: 5
-                }} />
-                
-                {/* Start trim handle */}
-                <PanGestureHandler
-                  onHandlerStateChange={(event: any) => {
-                    if (event.nativeEvent.state === State.BEGAN) {
-                      handleStartDrag('start')
-                    } else if (event.nativeEvent.state === State.END) {
-                      handleEndDrag()
-                    }
-                  }}
-                  onGestureEvent={handleDrag}
-                >
-                  <View style={{
-                    position: 'absolute',
-                    left: startPosition - 12,
-                    top: 13,
-                    width: 24,
-                    height: 24,
-                    backgroundColor: theme.colors.white,
-                    borderRadius: 4,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.4,
-                    shadowRadius: 4,
-                    elevation: 6,
-                    zIndex: 10
-                  }}>
-                    <View style={{
-                      width: 6,
-                      height: 12,
-                      backgroundColor: 'black',
-                      borderRadius: 1
-                    }} />
-                    <Text style={{
-                      position: 'absolute',
-                      top: -18,
-                      fontSize: 9,
-                      color: 'white',
-                      fontWeight: '600'
-                    }}>
-                      IN
-                    </Text>
-                  </View>
-                </PanGestureHandler>
-                
-                {/* End trim handle */}
-                <PanGestureHandler
-                  onHandlerStateChange={(event: any) => {
-                    if (event.nativeEvent.state === State.BEGAN) {
-                      handleStartDrag('end')
-                    } else if (event.nativeEvent.state === State.END) {
-                      handleEndDrag()
-                    }
-                  }}
-                  onGestureEvent={handleDrag}
-                >
-                  <View style={{
-                    position: 'absolute',
-                    left: endPosition - 12,
-                    top: 13,
-                    width: 24,
-                    height: 24,
-                    backgroundColor: theme.colors.white,
-                    borderRadius: 4,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.4,
-                    shadowRadius: 4,
-                    elevation: 6,
-                    zIndex: 10
-                  }}>
-                    <View style={{
-                      width: 6,
-                      height: 12,
-                      backgroundColor: 'black',
-                      borderRadius: 1
-                    }} />
-                    <Text style={{
-                      position: 'absolute',
-                      top: -18,
-                      fontSize: 9,
-                      color: 'white',
-                      fontWeight: '600'
-                    }}>
-                      OUT
-                    </Text>
-                  </View>
-                </PanGestureHandler>
-              </View>
-            </View>
+            <TrimModeTimeline
+              currentTime={currentTime}
+              videoDuration={videoDuration}
+              loopStartTime={loopStartTime}
+              loopEndTime={loopEndTime}
+              isSeeking={isSeeking}
+              onSeek={onSeek}
+              updateTrimRange={updateTrimRange}
+              formatCurrentTime={formatCurrentTime}
+              formatTotalDuration={formatTotalDuration}
+              theme={theme}
+              videoRef={videoRef}
+              onTogglePause={onTogglePause}
+              isActive={isActive}
+              onDragStateChange={handleDragStateChange}
+            />
           )}
         </View>
       )}
 
-      {/* Unified bottom buttons - always shown (Tools + AI Record) */}
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 94, flexDirection: 'row', gap: 12, zIndex: 100 }}>
-        {/* Tools button with toggle switch */}
+      {/* Unified bottom buttons - 2 buttons in non-practice mode, 3 buttons in practice mode */}
+      <View style={{ position: 'absolute', left: 12, right: 12, bottom: bottomButtonsOffset, flexDirection: 'row', gap: practiceOn ? 8 : 12, zIndex: 100 }}>
+        {/* Rhythm Drill button */}
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={onPracticeToggle}
+          onPress={handleRhythmDrillPress}
+          disabled={rhythmDrillLoading}
           style={{
-            flex: 3,
+            flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingVertical: 6,
-            borderRadius: 24,
-            backgroundColor: 'rgba(76, 76, 76, 0.8)' ,
+            paddingVertical: practiceOn ? 10 : 14,
+            borderRadius: 12,
+            backgroundColor: 'rgba(76, 76, 76, 0.25)',
             flexDirection: 'row',
-            gap: 12,
-            borderWidth: 1,
-            borderColor: 'rgba(0,0,0,0.08)',
+            gap: practiceOn ? 6 : 8,
+            opacity: rhythmDrillLoading ? 0.8 : 1,
           }}
         >
-          
-          <Text style={{ color: '#ffffff', fontWeight: '800' }}>Tools</Text>
-          <Switch
-            value={practiceOn}
-            onValueChange={onPracticeToggle}
-          />
+          <MaterialIcons name="music-note" size={practiceOn ? 16 : 20} color='#FFFFFF' />
+
+          {rhythmDrillLoading ? (
+            <>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
+                Setting Up
+              </Text>
+            </>
+          ) : (
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
+              Rhythm Drill
+            </Text>
+          )}
         </TouchableOpacity>
 
-        {/* AI Record button with shimmer effect */}
+        {/* Select Steps button - only shown in practice mode, positioned in the middle */}
+        {practiceOn && (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={onBreakdown}
+            disabled={loadingBreakdown}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 10,
+              borderRadius: 12,
+              backgroundColor: theme.colors.tint,
+              flexDirection: 'row',
+              gap: 6,
+              opacity: loadingBreakdown ? 0.8 : 1,
+            }}
+          >
+            {loadingBreakdown ? (
+              <>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+                  Loading...
+                </Text>
+              </>
+            ) : (
+              <>
+                <MaterialIcons name="format-list-numbered" size={16} color='#FFFFFF' />
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+                  Select Steps
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {/* AI Record button - tint color in non-practice mode, black in practice mode */}
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={handleAIRecordButtonPress}
           disabled={aiRecordLoading}
           style={{
-            flex: 4.5,
+            flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingVertical: 14,
-            borderRadius: 24,
-            backgroundColor: aiRecordLoading ? 'rgba(76, 76, 76, 0.25)' : colors.tint,
+            paddingVertical: practiceOn ? 10 : 14,
+            borderRadius: 12,
+            backgroundColor: aiRecordLoading ? 'rgba(76, 76, 76, 0.25)' : (practiceOn ? 'rgba(0, 0, 0, 0.8)' : colors.tint),
             flexDirection: 'row',
-            gap: 8,
+            gap: practiceOn ? 6 : 8,
             opacity: aiRecordLoading ? 0.8 : 1,
-            overflow: 'hidden',
+            overflow: practiceOn ? 'visible' : 'hidden',
           }}
         >
-          {/* Shimmer overlay */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              transform: [{ translateX: shimmerTranslateX }],
-            }}
-            pointerEvents="none"
-          >
-            <LinearGradient
-              colors={['transparent', shimmerHighlight, 'transparent']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+          {/* Shimmer overlay - only in non-practice mode */}
+          {!practiceOn && (
+            <Animated.View
               style={{
-                width: 200,
-                height: '100%',
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                transform: [{ translateX: shimmerTranslateX }],
               }}
-            />
-          </Animated.View>
+              pointerEvents="none"
+            >
+              <LinearGradient
+                colors={['transparent', shimmerHighlight, 'transparent']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  width: 200,
+                  height: '100%',
+                }}
+              />
+            </Animated.View>
+          )}
           
           {aiRecordLoading ? (
             <>
               <ActivityIndicator size="small" color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
               Setting Up..
               </Text>
             </>
           ) : (
             <>
-              <MaterialIcons name="auto-awesome" size={20} color='#FFFFFF' />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
-                AI Record
+              <MaterialIcons 
+                name={practiceOn ? "fiber-manual-record" : "auto-awesome"} 
+                size={practiceOn ? 16 : 20} 
+                color={practiceOn ? '#E1002D' : '#FFFFFF'} 
+              />
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
+                {!practiceOn?"Learn":"AI Record" }
               </Text>
             </>
           )}
@@ -2395,7 +2271,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
       {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 84, bottom: 156 }}>
+        <View style={{ position: 'absolute', left: 12, right: 84, bottom: bottomUserInfoOffset }}>
           {/* Live counter chip - moved from Learn button */}
           {fromScreen !== 'LearnDanceFromVideos' && (
             <View style={{ marginBottom: 8 }}>
