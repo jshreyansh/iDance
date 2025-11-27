@@ -175,7 +175,7 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
       {isDesktop && (
         <View style={themed($topBanner)}>
           <Text style={themed($topBannerText)}>
-            Join the Early Creators Programme - Send details on our Whatspp or instagram
+            Join the Early Creators Programme - Send details on our WhatsApp or Instagram
           </Text>
         </View>
       )}
@@ -268,9 +268,6 @@ export const LandingScreen: FC<LandingScreenProps> = function LandingScreen(_pro
           </View>
         )}
       </Animated.View>
-
-      {/* Spacer under banner to avoid overlap */}
-      {isDesktop && <View style={themed($topBannerSpacer)} />}
 
       <ScrollView
         style={themed($scrollView)}

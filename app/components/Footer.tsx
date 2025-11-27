@@ -104,16 +104,16 @@ export const Footer: React.FC<FooterProps> = ({ style }) => {
                   activeOpacity={0.7}
                 >
                   {social.iconSet === 'FontAwesome' ? (
-                    <FontAwesome 
-                      name={social.icon as any} 
-                      size={20} 
-                      color="#FFFFFF" 
+                    <FontAwesome
+                      name={social.icon as any}
+                      size={20}
+                      color={theme.colors.textDim}
                     />
                   ) : (
-                    <MaterialIcons 
-                      name={social.icon as any} 
-                      size={20} 
-                      color="#FFFFFF" 
+                    <MaterialIcons
+                      name={social.icon as any}
+                      size={20}
+                      color={theme.colors.textDim}
                     />
                   )}
                 </TouchableOpacity>
@@ -230,11 +230,9 @@ const $socialIcons: ThemedStyle<ViewStyle> = ({ spacing }) => ({
   alignItems: 'center',
 })
 
-const $socialButton: ThemedStyle<ViewStyle> = ({ colors }) => ({
+const $socialButton: ThemedStyle<ViewStyle> = () => ({
   width: 36,
   height: 36,
-  borderRadius: 18,
-  backgroundColor: colors.tint,
   justifyContent: 'center',
   alignItems: 'center',
 })
