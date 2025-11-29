@@ -400,7 +400,7 @@ function DemoNavigatorContent() {
 
   // Mobile Bottom Tab Navigation
   const defaultTabBarStyles = [
-    themed([$tabBar, { height: bottom + (Platform.OS === 'ios' ? 38 : 48) }]),
+    themed([$tabBar, { height: bottom + (Platform.OS === 'ios' ? 38 : 52) }]),
     {
       backgroundColor: 'transparent',
       borderTopWidth: 0.1,

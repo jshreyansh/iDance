@@ -1757,7 +1757,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
   const tabBarHeight = safeAreaBottom + 48
   // Bottom offset for buttons: use fixed 56px on Android (just above 48px tab bar + 8px padding)
   // On iOS, use tabBarHeight + 4 to account for safe area
-  const bottomButtonsOffset = Platform.OS === 'ios' ? (tabBarHeight + 4) : 10
+  const bottomButtonsOffset = Platform.OS === 'ios' ? (tabBarHeight + 4) : 24
   // Bottom offset for user info (avatar, name, description): above the buttons
   // Buttons are ~52px tall, so add that plus some spacing
   const bottomUserInfoOffset = bottomButtonsOffset + 60
@@ -1897,37 +1897,47 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
-      <Pressable
-        onPress={handleTap}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-      >
-        {/* Video fills the entire card - tab bar overlays on top */}
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <Video
-            ref={videoRef}
-            source={{ uri: item.videoUrl }}
-            style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-              transform: [{ scaleX: isMirrored ? -1 : 1 }]
-            }}
-            resizeMode={'cover'}
-            paused={!isActive}
-            repeat
-            muted={muted}
-            rate={playbackSpeed}
-            playInBackground={false}
-            playWhenInactive={false}
-            ignoreSilentSwitch="ignore"
-            volume={shouldDuckVideoAudio ? duckingLevel : 1.0}
-            onLoad={onVideoLoad}
-            onProgress={onVideoProgressWithLoop}
-          />
-        </View>
-      </Pressable>
+      {/* Video fills the entire card - tab bar overlays on top */}
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <Video
+          ref={videoRef}
+          source={{ uri: item.videoUrl }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            transform: [{ scaleX: isMirrored ? -1 : 1 }]
+          }}
+          resizeMode={'cover'}
+          paused={!isActive}
+          repeat
+          muted={muted}
+          rate={playbackSpeed}
+          playInBackground={false}
+          playWhenInactive={false}
+          ignoreSilentSwitch="ignore"
+          volume={shouldDuckVideoAudio ? duckingLevel : 1.0}
+          onLoad={onVideoLoad}
+          onProgress={onVideoProgressWithLoop}
+        />
+      </View>
+      
+      {/* Touch overlay for play/pause - positioned above video but below UI controls */}
+      {/* On Android, TouchableWithoutFeedback is more reliable than Pressable */}
+      <TouchableWithoutFeedback onPress={handleTap}>
+        <View 
+          style={{ 
+            position: 'absolute', 
+            top: 0, 
+            left: 0, 
+            right: 0, 
+            bottom: 0,
+            zIndex: Platform.OS === 'android' ? 5 : 1, // Higher on Android to ensure it's above video
+          }}
+        />
+      </TouchableWithoutFeedback>
 
       {/* Play/Pause Icon Indicator */}
       {showPlayPauseIcon && (

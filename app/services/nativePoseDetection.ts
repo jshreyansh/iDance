@@ -17,6 +17,10 @@ import { PoseKeypoint, PoseLandmarks } from './poseDetection'
 let poseDetectorPlugin: any = null
 let poseDetectorPluginInitialized: boolean = false
 
+// Store platform for use in worklet context (can't use Platform.OS directly in worklets)
+const IS_ANDROID = Platform.OS === 'android'
+const IS_IOS = Platform.OS === 'ios'
+
 if (Platform.OS !== 'web') {
   // Initialize plugin using Vision Camera v4 API (in JS context)
   // NOTE: This initialization happens in JS context, but the plugin object
@@ -132,11 +136,27 @@ function convertMLKitToMediaPipe(mlkitLandmarks: any, frameWidth: number = 640, 
     // For portrait display, we need to swap and flip coordinates:
     // - MLKit x (horizontal in landscape) → Display y (vertical in portrait)
     // - MLKit y (vertical in landscape) → Display x (horizontal in portrait, flipped)
+    // 
+    // Android and iOS handle camera orientation differently:
+    // - iOS: Counter-clockwise rotation (x → y, y → 1-x)
+    // - Android: Clockwise rotation (x → 1-y, y → x) OR different mapping
     if (isFrameLandscape) {
-      // Swap x and y, and flip the new x (which was y)
-      const tempX = normalizedX
-      normalizedX = 1 - normalizedY  // Flip horizontally
-      normalizedY = tempX           // Use original x as y
+      // Use module-level constant (captured in closure) instead of Platform.OS in worklet
+      if (IS_ANDROID) {
+        // Android: Rotate clockwise 90° and adjust positioning
+        // MLKit x (horizontal) → Display y (vertical, flipped)
+        // MLKit y (vertical) → Display x (horizontal)
+        const tempX = normalizedX
+        normalizedX = normalizedY           // MLKit y becomes display x
+        normalizedY = 1 - tempX            // MLKit x becomes display y (flipped)
+      } else {
+        // iOS: Rotate counter-clockwise 90°
+        // MLKit x (horizontal) → Display y (vertical)
+        // MLKit y (vertical) → Display x (horizontal, flipped)
+        const tempX = normalizedX
+        normalizedX = 1 - normalizedY  // Flip horizontally
+        normalizedY = tempX           // Use original x as y
+      }
     }
 
     return {

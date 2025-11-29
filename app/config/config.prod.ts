@@ -11,7 +11,7 @@ export default {
   // Production Google OAuth configuration
   googleAuth: {
     iosClientId: "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
-    androidClientId: "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
+    androidClientId: "712625744126-4vt6vitepuvdgt79atlnj8ekphjvlsd9.apps.googleusercontent.com",
     webClientId: "712625744126-al2uqdtj2j200sf04f77gp47tj8v57kk.apps.googleusercontent.com",
   },
   
