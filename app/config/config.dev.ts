@@ -7,4 +7,12 @@
  */
 export default {
   API_URL: "https://movesai.club",
+  
+  // Development Google OAuth configuration
+  // Uses debug Android client ID for emulator/testing
+  googleAuth: {
+    iosClientId: "712625744126-n9bgm8ds4g0i1m1qdojevm4bqqsti5ci.apps.googleusercontent.com",
+    androidClientId: "712625744126-4kleo1mv21lgg95e16av07rll62ruggl.apps.googleusercontent.com", // Debug Android client ID
+    webClientId: "712625744126-al2uqdtj2j200sf04f77gp47tj8v57kk.apps.googleusercontent.com",
+  },
 }
