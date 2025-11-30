@@ -13,6 +13,7 @@ import { startSession, getVideoUploadUrl, completeSession } from '@/infra/api/en
 import { uploadVideoToS3 as uploadToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import * as ImagePicker from 'expo-image-picker'
+import { Analytics } from '@/services/analytics'
 
 type AdminPostScreenProps = NativeStackScreenProps<AppStackParamList, 'AdminPost'>
 
@@ -56,6 +57,9 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
   const [termsAccepted, setTermsAccepted] = useState(false)
 
   const pickVideoFromGallery = async () => {
+    // Track video upload button click
+    Analytics.videoUploadClick('admin_post_gallery')
+
     setIsPickingVideo(true)
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -89,6 +93,9 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
   }
 
   const pickVideoFromCamera = async () => {
+    // Track video upload button click
+    Analytics.videoUploadClick('admin_post_camera')
+
     setIsPickingVideo(true)
     try {
       const permissionResult = await ImagePicker.requestCameraPermissionsAsync()
@@ -209,22 +216,35 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
 
       // Step 3: Upload video to S3
       console.log('Uploading video to S3...')
+
+      // Track video upload start
+      const uploadStartTime = Date.now()
+      const fileSizeBytes = selectedVideo!.size
+      Analytics.videoUploadStart(fileSizeBytes)
+
       setSubmitProgress(70)
-      
+
       const fileResponse = await fetch(selectedVideo!.uri)
       const fileBlob = await fileResponse.blob()
-      
+
       setSubmitProgress(80)
-      
+
       const uploadResponse = await uploadToS3(
-        uploadUrlResponse.upload_url, 
-        fileBlob, 
+        uploadUrlResponse.upload_url,
+        fileBlob,
         uploadUrlResponse.content_type
       )
-      
+
       if (!uploadResponse.ok) {
-        throw new Error(`Upload failed: ${uploadResponse.status} ${uploadResponse.statusText}`)
+        // Track upload failure
+        const errorMsg = `Upload failed: ${uploadResponse.status} ${uploadResponse.statusText}`
+        Analytics.videoUploadFailed(errorMsg, fileSizeBytes)
+        throw new Error(errorMsg)
       }
+
+      // Track upload success
+      const uploadTimeMs = Date.now() - uploadStartTime
+      Analytics.videoUploadSuccess(fileSizeBytes, uploadTimeMs)
 
       setSubmitProgress(90)
 
@@ -262,6 +282,13 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
 
     } catch (error: any) {
       console.error('Submit error:', error)
+
+      // Track upload failure if error occurred during upload phase
+      if (submitStatus === 'uploading' && selectedVideo) {
+        const errorMsg = error?.message || 'Failed to upload video'
+        Analytics.videoUploadFailed(errorMsg, selectedVideo.size)
+      }
+
       setSubmitStatus('error')
       setSubmitError(error?.message || 'Failed to create admin post')
       

@@ -9,6 +9,7 @@ import { uploadTempVideo, getDanceScore, stitchVideos } from '@/infra/api/endpoi
 import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
 import { Audio } from 'expo-av'
+import { Analytics } from '@/services/analytics'
 
 // Conditionally import VisionCamera only for native platforms
 let VisionCamera: any = null
@@ -96,7 +97,8 @@ export function RecordingOverlay({
   const [referenceVideoPaused, setReferenceVideoPaused] = useState<boolean>(true)
   const [loadingTimeout, setLoadingTimeout] = useState<boolean>(false)
   const [loadingStatus, setLoadingStatus] = useState<string>('Initializing...')
-  
+  const [retakeCount, setRetakeCount] = useState<number>(0)
+
   // Vision Camera setup (only on native)
   const { hasPermission: visionCameraPermission, requestPermission: requestVisionCameraPermission } = useCameraPermission()
   const frontDevice = useCameraDevice('front')
@@ -436,7 +438,10 @@ export function RecordingOverlay({
       // Video is already positioned at correct timestamp from preview state
       // Just unpause to start playback
       setReferenceVideoPaused(false)
-      
+
+      // Track recording start
+      Analytics.recordingStart('regular_recording', videoUrl)
+
       // Start Vision Camera recording
       await cameraRef.current.startRecording({
         onRecordingFinished: async (video: any) => {
@@ -457,18 +462,23 @@ export function RecordingOverlay({
             if (cachePath) {
               setRecordedVideo({ uri: cachePath, duration: actualDuration })
               setRecordingState('review')
+              // Track successful recording completion
+              Analytics.recordingComplete(Math.round(actualDuration * 1000), 'regular_recording')
             } else {
               console.error('❌ Failed to copy video to cache')
+              Analytics.recordingFailed('Failed to save recording', 'regular_recording')
               Alert.alert('Error', 'Failed to save recording. Please try again.')
               onClose()
             }
           } else {
             console.error('❌ No video path in recording result')
+            Analytics.recordingFailed('No video path in recording result', 'regular_recording')
           }
         },
         onRecordingError: (error: any) => {
           console.error('❌ Recording error:', error)
           setIsRecordingActive(false)
+          Analytics.recordingFailed(error.message || 'Recording error', 'regular_recording')
           Alert.alert('Recording Failed', error.message)
           onClose()
         }
@@ -491,6 +501,7 @@ export function RecordingOverlay({
     } catch (error: any) {
       console.error('❌ Start recording error:', error)
       isStartingRecording.current = false
+      Analytics.recordingFailed(error.message || 'Start recording error', 'regular_recording')
       Alert.alert('Recording Failed', error.message)
       onClose()
     }
@@ -541,9 +552,14 @@ export function RecordingOverlay({
   
   // Handle retake
   const handleRetake = useCallback(async () => {
+    // Increment and track retake action
+    const newRetakeCount = retakeCount + 1
+    setRetakeCount(newRetakeCount)
+    Analytics.retake(newRetakeCount, 'regular_recording')
+
     // Delete the old video file before retaking
     await deleteRecordedVideo()
-    
+
     // Reset state - go back to PREVIEW (video already loaded, skip loading state)
     setRecordedVideo(null)
     setRecordingTime(0)
@@ -557,7 +573,7 @@ export function RecordingOverlay({
       const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
       referenceVideoRef.current.seek(seekTime)
     }
-  }, [deleteRecordedVideo, practiceMode, initialTimestamp])
+  }, [deleteRecordedVideo, practiceMode, initialTimestamp, retakeCount])
 
   const ensureCountdownSound = useCallback(async (): Promise<Audio.Sound> => {
     if (countdownSoundRef.current) {

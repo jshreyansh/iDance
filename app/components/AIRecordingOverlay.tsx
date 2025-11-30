@@ -14,6 +14,7 @@ import { SkeletonOverlay } from '@/components/SkeletonOverlay'
 import { detectPoseFromFrame } from '@/services/nativePoseDetection'
 import { extractPosesFromNativeVideo } from '@/utils/nativeVideoPoseExtraction'
 import { PoseLandmarks } from '@/services/poseDetection'
+import { Analytics } from '@/services/analytics'
 
 // CRITICAL: Static imports for worklet transformation
 // Vision Camera v4 uses react-native-worklets-core for worklet bridges
@@ -157,7 +158,8 @@ export function AIRecordingOverlay({
   const [referenceVideoPaused, setReferenceVideoPaused] = useState<boolean>(true)
   const [loadingTimeout, setLoadingTimeout] = useState<boolean>(false)
   const [loadingStatus, setLoadingStatus] = useState<string>('Initializing...')
-  
+  const [retakeCount, setRetakeCount] = useState<number>(0)
+
   // AI/Feedback states
   const [feedbackInitialized, setFeedbackInitialized] = useState<boolean>(false)
   const [aiEnabled, setAiEnabled] = useState<boolean>(true) // AI is enabled by default
@@ -1053,6 +1055,8 @@ export function AIRecordingOverlay({
       setReferenceVideoPaused(false)
       
       // Start Vision Camera recording
+      Analytics.aiRecordingStart(videoUrl)
+
       await cameraRef.current.startRecording({
         onRecordingFinished: async (video: any) => {
           setIsRecordingActive(false)
@@ -1119,6 +1123,7 @@ export function AIRecordingOverlay({
         realtimeFeedbackService.stop()
       }
       isStartingRecording.current = false
+      Analytics.aiRecordingFailed(error.message)
       Alert.alert('Recording Failed', error.message)
       onClose()
     }
@@ -1185,9 +1190,14 @@ export function AIRecordingOverlay({
   
   // Handle retake
   const handleRetake = useCallback(async () => {
+    // Increment and track retake action
+    const newRetakeCount = retakeCount + 1
+    setRetakeCount(newRetakeCount)
+    Analytics.retake(newRetakeCount, 'ai_recording')
+
     // Delete the old video file before retaking
     await deleteRecordedVideo()
-    
+
     // Reset state - go back to PREVIEW (video already loaded, skip loading state)
     setRecordedVideo(null)
     setRecordingTime(0)
@@ -1202,7 +1212,7 @@ export function AIRecordingOverlay({
       const seekTime = practiceMode?.isActive ? practiceMode.segmentStart : (initialTimestamp || 0)
       referenceVideoRef.current.seek(seekTime)
     }
-  }, [deleteRecordedVideo, practiceMode, initialTimestamp, resetAISession])
+  }, [deleteRecordedVideo, practiceMode, initialTimestamp, resetAISession, retakeCount])
   
   if (!visible) return null
   
@@ -3115,7 +3125,13 @@ function ReviewDrawer({
       setScoringProgress(100)
       setScoringStep('Score received!')
       setScore(scoreResult)
-      
+
+      // Track successful AI recording completion
+      Analytics.aiRecordingComplete(
+        Math.round(scoreResult.accuracyPercent || 0),
+        Math.round(recordedDuration * 1000)
+      )
+
       // Extract frame scores for visualization
       if (scoreResult.frame_scores && Array.isArray(scoreResult.frame_scores)) {
         setFrameScores(scoreResult.frame_scores)
@@ -3144,7 +3160,10 @@ function ReviewDrawer({
           errorMessage = 'Server error - please retry'
         }
       }
-      
+
+      // Track AI recording failure
+      Analytics.aiRecordingFailed(error.message || errorMessage)
+
       setScoringError(errorMessage)
     } finally {
       setIsScoring(false)

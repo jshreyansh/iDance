@@ -2,7 +2,7 @@ import { createContext, FC, PropsWithChildren, useCallback, useContext, useMemo,
 import { useMMKVString, useMMKVObject } from "react-native-mmkv"
 import { removeUserData } from '@/infra/storage/tokenStorage'
 import { authEventEmitter } from '@/infra/api/api'
-import { identifyUser, resetUser } from '@/services/amplitude'
+import { identifyUser, resetUser } from '@/services/analytics/amplitude'
 
 // Enhanced user interface matching backend
 export interface User {

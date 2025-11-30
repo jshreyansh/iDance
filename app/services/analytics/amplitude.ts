@@ -46,7 +46,7 @@ export async function initAmplitude(): Promise<void> {
     if (SessionReplayPlugin) {
       try {
         const sessionReplayConfig = {
-          sampleRate: __DEV__ ? 1 : 0.01, // 100% for dev, 1% for production
+          sampleRate: 1, // 100% of all users
           enableRemoteConfig: true, // Allow remote sampling rate updates
           autoStart: true, // Start capturing automatically
         }
@@ -99,12 +99,11 @@ export function identifyUser(userId: string, properties?: Record<string, any>): 
     amplitude.setUserId(userId)
 
     if (properties) {
-      const identify = new amplitude.Identify()
-      Object.entries(properties).forEach(([key, value]) => {
-        identify.set(key, value)
-      })
-      amplitude.identify(identify)
+      setUserProperties(properties)
     }
+
+    // Flush events immediately to ensure Session Replay picks up the user ID
+    amplitude.flush()
 
     console.log('👤 Amplitude user identified:', userId)
   } catch (error) {
@@ -158,33 +157,4 @@ export function setUserProperties(properties: Record<string, any>): void {
   } catch (error) {
     console.error('❌ Failed to set Amplitude user properties:', error)
   }
-}
-
-/**
- * Track revenue event
- *
- * @example
- * trackRevenue(9.99, 'USD', { product_id: 'premium_monthly' })
- */
-export function trackRevenue(amount: number, currency: string = 'USD', properties?: Record<string, any>): void {
-  try {
-    const revenue = new amplitude.Revenue()
-      .setPrice(amount)
-      .setEventProperties(properties || {})
-
-    amplitude.revenue(revenue)
-    console.log('💰 Amplitude revenue tracked:', amount, currency)
-  } catch (error) {
-    console.error('❌ Failed to track Amplitude revenue:', error)
-  }
-}
-
-// Export commonly used tracking functions
-export default {
-  init: initAmplitude,
-  identify: identifyUser,
-  reset: resetUser,
-  track: trackEvent,
-  setProperties: setUserProperties,
-  trackRevenue,
 }

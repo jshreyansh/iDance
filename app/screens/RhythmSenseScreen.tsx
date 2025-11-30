@@ -28,6 +28,7 @@ import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { useAppTheme } from "@/theme/context"
 import { AccuracyBucket, BeatEngine, BeatEvent, RhythmEvaluator, RhythmScoreSnapshot } from "@/utils/rhythmSense"
+import { Analytics } from "@/services/analytics"
 import { SkeletonOverlay } from "@/components/SkeletonOverlay"
 import { detectPoseFromFrame } from "@/services/nativePoseDetection"
 import { PoseLandmark, PoseLandmarks } from "@/services/poseDetection"
@@ -329,6 +330,9 @@ export const RhythmSenseScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
+      // Track Rhythm Sense started
+      Analytics.rhythmSenseStart()
+
       return () => {
         cleanupBeatEngine()
       }
@@ -448,6 +452,10 @@ export const RhythmSenseScreen: React.FC = () => {
     }
     setStage("results")
     if (score?.accuracyPercent) {
+      // Track Rhythm Sense completion
+      const durationMs = selectedLevel.duration * 1000 // Convert seconds to milliseconds
+      Analytics.rhythmSenseComplete(Math.round(score.accuracyPercent), durationMs)
+
       setBestScore((prev) => {
         if (prev === null || score.accuracyPercent > prev) {
           AsyncStorage.setItem(STORAGE_KEY, score.accuracyPercent.toString()).catch(() => null)

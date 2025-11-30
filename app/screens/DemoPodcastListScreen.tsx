@@ -32,6 +32,7 @@ import { FeedHeader } from '@/components/FeedHeader'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from '@/components/DanceBreakdownErrorModal'
 import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
+import { Analytics } from '@/services/analytics'
 const rnrImage1 = require("@assets/images/demo/rnr-image-1.png")
 const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
@@ -358,7 +359,12 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
-    
+
+    // Track link upload start (only for URL mode, not file uploads)
+    if (uploadMode === 'url') {
+      Analytics.linkUploadStart(videoUrlToAnalyze)
+    }
+
     try {
       const token = await getToken()
       if (!token) {
@@ -366,7 +372,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         setLoading(false)
         return
       }
-      
+
       const response = await getDanceBreakdown(token, {
         video_url: videoUrlToAnalyze,
         mode: "manual",
@@ -374,9 +380,14 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
       })
       
       if (response.data.success) {
+        // Track link upload success (only for URL mode)
+        if (uploadMode === 'url') {
+          Analytics.linkUploadSuccess(videoUrlToAnalyze)
+        }
+
         // Complete the progress
         setAnalysisProgress(100)
-        
+
         // Small delay to show completion before navigation
         setTimeout(() => {
           // Navigate to LearningPlayground with the breakdown data
@@ -385,19 +396,28 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
           })
         }, 800)
       } else {
+        // Track link upload failure (only for URL mode)
+        if (uploadMode === 'url') {
+          Analytics.linkUploadFailed(response.data.error_message || "We couldn't analyze this video", videoUrlToAnalyze)
+        }
         setErrorMessage(response.data.error_message || "We couldn't analyze this video")
         setShowErrorModal(true)
       }
     } catch (error: any) {
       console.error("Dance breakdown error:", error)
-      
+
       let errorMsg = "We couldn't analyze this video"
       if (error.response?.data?.message) {
         errorMsg = error.response.data.message
       } else if (error.message) {
         errorMsg = error.message
       }
-      
+
+      // Track link upload failure (only for URL mode)
+      if (uploadMode === 'url') {
+        Analytics.linkUploadFailed(errorMsg, videoUrlToAnalyze)
+      }
+
       setErrorMessage(errorMsg)
       setShowErrorModal(true)
     } finally {

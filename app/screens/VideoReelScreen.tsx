@@ -40,6 +40,7 @@ import { TrimModeTimeline } from '@/components/VideoReel/TrimModeTimeline'
 import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 import { colors } from '@/theme/colors'
 import { RhythmSensePrompt } from '@/components/RhythmSensePrompt'
+import { Analytics } from '@/services/analytics'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -77,6 +78,10 @@ export const VideoReelScreen = () => {
   const [items, setItems] = useState<ReelItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isUserContentMode, setIsUserContentMode] = useState(false)
+
+  // Refs to hold latest values for onViewableItemsChanged callback
+  const itemsRef = useRef<ReelItem[]>([])
+  const currentIndexRef = useRef(0)
   const [pausedByUser, setPausedByUser] = useState(false)
   const [muted, setMuted] = useState(true)
   const [showMuteIcon, setShowMuteIcon] = useState(false)
@@ -491,6 +496,15 @@ export const VideoReelScreen = () => {
     preloadInitialVideos()
   }, [items])
 
+  // Keep refs in sync with state for onViewableItemsChanged callback
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
+
+  useEffect(() => {
+    currentIndexRef.current = currentIndex
+  }, [currentIndex])
+
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), [])
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -498,7 +512,15 @@ export const VideoReelScreen = () => {
       const top = viewableItems[0]
       if (typeof top.index === 'number') {
         const newIndex = top.index
-        const newItem = items[newIndex]
+        const newItem = itemsRef.current[newIndex]  // Use ref instead of closure
+        const currentIndex = currentIndexRef.current   // Use ref instead of closure
+
+        // Track reel swipe
+        if (newItem && newIndex !== currentIndex) {
+          const direction = newIndex > currentIndex ? 'up' : 'down'
+          Analytics.reelSwipe(direction, newItem.id, newIndex)
+        }
+
         setCurrentIndex(newIndex)
         // Keep practice mode on when switching videos (don't turn it off)
         // Reset video progress for new video
@@ -755,10 +777,14 @@ export const VideoReelScreen = () => {
     // Check guest restrictions first
     if (handleGuestRestriction()) return
     if (aiRecordLoading) return // Prevent multiple clicks during loading
-    
+
     // If trim mode or practice mode is not enabled, enable both and return
     // This allows user to select which part they want to practice first
     if (!showTrimMode || !practiceOn) {
+      // Track Learn button click
+      const currentItem = items[currentIndex]
+      Analytics.learnButtonClick(currentItem?.id, fromScreen || 'video_reel')
+
       setShowTrimMode(true)
       setPracticeOn(true)
       // Initialize trim range and enable looping automatically (matching toggleTrimMode behavior)
@@ -771,6 +797,9 @@ export const VideoReelScreen = () => {
     }
     
     // Both trim mode and practice mode are enabled - proceed with AI Record flow
+    // Track AI recording button click
+    Analytics.aiRecordingClick('video_reel')
+
     // If we already have poses, show ready modal
     if (extractedPoses && extractedPoses.length > 0) {
       setShowAIReadyModal(true)
@@ -783,6 +812,8 @@ export const VideoReelScreen = () => {
 
   const handleRecordButtonPress = useCallback(() => {
     if (handleGuestRestriction()) return
+    // Track recording button click
+    Analytics.recordingClick('video_reel')
     setShowRecordingOverlay(true)
   }, [handleGuestRestriction])
 
@@ -812,6 +843,8 @@ export const VideoReelScreen = () => {
       
       if (response?.success && response?.bpm) {
         console.log('✅ BPM received:', response.bpm)
+        // Track Rhythm Sense click
+        Analytics.rhythmSenseClick('rhythm_drill_video_reel')
         // Navigate to RhythmSense with BPM parameter
         ;(navigation as any).navigate('RhythmSense', { bpm: response.bpm })
       } else {
@@ -1741,6 +1774,7 @@ export const VideoReelScreen = () => {
         }}
         onRhythmSensePress={() => {
           if (handleGuestRestriction()) return
+          Analytics.rhythmSenseClick('add_content_modal')
           ;(navigation as any).navigate('RhythmSense')
         }}
       />

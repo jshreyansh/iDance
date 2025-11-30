@@ -27,6 +27,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner"
 import { getExistingTemporarySessionId } from "@/utils/temporarySessionId"
 import { cleanupOnboardingData, shouldCleanupOnboardingData } from "@/utils/onboardingCleanup"
 import { saveOnboardingData } from "@/infra/api/endpoints/onboarding.api"
+import { Analytics } from "@/services/analytics"
 
 const SUPPORT_CONTACT_NUMBER = '918770026706'
 
@@ -114,10 +115,13 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   )
 
   async function login() {
+    // Track login button click
+    Analytics.loginClick('email', 'login_screen')
+
     setIsSubmitted(true)
     setError(null)
     setResponse(null)
-    
+
     // Basic validation
     if (!email.trim() || !password.trim()) {
       setErrorMessage("Please enter both email and password")
@@ -166,18 +170,21 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
       if (token) {
         await saveToken(token)
         setAuthToken(token)
-        
+
         // Handle onboarding migration response
         const migrationStatus = res.data?.onboarding_status
         if (migrationStatus && shouldCleanupOnboardingData(migrationStatus)) {
           cleanupOnboardingData()
           console.log(`✅ Onboarding data migration: ${migrationStatus}`)
         }
-        
+
         try {
           const userRes = await getUserInfo(token)
           setResponse(JSON.stringify(userRes.data, null, 2))
           await saveUserData(userRes.data)
+
+          // Track successful login
+          Analytics.loginComplete('email', userRes.data.id)
         } catch (userErr: any) {
           setErrorMessage("Trouble loading user profile. Please try again.")
           setShowErrorModal(true)
@@ -191,7 +198,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
       setIsSubmitted(false)
     } catch (e: any) {
       let message = "An error occurred. Please try again."
-      
+
       if (e.response?.status === 401) {
         message = "Invalid email or password. Please check your credentials and try again."
       } else if (e.response?.data?.detail) {
@@ -199,7 +206,10 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
       } else if (e.message) {
         message = e.message
       }
-      
+
+      // Track failed login
+      Analytics.loginFailed('email', message)
+
       setErrorMessage(message)
       setShowErrorModal(true)
       setIsSubmitted(false)
@@ -207,49 +217,66 @@ export const LoginScreen: FC<LoginScreenProps> = ({ navigation }) => {
   }
 
   const onGooglePress = async () => {
+    // Track Google login button click
+    Analytics.loginClick('google', 'login_screen')
+
     try {
       const result = await handleGoogleSignIn()
-      
+
       if (result.success) {
         console.log('Google Sign-In successful!', result.user)
+        // Track successful Google login
+        if (result.user?.id) {
+          Analytics.loginComplete('google', result.user.id)
+        }
         // Navigation handled by AuthContext automatically
       } else {
-        Alert.alert('Google Sign-In Failed', result.error || 'Unknown error occurred')
+        const errorMsg = result.error || 'Unknown error occurred'
+        Analytics.loginFailed('google', errorMsg)
+        Alert.alert('Google Sign-In Failed', errorMsg)
       }
-    } catch (error) {
+    } catch (error: any) {
+      Analytics.loginFailed('google', error.message || 'Unknown error')
       Alert.alert('Error', 'Failed to sign in with Google. Please try again.')
     }
   }
 
   const onApplePress = async () => {
+    // Track Apple login button click
+    Analytics.loginClick('apple', 'login_screen')
+
     try {
       setAppleLoading(true)
       console.log('🍎 Starting Apple Sign-In...')
-      
+
       const result = await completeAppleSignIn(onboardingData, onboardingComplete)
       
       if (result) {
         console.log('🍎 Apple Sign-In successful!', result.user)
-        
+
         // Save tokens and user data
         await saveToken(result.access_token)
         await saveUserData(result.user)
-        
+
         // Update auth context
         setAuthToken(result.access_token)
-        
+
+        // Track successful Apple login
+        Analytics.loginComplete('apple', result.user.id)
+
         // Handle onboarding migration response
         if (result.onboarding_status && shouldCleanupOnboardingData(result.onboarding_status)) {
           cleanupOnboardingData()
           console.log(`✅ Onboarding data migration: ${result.onboarding_status}`)
         }
-        
+
         // Navigation handled by AuthContext automatically
       } else {
         console.log('🍎 Apple Sign-In was canceled or failed')
       }
     } catch (error: any) {
       console.error('🍎 Apple Sign-In error:', error)
+      Analytics.loginFailed('apple', error.message || 'Unknown error')
       Alert.alert('Apple Sign-In Error', error.message || 'Failed to sign in with Apple. Please try again.')
     } finally {
       setAppleLoading(false)

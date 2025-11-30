@@ -10,6 +10,7 @@ import { Button } from '@/components/Button'
 import { getVideoUploadUrl, completeSession } from '@/infra/api/endpoints/session.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import * as ImagePicker from 'expo-image-picker'
+import { Analytics } from '@/services/analytics'
 
 type VideoUploadScreenProps = NativeStackScreenProps<AppStackParamList, 'VideoUpload'>
 
@@ -208,8 +209,10 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
       }
 
       // Step 1: Upload to S3
+      Analytics.videoUploadStart(sessionId, Math.round(selectedVideo.size / (1024 * 1024)))
       await uploadToS3(uploadUrl, selectedVideo, contentType)
-      
+
+      Analytics.videoUploadSuccess(sessionId)
       setUploading(false)
 
       // Step 2: Complete the session with all required fields
@@ -245,6 +248,10 @@ export const VideoUploadScreen: React.FC<VideoUploadScreenProps> = ({ navigation
         response: error?.response?.data,
         status: error?.response?.status
       })
+      Analytics.videoUploadFailed(
+        error?.message || 'Failed to complete session',
+        Math.round(selectedVideo?.size / (1024 * 1024) || 0)
+      )
       setCompleting(false)
       setUploading(false)
       Alert.alert('Error', error?.response?.data?.message || 'Failed to complete session')

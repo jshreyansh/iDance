@@ -21,6 +21,7 @@ import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { GuestSignupModal } from './GuestSignupModal'
+import { Analytics } from '@/services/analytics'
 
 export const LearnDanceFromVideos: React.FC = () => {
   const { theme } = useAppTheme()
@@ -129,10 +130,14 @@ export const LearnDanceFromVideos: React.FC = () => {
   // Handle platform selection
   const handlePlatformSelection = (platform: 'file' | 'instagram' | 'youtube') => {
     if (handleGuestRestriction()) return
-    
+
     if (platform === 'file') {
+      // Track video upload button click
+      Analytics.videoUploadClick('learn_dance_gallery')
       handleVideoPicker()
     } else {
+      // Track link upload button click
+      Analytics.linkUploadClick(platform)
       setModalPlatform(platform)
       setShowUrlModal(true)
       setModalUrl('')
@@ -210,11 +215,12 @@ export const LearnDanceFromVideos: React.FC = () => {
   // Upload video to S3
   const uploadVideoToS3Flow = async (videoFile: any) => {
     let progressInterval: NodeJS.Timeout | null = null
-    
+    const uploadStartTime = Date.now()
+
     try {
       setUploadingVideo(true)
       progressInterval = simulateUploadProgress()
-      
+
       const token = await getToken()
       if (!token) {
         Alert.alert("Error", "Please log in to use this feature")
@@ -223,8 +229,13 @@ export const LearnDanceFromVideos: React.FC = () => {
 
       // Calculate file size
       const fileSizeMB = calculateFileSizeMB(videoFile.size)
+      const fileSizeBytes = videoFile.size
       const fileExtension = getFileExtension(videoFile.name)
       const contentType = `video/${fileExtension}`
+
+      // Track video upload start
+      console.log('🔍 [VideoUpload] Upload starting, fileSize:', fileSizeBytes)
+      Analytics.videoUploadStart(fileSizeBytes)
 
       // Get S3 upload URL
       const uploadUrlResponse = await getS3UploadUrl(token, {
@@ -253,6 +264,11 @@ export const LearnDanceFromVideos: React.FC = () => {
         throw new Error('Failed to upload video to S3')
       }
 
+      // Track upload success
+      const uploadTimeMs = Date.now() - uploadStartTime
+      console.log('🔍 [VideoUpload] Upload success, fileSize:', fileSizeBytes, 'uploadTime:', uploadTimeMs)
+      Analytics.videoUploadSuccess(fileSizeBytes, uploadTimeMs)
+
       // Complete the progress and set the uploaded video URL
       setUploadProgress(100)
       setUploadedVideoUrl(uploadUrlResponse.data.file_url)
@@ -264,9 +280,15 @@ export const LearnDanceFromVideos: React.FC = () => {
       
     } catch (error: any) {
       console.error('Video upload error:', error)
+      // Track upload failure
+      const fileSizeBytes = videoFile.size
+      const errorMsg = error.response?.data?.message || error.message || "Failed to upload video"
+      console.log('🔍 [VideoUpload] Upload failed, error:', errorMsg, 'fileSize:', fileSizeBytes)
+      Analytics.videoUploadFailed(errorMsg, fileSizeBytes)
+
       Alert.alert(
-        "Upload Failed", 
-        error.response?.data?.message || error.message || "Failed to upload video"
+        "Upload Failed",
+        errorMsg
       )
     } finally {
       if (progressInterval) {
@@ -315,7 +337,15 @@ export const LearnDanceFromVideos: React.FC = () => {
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
-    
+
+    // Track link upload start (only for URL mode, not file uploads)
+    if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
+      console.log('🔍 [LinkUpload] calling Analytics.linkUploadStart:', videoUrlToAnalyze)
+      Analytics.linkUploadStart(videoUrlToAnalyze)
+    } else {
+      console.log('🔍 [LinkUpload] skipping linkUploadStart - file mode')
+    }
+
     try {
       const token = await getToken()
       if (!token) {
@@ -335,6 +365,11 @@ export const LearnDanceFromVideos: React.FC = () => {
       })
       
       if (response.data.success) {
+        // Track link upload success (only for URL mode)
+        if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
+          Analytics.linkUploadSuccess(videoUrlToAnalyze)
+        }
+
         // Complete the progress
         setAnalysisProgress(100)
         
@@ -343,7 +378,7 @@ export const LearnDanceFromVideos: React.FC = () => {
           // Navigate to VideoReelScreen with appropriate parameters based on URL type
           if (isYouTubeOrInstagram) {
             // NEW: For YouTube/Instagram - navigate with sessionId for new architecture
-            ;(navigation as any).navigate('VideoReel', { 
+            ;(navigation as any).navigate('VideoReel', {
               sessionId: response.data.session_id, // NEW: Pass sessionId instead of breakdownData
               enablePracticeMode: true,
               analyzedVideoUrl: response.data.playable_video_url,
@@ -351,8 +386,8 @@ export const LearnDanceFromVideos: React.FC = () => {
             })
           } else {
             // OLD: For file uploads - navigate with breakdown data (backward compatibility)
-            ;(navigation as any).navigate('VideoReel', { 
-              breakdownData: response.data, 
+            ;(navigation as any).navigate('VideoReel', {
+              breakdownData: response.data,
               enablePracticeMode: true,
               analyzedVideoUrl: response.data.playable_video_url,
               fromScreen: 'LearnDanceFromVideos'
@@ -360,6 +395,11 @@ export const LearnDanceFromVideos: React.FC = () => {
           }
         }, 800)
       } else {
+        // Track link upload failure (only for URL mode)
+        if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
+          Analytics.linkUploadFailed(response.data.error_message || "We couldn't analyze this video", videoUrlToAnalyze)
+        }
+
         setErrorMessage(response.data.error_message || "We couldn't analyze this video")
         setShowErrorModal(true)
       }
@@ -372,7 +412,12 @@ export const LearnDanceFromVideos: React.FC = () => {
       } else if (error.message) {
         errorMsg = error.message
       }
-      
+
+      // Track link upload failure (only for URL mode)
+      if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
+        Analytics.linkUploadFailed(errorMsg, videoUrlToAnalyze)
+      }
+
       setErrorMessage(errorMsg)
       setShowErrorModal(true)
     } finally {

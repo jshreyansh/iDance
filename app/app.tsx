@@ -38,11 +38,10 @@ import { loadDateFnsLocale } from "./utils/formatDate"
 import * as storage from "./utils/storage"
 import { getCurrentUser } from "./infra/api/endpoints/user.api"
 import { configureGlobalAudioSession, disableAudioSession } from "./utils/audioSession"
-import { initializeAnalytics } from "./services/analytics"
+import { initializeAnalytics, initAmplitude } from "./services/analytics"
 import { getTemporarySessionId } from "./utils/temporarySessionId"
 import { Platform, View as RNView, Text as RNText, ViewStyle, TextStyle, ActivityIndicator, Animated } from "react-native"
 import { Video, ResizeMode } from "expo-av"
-import { initAmplitude } from "./services/amplitude"
 // COMMENTED OUT - Notification code disabled temporarily
 // import * as Notifications from "expo-notifications"
 

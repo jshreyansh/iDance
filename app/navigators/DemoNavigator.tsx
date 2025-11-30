@@ -33,6 +33,7 @@ import { AddContentModal } from '@/components/AddContentModal'
 import { useLogo } from "@/utils/useLogo"
 import { NotificationBell } from "@/components/NotificationBell"
 import { GuestSignupModal } from '@/components/GuestSignupModal'
+import { Analytics } from '@/services/analytics'
 
 import { AppStackParamList, AppStackScreenProps } from "./AppNavigator"
 
@@ -538,6 +539,7 @@ function DemoNavigatorContent() {
           ;(navigation as any).navigate('AutoCut')
         }}
         onRhythmSensePress={() => {
+          Analytics.rhythmSenseClick('demo_navigator')
           ;(navigation as any).navigate('RhythmSense')
         }}
       />
