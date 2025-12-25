@@ -1,5 +1,5 @@
 import React from 'react'
-import { Text, TouchableOpacity, View } from 'react-native'
+import { Platform, Text, TouchableOpacity, View } from 'react-native'
 import { MaterialIcons } from '@expo/vector-icons'
 
 import type { Theme } from '@/theme/types'
@@ -26,7 +26,14 @@ export function ViewerActionRail({
   theme,
 }: ViewerActionRailProps) {
   return (
-    <View style={{ position: 'absolute', right: 20, bottom: 180, alignItems: 'center' }}>
+    <View style={{ 
+      position: 'absolute', 
+      right: 20, 
+      bottom: 180, 
+      alignItems: 'center',
+      zIndex: 10,
+      elevation: Platform.OS === 'android' ? 10 : 0,
+    }}>
       <TouchableOpacity
         onPress={onToggleMute}
         activeOpacity={0.8}

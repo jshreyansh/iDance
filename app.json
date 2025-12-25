@@ -2,7 +2,7 @@
   "name": "Dance Buddy",
   "slug": "iDance",
   "scheme": "dansync",
-  "version": "1.0.9",
+  "version": "1.0.8",
   "orientation": "portrait",
   "userInterfaceStyle": "dark",
   "icon": "./assets/images/app-icon-all.png",

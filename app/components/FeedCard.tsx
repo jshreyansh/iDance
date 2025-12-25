@@ -80,10 +80,11 @@ export interface FeedCardProps {
     _id: string
     userId?: string // Add userId field for navigation
     userProfile: {
-      displayName: string
+      displayName?: string
+      username?: string
       avatarUrl: string
       isPro: boolean
-      location: string
+      location?: string
     }
     createdAt: string
     highlightText: string
@@ -365,7 +366,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
       styles.card,
       { backgroundColor: theme.colors.background },
     ]}> 
-      {/* Header Section - Profile Info Only */}
+      {/* Header Section - Profile Info and Description (Threads-style) */}
       <View style={styles.headerSection}>
         <View style={styles.profileRow}>
           <TouchableOpacity onPress={handleProfilePress}>
@@ -375,15 +376,21 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
               style={[styles.avatar, { borderColor: theme.colors.tint }]} 
             />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleProfilePress} style={styles.userInfo}>
-            <View style={styles.nameRow}>
-              <Text style={[styles.displayName, { color: theme.colors.text }]}>{post.userProfile.displayName}</Text>
-              {post.userProfile.isPro && (
-                <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
-              )}
-            </View>
-            <Text style={[styles.meta, { color: theme.colors.textDim }]}>{post.userProfile.location} • {timeAgo}</Text>
-          </TouchableOpacity>
+          <View style={styles.userInfo}>
+            <TouchableOpacity onPress={handleProfilePress}>
+              <View style={styles.nameRow}>
+                <Text style={[styles.displayName, { color: theme.colors.text }]}>
+                  {post.userProfile.displayName || post.userProfile.username || 'User'}
+                </Text>
+                {post.userProfile.isPro && (
+                  <View style={[styles.proBadge, { backgroundColor: theme.colors.tint }]}><Text style={styles.proBadgeText}>PRO</Text></View>
+                )}
+                <Text style={[styles.timeAgo, { color: theme.colors.textDim }]}> • {timeAgo}</Text>
+              </View>
+            </TouchableOpacity>
+            {/* Description on separate line below name/time (Threads-style) */}
+            <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
+          </View>
           
           {/* Actions Hamburger */}
           <TouchableOpacity 
@@ -393,12 +400,6 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
             <MaterialIcons name="more-vert" size={24} color={theme.colors.textDim} />
           </TouchableOpacity>
         </View>
-      </View>
-
-      {/* Content Section - Text and Media with proper margins */}
-      <View style={styles.contentSection}>
-        {/* Highlight Text - starts with left margin */}
-        <Text style={[styles.highlight, { color: theme.colors.text }]}>{post.highlightText}</Text>
       </View>
 
       {/* Video Preview - Using New VideoPlayer Component */}
@@ -471,11 +472,11 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
             
             
             {/* Video Duration Badge */}
-            {post.videoDuration > 0 && (
+            {/* {post.videoDuration > 0 && (
               <View style={styles.durationOverlay}>
                 <Text style={styles.durationText}>{Math.floor(post.videoDuration / 60)}:{(post.videoDuration % 60).toString().padStart(2, '0')}</Text>
               </View>
-            )}
+            )} */}
           </TouchableOpacity>
         </View>
       )}
@@ -735,7 +736,7 @@ const styles = StyleSheet.create({
   },
   displayName: {
     fontWeight: 'bold',
-    fontSize: 16,
+    fontSize: 13.6, // Reduced by 15% from 16
   },
   proBadge: {
     // backgroundColor will be set dynamically using theme.colors.tint
@@ -753,10 +754,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
+  timeAgo: {
+    fontSize: 13.6, // Reduced by 15% from 16
+    fontWeight: 'normal',
+  },
   highlight: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginVertical: 8,
+    fontSize: 13.6, // Reduced by 15% from 16
+    fontWeight: 'normal',
+    marginTop: 4,
+    lineHeight: 18.7, // Reduced by 15% from 22
   },
   infoBlock: {
     flex: 1,
@@ -774,6 +780,7 @@ const styles = StyleSheet.create({
   videoPreviewContainer: {
     marginHorizontal: 16,
     marginLeft: 68, // Avatar width (44) + margin (8) + padding (16) to align with username
+    marginTop: 12, // Increased gap between description and video
     marginBottom: 4,
     borderRadius: 12,
     overflow: 'hidden',
@@ -977,7 +984,7 @@ const styles = StyleSheet.create({
   },
   profileRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start', // Top-align like Threads
   },
   userInfo: {
     flex: 1,

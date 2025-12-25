@@ -104,13 +104,13 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({ feed = [] }) => {
           
           <View style={styles.buttonSection}>
             {/* Notification Bell */}
-            {isAuthenticated && (
+            {/* {isAuthenticated && (
               <NotificationBell 
                 onPress={() => navigation.navigate('NotificationList')}
                 size={28}
                 color={theme.colors.text}
               />
-            )}
+            )} */}
             {/* <TouchableOpacity 
               style={styles.iconButton}
               onPress={() => navigation.navigate('AdminPost')}

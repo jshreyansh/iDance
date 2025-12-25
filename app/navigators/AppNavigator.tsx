@@ -36,6 +36,7 @@ import { NotificationListScreen } from "@/screens/NotificationListScreen"
 import { DemoPodcastListScreen } from "@/screens/DemoPodcastListScreen"
 import { PersonalizeJourneyScreen } from "@/screens/PersonalizeJourneyScreen"
 import { DanceLibraryProScreen } from "@/screens/DanceLibraryProScreen"
+import { LibraryDetailsScreen } from "@/screens/LibraryDetailsScreen"
 import { AutoCutScreen } from "@/screens/AutoCutScreen"
 import { RhythmSenseScreen } from "@/screens/RhythmSenseScreen"
 
@@ -89,6 +90,7 @@ export type AppStackParamList = {
   CompleteOnboarding: { resumeStep?: number; returnTo?: string } // <-- Complete onboarding flow for authenticated users
   PersonalizeJourney: undefined // <-- Personalize Journey screen (from Pro tab)
   DanceLibraryPro: undefined // <-- Dance Library Pro screen (from Pro tab)
+  LibraryDetails: { categoryId: string; categoryName: string } // <-- Library Details screen showing sessions for a category
   AutoCut: undefined
   RhythmSense: undefined
   // 🔥 Your screens go here
@@ -336,6 +338,16 @@ const AppStack = () => {
           <Stack.Screen
             name="DanceLibraryPro"
             component={DanceLibraryProScreen}
+            options={{
+              presentation: 'card',
+              headerShown: false
+            }}
+          />
+          
+          {/* Library Details Screen - Shows sessions for a category */}
+          <Stack.Screen
+            name="LibraryDetails"
+            component={LibraryDetailsScreen}
             options={{
               presentation: 'card',
               headerShown: false

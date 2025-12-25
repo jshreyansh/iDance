@@ -5,6 +5,7 @@ import { useAppTheme } from '@/theme/context'
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
 import { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { AppStackParamList } from '@/navigators/AppNavigator'
+import { CommonActions } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
 import { Text } from '@/components/Text'
 import { Switch } from '@/components/Toggle/Switch'
@@ -269,16 +270,28 @@ export const AdminPostScreen: React.FC<AdminPostScreenProps> = ({ navigation }) 
       setSubmitProgress(100)
       setSubmitStatus('completed')
 
-      // Navigate back to home page (Demo tab) on success
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Demo' }],
-      })
-      
-      // Show success message after navigation
+      // Navigate to VideoReelScreen to show the uploaded video (same as link-based uploads)
+      // Use reset to close modal and navigate to VideoReelScreen as full screen
+      // Keep Demo in stack so back navigation works properly
       setTimeout(() => {
-        Alert.alert('Success', 'Admin post created successfully!')
-      }, 500)
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [
+              { name: 'Demo' }, // Base navigator
+              {
+                name: 'VideoReel',
+                params: {
+                  sessionId: sessionResponse.sessionId,
+                  enablePracticeMode: false, // Admin posts don't need practice mode by default
+                  analyzedVideoUrl: uploadUrlResponse.file_url,
+                  fromScreen: 'AdminPost'
+                }
+              }
+            ]
+          })
+        )
+      }, 800)
 
     } catch (error: any) {
       console.error('Submit error:', error)

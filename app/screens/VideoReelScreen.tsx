@@ -37,6 +37,8 @@ import { VoiceVisualizerChip } from '@/components/VideoReel/VoiceVisualizerChip'
 import { VoiceSessionOverlay } from '@/components/VideoReel/VoiceSessionOverlay'
 import { VideoProgressBar } from '@/components/VideoReel/VideoProgressBar'
 import { TrimModeTimeline } from '@/components/VideoReel/TrimModeTimeline'
+import { HorizontalStepSelector } from '@/components/VideoReel/HorizontalStepSelector'
+import { RecordingOptionsModal } from '@/components/RecordingOptionsModal'
 import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 import { colors } from '@/theme/colors'
 import { RhythmSensePrompt } from '@/components/RhythmSensePrompt'
@@ -143,6 +145,9 @@ export const VideoReelScreen = () => {
     } else if (fromScreen === 'Activities') {
       // Navigate back to Activities screen (which is DemoDebug tab)
       (navigation as any).navigate('Demo', { screen: 'DemoDebug' })
+    } else if (fromScreen === 'AdminPost') {
+      // Navigate back to Home screen after admin post upload
+      (navigation as any).navigate('Demo', { screen: 'Home' })
     } else {
       // Default behavior - navigate to Home screen
       (navigation as any).navigate('Demo', { screen: 'Home' })
@@ -222,6 +227,7 @@ export const VideoReelScreen = () => {
   const [showAIRecordingOverlay, setShowAIRecordingOverlay] = useState(false)
   const [showGuestModal, setShowGuestModal] = useState(false)
   const [showAddContentModal, setShowAddContentModal] = useState(false)
+  const [showRecordingOptionsModal, setShowRecordingOptionsModal] = useState(false)
   
   // AI Record state - pose extraction before opening overlay
   const [aiRecordLoading, setAiRecordLoading] = useState(false)
@@ -607,7 +613,7 @@ export const VideoReelScreen = () => {
   }
 
   // High-precision seeking - optimized for smooth performance
-  const seekToTimestamp = useCallback((timestamp: number, tolerance: number = 0, videoRef?: any) => {
+  const seekToTimestamp = useCallback((timestamp: number, tolerance: number = 0, videoRef?: any, playbackSpeed?: number) => {
     if (seekTimeout.current) {
       clearTimeout(seekTimeout.current)
     }
@@ -620,11 +626,18 @@ export const VideoReelScreen = () => {
     seekTimeout.current = setTimeout(() => {
       try {
         if (videoRef && videoRef.current) {
+          // For react-native-video, the rate prop handles speed changes automatically
+          // We don't need to manually reapply rate after seeking - the component's rate prop will handle it
+          // However, we need to ensure the seek happens cleanly
           if (Platform.OS === 'ios') {
             videoRef.current.seek(clampedTimestamp, tolerance)
           } else {
             videoRef.current.seek(clampedTimestamp)
           }
+          
+          // Note: react-native-video automatically maintains the rate prop value
+          // No need to manually reapply rate - the Video component's rate prop will handle it
+          // The rate prop is already set on the Video component, so it will persist after seek
         }
       } catch (error) {
         console.error('❌ Seek failed:', error)
@@ -691,7 +704,7 @@ export const VideoReelScreen = () => {
       // Seek to loop start position when enabling loop (if trim mode is active)
       const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
       if (currentVideoRef && showTrimMode && loopStartTime >= 0) {
-        seekToTimestamp(loopStartTime, 0, { current: currentVideoRef })
+        seekToTimestamp(loopStartTime, 0, { current: currentVideoRef }, playbackSpeed)
       }
     }
   }
@@ -717,8 +730,8 @@ export const VideoReelScreen = () => {
 
     // Check if we already have extracted poses for this video
     if (extractedPoses && extractedPoses.length > 0) {
-      // Poses already extracted - show ready modal
-      setShowAIReadyModal(true)
+      // Poses already extracted - open AI recording overlay directly
+      setShowAIRecordingOverlay(true)
       return
     }
 
@@ -758,8 +771,10 @@ export const VideoReelScreen = () => {
       setExtractedPoses(poses)
       setAiRecordLoading(false)
       
-      // Show ready modal
-      setShowAIReadyModal(true)
+      // Open AI recording overlay directly (no need for ready modal anymore)
+      setShowAIRecordingOverlay(true)
+      // Close recording options modal if it's open
+      setShowRecordingOptionsModal(false)
       
     } catch (error: any) {
       console.error('❌ Error extracting poses:', error)
@@ -812,10 +827,44 @@ export const VideoReelScreen = () => {
 
   const handleRecordButtonPress = useCallback(() => {
     if (handleGuestRestriction()) return
-    // Track recording button click
+    
+    // In practice mode, show options modal
+    if (practiceOn) {
+      setShowRecordingOptionsModal(true)
+    } else {
+      // In non-practice mode, directly open recording overlay
+      Analytics.recordingClick('video_reel')
+      setShowRecordingOverlay(true)
+    }
+  }, [handleGuestRestriction, practiceOn])
+
+  // Handler for "Just Record" option
+  const handleJustRecord = useCallback(() => {
     Analytics.recordingClick('video_reel')
     setShowRecordingOverlay(true)
-  }, [handleGuestRestriction])
+  }, [])
+
+  // Handler for "Record with AI Feedback" option
+  const handleRecordWithAIFeedback = useCallback(async () => {
+    if (aiRecordLoading) return
+    
+    // Track AI recording button click
+    Analytics.aiRecordingClick('video_reel')
+
+    // If we already have poses, open AI recording overlay directly
+    if (extractedPoses && extractedPoses.length > 0) {
+      setShowAIRecordingOverlay(true)
+      setShowRecordingOptionsModal(false)
+      return
+    }
+    
+    // Start pose extraction (modal will show loading state)
+    // Don't close modal yet - let it show loading
+    await handleAIRecordPress()
+    // After extraction completes, handleAIRecordPress will open the overlay
+    // Close modal when overlay opens (handled in handleAIRecordPress via setShowAIRecordingOverlay)
+    setShowRecordingOptionsModal(false)
+  }, [aiRecordLoading, extractedPoses, handleAIRecordPress])
 
   // Rhythm Drill handler - Get BPM from API and navigate to RhythmSense
   const handleRhythmDrillPress = useCallback(async () => {
@@ -936,6 +985,54 @@ export const VideoReelScreen = () => {
     offset: SCREEN_HEIGHT * index,
     index,
   }), [])
+
+  // Handler for step selection that updates loop times
+  const handleStepsSelect = useCallback((stepNumbers: number[]) => {
+    setSelectedSteps(stepNumbers)
+    
+    // If steps are selected, auto-configure loop for the selected range
+    if (stepNumbers.length > 0 && breakdownData?.steps) {
+      const sortedSteps = [...stepNumbers].sort((a, b) => a - b)
+      const firstStepNumber = sortedSteps[0]
+      const lastStepNumber = sortedSteps[sortedSteps.length - 1]
+      
+      // Find the actual step objects
+      const firstStep = breakdownData.steps.find((s: any) => s.step_number === firstStepNumber)
+      const lastStep = breakdownData.steps.find((s: any) => s.step_number === lastStepNumber)
+      
+      if (firstStep && lastStep) {
+        const parseTimestamp = (timestamp: string): number => {
+          const parts = timestamp.split(':')
+          if (parts.length === 2) {
+            const mins = parseInt(parts[0])
+            const secs = parseFloat(parts[1])
+            return mins * 60 + secs
+          }
+          return parseFloat(timestamp)
+        }
+        
+        const startTime = firstStep.start_time ?? parseTimestamp(firstStep.start_timestamp)
+        const endTime = lastStep.end_time ?? parseTimestamp(lastStep.end_timestamp)
+        
+        setLoopStartTime(startTime)
+        setLoopEndTime(endTime)
+        setShowTrimMode(true)
+        setIsLooping(true)
+        
+        // Seek to the start of the selected range
+        const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
+        if (currentVideoRef && startTime >= 0) {
+          seekToTimestamp(startTime, 0, { current: currentVideoRef }, playbackSpeed)
+        }
+      }
+    } else if (stepNumbers.length === 0) {
+      // Clear loop settings when no steps selected
+      setShowTrimMode(false)
+      setIsLooping(false)
+      setLoopStartTime(0)
+      setLoopEndTime(videoDuration)
+    }
+  }, [breakdownData, items, currentIndex, videoDuration, playbackSpeed, seekToTimestamp])
 
   const renderItem = useCallback(({ item, index }: { item: ReelItem; index: number }) => {
     return (
@@ -1116,6 +1213,8 @@ export const VideoReelScreen = () => {
       liked={likedMap[item.id] ?? false}
       breakdownData={breakdownData}
       loadingBreakdown={loadingBreakdown}
+      selectedSteps={selectedSteps}
+      onStepsSelect={handleStepsSelect}
       onLike={async () => {
         if (likeBusy[item.id]) return
         setLikeBusy(prev => ({ ...prev, [item.id]: true }))
@@ -1267,15 +1366,39 @@ export const VideoReelScreen = () => {
       handleAIRecordButtonPress={handleAIRecordButtonPress}
       rhythmDrillLoading={rhythmDrillLoading}
       handleRhythmDrillPress={handleRhythmDrillPress}
+      handleRecordButtonPress={handleRecordButtonPress}
       />
     )
-  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress])
+  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, handleStepsSelect])
 
   // Generate random "tried this" count for each video (based on item ID for consistency)
   const getTriedThisCount = useCallback((itemId: string) => {
     // Use item ID as seed for consistent count per video
     const hash = itemId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
     return Math.floor((hash % 40) + 1) // Return 1-100
+  }, [])
+
+  // Format selected steps text for display
+  const formatSelectedStepsText = useCallback((steps: number[]) => {
+    if (steps.length === 0) return ''
+    if (steps.length === 1) return `Step ${steps[0]}`
+    
+    // Sort steps to get min and max
+    const sortedSteps = [...steps].sort((a, b) => a - b)
+    const firstStep = sortedSteps[0]
+    const lastStep = sortedSteps[sortedSteps.length - 1]
+    
+    // Check if steps are consecutive
+    const isConsecutive = sortedSteps.every((step, index) => {
+      return index === 0 || step === sortedSteps[index - 1] + 1
+    })
+    
+    if (isConsecutive) {
+      return `Steps ${firstStep} - ${lastStep}`
+    } else {
+      // Non-consecutive steps - show range
+      return `Steps ${firstStep} - ${lastStep}`
+    }
   }, [])
 
   // Show loading screen while fetching feed OR waiting for first video
@@ -1339,6 +1462,39 @@ export const VideoReelScreen = () => {
               color="#fff"
             />
           </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Step Indicator Chip - shown when practice mode is on and steps are selected */}
+      {practiceOn && !isLoading && selectedSteps.length > 0 && (
+        <View style={{ 
+          position: 'absolute', 
+          top: 96, 
+          left: 0,
+          right: 0,
+          zIndex: 10,
+          alignItems: 'center',
+        }}>
+          <BlurView
+            intensity={80}
+            tint="dark"
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            }}
+          >
+            <Text style={{
+              color: '#FFFFFF',
+              fontSize: 14,
+              fontWeight: '700',
+              letterSpacing: 0.3,
+            }}>
+              {formatSelectedStepsText(selectedSteps)}
+            </Text>
+          </BlurView>
         </View>
       )}
 
@@ -1437,47 +1593,7 @@ export const VideoReelScreen = () => {
         onClose={() => setShowStepsList(false)}
         steps={breakdownData?.steps || []}
         selectedSteps={selectedSteps}
-        onStepsSelect={(stepNumbers) => {
-          setSelectedSteps(stepNumbers)
-          
-          // If steps are selected, auto-configure loop for the selected range
-          if (stepNumbers.length > 0 && breakdownData?.steps) {
-            const sortedSteps = [...stepNumbers].sort((a, b) => a - b)
-            const firstStepNumber = sortedSteps[0]
-            const lastStepNumber = sortedSteps[sortedSteps.length - 1]
-            
-            // Find the actual step objects
-            const firstStep = breakdownData.steps.find((s: any) => s.step_number === firstStepNumber)
-            const lastStep = breakdownData.steps.find((s: any) => s.step_number === lastStepNumber)
-            
-            if (firstStep && lastStep) {
-              const parseTimestamp = (timestamp: string): number => {
-                const parts = timestamp.split(':')
-                if (parts.length === 2) {
-                  const mins = parseInt(parts[0])
-                  const secs = parseFloat(parts[1])
-                  return mins * 60 + secs
-                }
-                return parseFloat(timestamp)
-              }
-              
-              const startTime = firstStep.start_time ?? parseTimestamp(firstStep.start_timestamp)
-              const endTime = lastStep.end_time ?? parseTimestamp(lastStep.end_timestamp)
-              
-              
-              setLoopStartTime(startTime)
-              setLoopEndTime(endTime)
-              setShowTrimMode(true)
-              setIsLooping(true)
-              
-              // Seek to the start of the selected range
-              const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
-              if (currentVideoRef && startTime >= 0) {
-                seekToTimestamp(startTime, 0, { current: currentVideoRef })
-              }
-            }
-          }
-        }}
+        onStepsSelect={handleStepsSelect}
         onSelectStep={(step) => {
           // Single step tap - play that step and select it
           const startTime = step.start_time ?? 0
@@ -1495,7 +1611,7 @@ export const VideoReelScreen = () => {
           // Always seek to step start, regardless of current position
           const currentVideoRef = videoRefs.current[items[currentIndex]?.id]
           if (currentVideoRef && startTime >= 0) {
-            seekToTimestamp(startTime, 0, { current: currentVideoRef })
+            seekToTimestamp(startTime, 0, { current: currentVideoRef }, playbackSpeed)
           }
         }}
       />
@@ -1709,6 +1825,7 @@ export const VideoReelScreen = () => {
                 onPress={() => {
                   setShowAIReadyModal(false)
                   setShowAIRecordingOverlay(true)
+                  setShowRecordingOptionsModal(false)
                 }}
                 style={{
                   flex: 1,
@@ -1749,6 +1866,16 @@ export const VideoReelScreen = () => {
         <ActivityIndicator size="large" color={theme.colors.tint} />
       </Animated.View>
 
+      {/* Recording Options Modal */}
+      <RecordingOptionsModal
+        visible={showRecordingOptionsModal}
+        onClose={() => setShowRecordingOptionsModal(false)}
+        onSelectJustRecord={handleJustRecord}
+        onSelectWithAIFeedback={handleRecordWithAIFeedback}
+        aiFeedbackLoading={aiRecordLoading}
+        theme={theme}
+      />
+
       {/* Guest Signup Modal */}
       <GuestSignupModal
         visible={showGuestModal}
@@ -1783,7 +1910,7 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void> }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, onStepsSelect, handleRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any, playbackSpeed?: number) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void>; selectedSteps: number[]; onStepsSelect: (stepNumbers: number[]) => void; handleRecordButtonPress: () => void }) {
   const { bottom: safeAreaBottom } = useSafeAreaInsets()
   // Tab bar height matches DemoNavigator: safeAreaBottom + 48
   // iOS: safeAreaBottom is typically 34, so tab bar = 34 + 48 = 82px
@@ -1838,27 +1965,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     }
   }, [item.id])
 
-  // Update video rate when playbackSpeed changes to ensure timeline updates correctly
-  useEffect(() => {
-    if (videoRef.current && isActive && playbackSpeed) {
-      try {
-        // Ensure video rate is updated when speed changes
-        if (Platform.OS === 'web') {
-          // Web video element
-          if (videoRef.current && videoRef.current.setStatusAsync) {
-            videoRef.current.setStatusAsync({ rate: playbackSpeed, shouldCorrectPitch: true }).catch(() => {})
-          }
-        } else {
-          // Native video
-          if (videoRef.current && videoRef.current.setRateAsync) {
-            videoRef.current.setRateAsync(playbackSpeed, true).catch(() => {})
-          }
-        }
-      } catch (error) {
-        // Silently handle errors - rate prop should handle this anyway
-      }
-    }
-  }, [playbackSpeed, isActive])
+  // Note: Video rate is handled by the rate prop on the Video component
+  // No need for manual rate updates - react-native-video handles this automatically
+  // The rate prop change will trigger the video to update its playback speed
 
   // Reset drag state when video changes
   useEffect(() => {
@@ -1910,24 +2019,57 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
     
     // Handle looping logic with segment boundary awareness
     if (isLooping && loopEndTime > 0 && loopStartTime >= 0 && videoDuration > 0) {
-      const tolerance = 0.1 // 100ms tolerance for better detection
+      // Dynamic tolerance based on playback speed - faster speeds need larger tolerance
+      // to account for progress callback delays and potential overshoot
+      const baseTolerance = 0.15 // 150ms base tolerance
+      const speedMultiplier = Math.max(1, playbackSpeed) // At least 1x
+      const tolerance = baseTolerance * speedMultiplier
       
       // Case 1: We're past the segment end → loop back to start
-      if (newCurrentTime >= loopEndTime - tolerance) {
-        seekToTimestamp(loopStartTime, 0, videoRef)
+      // Check both: approaching end (within tolerance) and overshoot (past end)
+      if (newCurrentTime >= loopEndTime - tolerance || newCurrentTime > loopEndTime) {
+        // Immediately seek back to start to prevent video from continuing past end
+        seekToTimestamp(loopStartTime, 0, videoRef, playbackSpeed)
+        return // Exit early to prevent multiple seeks
       }
       // Case 2: We're before the segment start → seek forward to start
-      else if (newCurrentTime < loopStartTime - tolerance) {
-        seekToTimestamp(loopStartTime, 0, videoRef)
+      // Special handling when loopStartTime is 0: only seek if significantly before 0
+      // (to avoid getting stuck in seek loop due to floating point precision issues)
+      else if (loopStartTime === 0) {
+        // Only seek if we're significantly negative (more than just rounding error)
+        // This prevents infinite seek loops when video reports -0.001 or similar
+        if (newCurrentTime < -0.05) {
+          seekToTimestamp(loopStartTime, 0, videoRef, playbackSpeed)
+          return // Exit early to prevent multiple seeks
+        }
+      } else if (newCurrentTime < loopStartTime - tolerance) {
+        // For non-zero start times, use normal tolerance check
+        seekToTimestamp(loopStartTime, 0, videoRef, playbackSpeed)
+        return // Exit early to prevent multiple seeks
       }
       // Case 3: We're within the segment → continue playing normally
     }
-  }, [isSeeking, isLooping, loopStartTime, loopEndTime, videoDuration, onVideoProgress, seekToTimestamp])
+  }, [isSeeking, isLooping, loopStartTime, loopEndTime, videoDuration, onVideoProgress, seekToTimestamp, playbackSpeed])
 
   // Callback to notify when dragging starts/stops (used by TrimModeTimeline)
   const handleDragStateChange = useCallback((isDragging: boolean) => {
     isDraggingRef.current = isDragging
   }, [])
+
+  // Handle video end event - safety net for looping with speed changes
+  // This catches edge cases where progress callbacks might miss the end time
+  // Note: onEnd fires when video reaches actual end, but we check loopEndTime to be safe
+  const handleVideoEnd = useCallback(() => {
+    // Only handle end if we're in looping mode with a trimmed section
+    // This is a safety net - the progress handler should catch this first
+    if (isLooping && loopEndTime > 0 && loopStartTime >= 0 && videoDuration > 0) {
+      // Check if we're past the loop end time (safety check)
+      // If currentTime is past loopEndTime, seek back to start
+      if (currentTime >= loopEndTime) {
+        seekToTimestamp(loopStartTime, 0, videoRef, playbackSpeed)
+      }
+    }
+  }, [isLooping, loopStartTime, loopEndTime, videoDuration, currentTime, seekToTimestamp, playbackSpeed])
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
@@ -1955,6 +2097,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           volume={shouldDuckVideoAudio ? duckingLevel : 1.0}
           onLoad={onVideoLoad}
           onProgress={onVideoProgressWithLoop}
+          onEnd={handleVideoEnd}
         />
       </View>
       
@@ -1997,7 +2140,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       )}
 
       {/* Trim Mode Chip - shown when trim mode is enabled */}
-      {practiceOn && showTrimMode && (
+      {/* {practiceOn && showTrimMode && (
         <View style={{ position: 'absolute', top: 96, alignSelf: 'center', zIndex: 10 }}>
           <BlurView
             intensity={30}
@@ -2016,11 +2159,11 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
               fontWeight: '600',
               letterSpacing: 0.3,
             }}>
-              Trim & Loop Mode On
+              Loop Mode On
             </Text>
           </BlurView>
         </View>
-      )}
+      )} */}
 
       {/* Loop Mode Chip - shown when loop mode is enabled */}
       
@@ -2041,12 +2184,12 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
       {/* Floating L and R indicators - shown when practice mode is on */}
       {practiceOn && (
         <>
-          {/* Left indicator - shows R when mirrored, L when not mirrored */}
+          {/* Left indicator - shows L when mirrored, R when not mirrored */}
           <View
             style={{
               position: 'absolute',
-              left: 42,
-              top: SCREEN_HEIGHT * 0.25, // Position above the middle of the screen
+              left: 22,
+              top: SCREEN_HEIGHT * 0.6, // Position above the middle of the screen
               zIndex: 1, // Behind controls but above video
               pointerEvents: 'none',
               
@@ -2064,17 +2207,17 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 letterSpacing: 2,
               }}
             >
-              {isMirrored ? 'R' : 'L'}
+              {isMirrored ? 'L' : 'R'}
             </Text>
             
           </View>
 
-          {/* Right indicator - shows L when mirrored, R when not mirrored */}
+          {/* Right indicator - shows R when mirrored, L when not mirrored */}
           <View
             style={{
               position: 'absolute',
-              right: 42,
-              top: SCREEN_HEIGHT * 0.25, // Position above the middle of the screen
+              right: 22,
+              top: SCREEN_HEIGHT * 0.6, // Position above the middle of the screen
               zIndex: 0, // Behind controls but above video
               pointerEvents: 'none',
             }}
@@ -2090,7 +2233,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 letterSpacing: 2,
               }}
             >
-              {isMirrored ? 'L' : 'R'}
+              {isMirrored ? 'R' : 'L'}
             </Text>
           </View>
         </>
@@ -2116,21 +2259,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           onStepsPress={onBreakdown as any}
           loadingSteps={loadingBreakdown}
           hasBreakdownData={Boolean(breakdownData)}
-          onAIRecordPress={async () => {
-            if (handleGuestRestriction()) return
-            if (aiRecordLoading) return // Prevent multiple clicks during loading
-            
-            // If we already have poses, show ready modal
-            if (extractedPoses && extractedPoses.length > 0) {
-              setShowAIReadyModal(true)
-              return
-            }
-            
-            // Start pose extraction
-            await handleAIRecordPress()
-          }}
-          aiRecordLoading={aiRecordLoading}
           onRecordPress={onRecordPress}
+          onRhythmDrillPress={handleRhythmDrillPress}
+          rhythmDrillLoading={rhythmDrillLoading}
           theme={theme}
         />
       )}
@@ -2176,81 +2307,70 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
         </View>
       )}
 
-      {/* Unified bottom buttons - 2 buttons in non-practice mode, 3 buttons in practice mode */}
+      {/* Unified bottom buttons - 2 buttons in non-practice mode (Rhythm Drill + Learn), 2 buttons in practice mode (Select Steps + AI Record) */}
       <View style={{ position: 'absolute', left: 12, right: 12, bottom: bottomButtonsOffset, flexDirection: 'row', gap: practiceOn ? 8 : 12, zIndex: 100 }}>
-        {/* Rhythm Drill button */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={handleRhythmDrillPress}
-          disabled={rhythmDrillLoading}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: practiceOn ? 10 : 14,
-            borderRadius: 12,
-            backgroundColor: 'rgba(76, 76, 76, 0.25)',
-            flexDirection: 'row',
-            gap: practiceOn ? 6 : 8,
-            opacity: rhythmDrillLoading ? 0.8 : 1,
-          }}
-        >
-          <MaterialIcons name="music-note" size={practiceOn ? 16 : 20} color='#FFFFFF' />
+        {/* Rhythm Drill button - only shown in non-practice mode */}
+        {!practiceOn && (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={handleRhythmDrillPress}
+            disabled={rhythmDrillLoading}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 14,
+              borderRadius: 12,
+              backgroundColor: 'rgba(76, 76, 76, 0.25)',
+              flexDirection: 'row',
+              gap: 8,
+              opacity: rhythmDrillLoading ? 0.8 : 1,
+            }}
+          >
+            <MaterialIcons name="music-note" size={20} color='#FFFFFF' />
 
-          {rhythmDrillLoading ? (
-            <>
-              <ActivityIndicator size="small" color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
-                Setting Up
+            {rhythmDrillLoading ? (
+              <>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                  Setting Up
+                </Text>
+              </>
+            ) : (
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                Rhythm Drill
               </Text>
-            </>
-          ) : (
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
-              Rhythm Drill
-            </Text>
-          )}
-        </TouchableOpacity>
+            )}
+          </TouchableOpacity>
+        )}
 
-        {/* Select Steps button - only shown in practice mode, positioned in the middle */}
+        {/* Speed button - only shown in practice mode */}
         {practiceOn && (
           <TouchableOpacity
             activeOpacity={0.9}
-            onPress={onBreakdown}
-            disabled={loadingBreakdown}
+            onPress={onToggleSpeedModal}
             style={{
               flex: 1,
               alignItems: 'center',
               justifyContent: 'center',
               paddingVertical: 10,
               borderRadius: 12,
-              backgroundColor: theme.colors.tint,
+              backgroundColor: playbackSpeed !== 1.0 ? theme.colors.tint : 'rgba(76, 76, 76, 0.25)',
               flexDirection: 'row',
               gap: 6,
-              opacity: loadingBreakdown ? 0.8 : 1,
             }}
           >
-            {loadingBreakdown ? (
-              <>
-                <ActivityIndicator size="small" color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
-                  Loading...
-                </Text>
-              </>
-            ) : (
-              <>
-                <MaterialIcons name="format-list-numbered" size={16} color='#FFFFFF' />
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
-                  Select Steps
-                </Text>
-              </>
-            )}
+            <MaterialIcons name="timer" size={16} color='#FFFFFF' />
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+              {playbackSpeed}x
+            </Text>
           </TouchableOpacity>
         )}
 
-        {/* AI Record button - tint color in non-practice mode, black in practice mode */}
+        {/* Record/Learn button - different behavior in practice vs non-practice mode */}
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={handleAIRecordButtonPress}
+          onPress={practiceOn ? onRecordPress : handleAIRecordButtonPress}
           disabled={aiRecordLoading}
           style={{
             flex: 1,
@@ -2305,17 +2425,78 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 color={practiceOn ? '#E1002D' : '#FFFFFF'} 
               />
               <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: practiceOn ? 12 : 14 }}>
-                {!practiceOn?"Learn":"AI Record" }
+                {!practiceOn ? "Learn" : "Record"}
               </Text>
             </>
           )}
         </TouchableOpacity>
       </View>
 
+      {/* Step Selector or Select Steps Button - shown when practice mode is on */}
+      {practiceOn && (
+        <View style={{ 
+          position: 'absolute', 
+          left: 12, 
+          right: 12, 
+          bottom: bottomButtonsOffset - 60, // Position above the bottom buttons
+          zIndex: 100,
+        }}>
+          {/* Show Horizontal Step Selector when breakdown data exists */}
+          {breakdownData?.steps && breakdownData.steps.length > 0 ? (
+            <HorizontalStepSelector
+              steps={breakdownData.steps}
+              selectedSteps={selectedSteps}
+              onStepsSelect={onStepsSelect}
+              theme={theme}
+            />
+          ) : (
+            /* Show Select Steps button when breakdown data is not available */
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={onBreakdown}
+              disabled={loadingBreakdown}
+              style={{
+                width: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 12,
+                borderRadius: 12,
+                backgroundColor: theme.colors.tint,
+                flexDirection: 'row',
+                gap: 6,
+                opacity: loadingBreakdown ? 0.8 : 1,
+              }}
+            >
+              {loadingBreakdown ? (
+                <>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                    Loading...
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <MaterialIcons name="format-list-numbered" size={18} color='#FFFFFF' />
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                    Select Steps
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Bottom-left info raised a bit above CTAs - hidden in practice mode */}
       {!practiceOn && (
-        <View style={{ position: 'absolute', left: 12, right: 84, bottom: bottomUserInfoOffset }}>
+        <View style={{ 
+          position: 'absolute', 
+          left: 12, 
+          right: 84, 
+          bottom: bottomUserInfoOffset,
+          zIndex: 10,
+          elevation: Platform.OS === 'android' ? 10 : 0,
+        }}>
           {/* Live counter chip - moved from Learn button */}
           {fromScreen !== 'LearnDanceFromVideos' && (
             <View style={{ marginBottom: 8 }}>

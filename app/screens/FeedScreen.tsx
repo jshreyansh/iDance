@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { View, ActivityIndicator, Animated, useWindowDimensions, Platform, Text, ViewToken, RefreshControl } from 'react-native'
 import { FeedCard } from '@/components/FeedCard'
 import { FeedHeader } from '@/components/FeedHeader'
-import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
+import { LearnFromFavVideos } from '@/components/LearnFromFavVideos'
+import { LibraryCategoriesCarousel } from '@/components/LibraryCategoriesCarousel'
 import { useAppTheme } from '@/theme/context'
 import { Screen } from '@/components/Screen'
 import { useFeedPagination } from '@/hooks/useFeedPagination'
@@ -166,7 +167,12 @@ export const FeedScreen = () => {
               isVisible={visibleVideoIds.has(item._id)}
             />
           )}
-          ListHeaderComponent={<LearnDanceFromVideos />}
+          ListHeaderComponent={
+            <View>
+              <LibraryCategoriesCarousel />
+              <LearnFromFavVideos />
+            </View>
+          }
           ListFooterComponent={renderFooter}
           ListEmptyComponent={renderEmptyState}
           contentContainerStyle={{ 

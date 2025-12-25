@@ -26,6 +26,7 @@ import { ActivitiesScreen } from '@/screens/ActivitiesScreen'
 import { DanceLibraryScreen } from '@/screens/DanceLibraryScreen'
 import { DanceStyleDetailScreen } from '@/screens/DanceStyleDetailScreen'
 import { MyPlanScreen } from '@/screens/MyPlanScreen'
+import { DanceLibraryProScreen } from '@/screens/DanceLibraryProScreen'
 import { useAuth } from "@/context/AuthContext"
 import { DesktopNavigationProvider, useDesktopNavigation } from "@/context/DesktopNavigationContext"
 import { useGuestAuth } from '@/hooks/useGuestAuth'
@@ -442,7 +443,7 @@ function DemoNavigatorContent() {
       >
         <Tab.Screen
           name="Home"
-          component={VideoReelScreen}
+          component={FeedScreen}
           options={{
             tabBarLabel: 'Home',
             tabBarIcon: ({ focused }) => (
@@ -451,20 +452,19 @@ function DemoNavigatorContent() {
           }}
         />
 
-        {/* Explore Tab - Commented Out */}
-        {/* <Tab.Screen
+        <Tab.Screen
           name="DanceLibrary"
-          component={DanceLibraryScreen}
+          component={DanceLibraryProScreen}
           listeners={() => ({
             tabPress: handleGuestNavigation,
           })}
           options={{
-            tabBarLabel: 'Explore',
+            tabBarLabel: 'Library',
             tabBarIcon: ({ focused }) => (
-              <MaterialIcons name="public" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+              <MaterialIcons name="library-music" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
-        /> */}
+        />
 
         {/* Center Upload Button */}
         <Tab.Screen
