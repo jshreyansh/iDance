@@ -1,4 +1,4 @@
-import { TextStyle, ViewStyle, ImageStyle, Platform, useWindowDimensions, TouchableOpacity, Image } from "react-native"
+import { TextStyle, ViewStyle, ImageStyle, Platform, useWindowDimensions, TouchableOpacity, Image, Linking } from "react-native"
 import { useState, useRef, useEffect } from "react"
 import { BottomTabScreenProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { CompositeScreenProps } from "@react-navigation/native"
@@ -47,6 +47,7 @@ export type DemoTabParamList = {
   Record: undefined
   DanceLibrary: undefined
   Upload: undefined
+  Classes: undefined
   MyPlan: undefined
 }
 
@@ -61,6 +62,7 @@ export type DemoTabScreenProps<T extends keyof DemoTabParamList> = CompositeScre
 >
 
 const Tab = createBottomTabNavigator<DemoTabParamList>()
+const CLASSES_EXPLORE_URL = "https://dance-studio-os.azurewebsites.net/explore"
 
 // Wrapper components for desktop navigation
 const HomeWrapper = () => <FeedScreen />
@@ -488,7 +490,7 @@ function DemoNavigatorContent() {
           }}
         />
 
-        <Tab.Screen
+        {/* <Tab.Screen
           name="MyPlan"
           component={MyPlanScreen}
           listeners={() => ({
@@ -498,6 +500,25 @@ function DemoNavigatorContent() {
             tabBarLabel: 'Premium',
             tabBarIcon: ({ focused }) => (
               <MaterialIcons name={focused ? "workspace-premium" : "workspace-premium"} color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
+            ),
+          }}
+        /> */}
+
+        <Tab.Screen
+          name="Classes"
+          component={View}
+          listeners={() => ({
+            tabPress: (e) => {
+              e.preventDefault()
+              Linking.openURL(CLASSES_EXPLORE_URL).catch((error) => {
+                console.warn("Failed to open classes URL:", error)
+              })
+            },
+          })}
+          options={{
+            tabBarLabel: 'Classes',
+            tabBarIcon: ({ focused }) => (
+              <MaterialIcons name="school" color={focused ? colors.palette.neutral900 : colors.tintInactive} size={20} />
             ),
           }}
         />

@@ -61,6 +61,14 @@ export const LearnDanceFromVideos: React.FC = () => {
     "Almost Ready..."
   ]
 
+  const getErrorMessageFromResponse = (errorData: any): string => {
+    if (!errorData) return "We couldn't analyze this video"
+    if (typeof errorData.detail === 'string' && errorData.detail.trim()) return errorData.detail
+    if (typeof errorData.message === 'string' && errorData.message.trim()) return errorData.message
+    if (typeof errorData.error_message === 'string' && errorData.error_message.trim()) return errorData.error_message
+    return "We couldn't analyze this video"
+  }
+
   // URL validation regex
   const validateVideoUrl = (url: string): boolean => {
     const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/
@@ -363,8 +371,18 @@ export const LearnDanceFromVideos: React.FC = () => {
         target_difficulty: selectedDifficulty,
         create_session_only: isYouTubeOrInstagram // NEW: Set to true for YouTube/Instagram URLs
       })
-      
-      if (response.data.success) {
+
+      const responseData = response.data || {}
+      const hasSessionId = typeof responseData.session_id === 'string' && responseData.session_id.trim().length > 0
+      const hasPlayableVideoUrl = typeof responseData.playable_video_url === 'string' && responseData.playable_video_url.trim().length > 0
+
+      // Defensive validation for create_session_only flow:
+      // do not navigate unless both session_id and playable_video_url are present.
+      const isValidSessionOnlyResponse = isYouTubeOrInstagram
+        ? response.status === 200 && hasSessionId && hasPlayableVideoUrl
+        : response.status === 200 && !!responseData.success
+
+      if (isValidSessionOnlyResponse) {
         // Track link upload success (only for URL mode)
         if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
           Analytics.linkUploadSuccess(videoUrlToAnalyze)
@@ -379,38 +397,48 @@ export const LearnDanceFromVideos: React.FC = () => {
           if (isYouTubeOrInstagram) {
             // NEW: For YouTube/Instagram - navigate with sessionId for new architecture
             ;(navigation as any).navigate('VideoReel', {
-              sessionId: response.data.session_id, // NEW: Pass sessionId instead of breakdownData
+              sessionId: responseData.session_id, // NEW: Pass sessionId instead of breakdownData
               enablePracticeMode: true,
-              analyzedVideoUrl: response.data.playable_video_url,
+              analyzedVideoUrl: responseData.playable_video_url,
               fromScreen: 'LearnDanceFromVideos'
             })
           } else {
             // OLD: For file uploads - navigate with breakdown data (backward compatibility)
             ;(navigation as any).navigate('VideoReel', {
-              breakdownData: response.data,
+              breakdownData: responseData,
               enablePracticeMode: true,
-              analyzedVideoUrl: response.data.playable_video_url,
+              analyzedVideoUrl: responseData.playable_video_url,
               fromScreen: 'LearnDanceFromVideos'
             })
           }
         }, 800)
       } else {
         // Track link upload failure (only for URL mode)
+        const parsedResponseError = getErrorMessageFromResponse(responseData)
+        const invalidResponseError = isYouTubeOrInstagram && parsedResponseError === "We couldn't analyze this video"
+          ? "Service is temporarily unavailable. Please try again."
+          : parsedResponseError
+
         if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
-          Analytics.linkUploadFailed(response.data.error_message || "We couldn't analyze this video", videoUrlToAnalyze)
+          Analytics.linkUploadFailed(invalidResponseError, videoUrlToAnalyze)
         }
 
-        setErrorMessage(response.data.error_message || "We couldn't analyze this video")
+        setErrorMessage(invalidResponseError)
         setShowErrorModal(true)
       }
     } catch (error: any) {
       console.error("Dance breakdown error:", error)
-      
-      let errorMsg = "We couldn't analyze this video"
-      if (error.response?.data?.message) {
-        errorMsg = error.response.data.message
-      } else if (error.message) {
-        errorMsg = error.message
+
+      const statusCode = error?.response?.status
+      const responseErrorMessage = getErrorMessageFromResponse(error?.response?.data)
+
+      let errorMsg = responseErrorMessage
+      if (!errorMsg || errorMsg === "We couldn't analyze this video") {
+        if (statusCode === 503) {
+          errorMsg = "Service is temporarily unavailable. Please try again."
+        } else if (error.message) {
+          errorMsg = error.message
+        }
       }
 
       // Track link upload failure (only for URL mode)
