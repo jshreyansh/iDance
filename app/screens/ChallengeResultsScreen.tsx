@@ -44,6 +44,11 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
   const [videoError, setVideoError] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const videoRef = useRef<any>(null)
+  const analysisStatus = analysisResult?.status
+  const isPendingAnalysis = analysisStatus === 'queued' || analysisStatus === 'processing'
+  const isFailedAnalysis = analysisStatus === 'failed'
+  const hasFinalAnalysis = !!analysisResult && !isPendingAnalysis && !isFailedAnalysis && typeof analysisResult.score === 'number'
+  const canShare = hasFinalAnalysis
 
   const handleClose = () => {
     onClose()
@@ -52,6 +57,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
   }
 
   const handleShare = () => {
+    if (!canShare) return
     onShare()
   }
 
@@ -185,6 +191,18 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                   </Text>
                 </View>
               )}
+
+              {analysisResult && !hasFinalAnalysis && (
+                <View style={[styles.noResultsCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                  <ActivityIndicator size="large" color={isFailedAnalysis ? theme.colors.error : theme.colors.tint} />
+                  <Text style={[styles.noResultsTitle, { color: theme.colors.text }]}>
+                    {isFailedAnalysis ? 'Analysis failed' : analysisResult.pendingMessage || 'Processing in background'}
+                  </Text>
+                  <Text style={[styles.noResultsText, { color: theme.colors.textDim }]}>
+                    {analysisResult.error || 'Your submission is saved. You can leave this screen and check back shortly.'}
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* Panel 3: Scores & Data */}
@@ -195,7 +213,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
               
               <ScrollView style={styles.dataScrollView} showsVerticalScrollIndicator={false}>
                 {/* Overall Score */}
-                {analysisResult && (
+                {hasFinalAnalysis && (
                   <View style={[styles.scoreCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
                     <LinearGradient
                       colors={['rgba(244, 63, 94, 0.1)', 'rgba(244, 63, 94, 0.05)', 'transparent']}
@@ -224,7 +242,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                 )}
 
                 {/* Performance Metrics */}
-                {analysisResult && (
+                {hasFinalAnalysis && (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                       Performance Breakdown
@@ -259,7 +277,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                 )}
 
                 {/* Feedback */}
-                {analysisResult && analysisResult.feedback && (
+                {hasFinalAnalysis && analysisResult.feedback && (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                       Feedback
@@ -278,7 +296,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                 )}
 
                 {/* Badges */}
-                {analysisResult && analysisResult.badges && (
+                {hasFinalAnalysis && analysisResult.badges && (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                       Badges Earned
@@ -296,7 +314,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                 )}
 
                 {/* Stats Summary */}
-                {analysisResult && (
+                {hasFinalAnalysis && (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                       Session Summary
@@ -340,6 +358,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
                 text="Share Results"
                 onPress={handleShare}
                 style={[styles.actionButton, { backgroundColor: theme.colors.tint }]}
+                disabled={!canShare}
               />
               <Button
                 text="New Challenge"
@@ -525,8 +544,22 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
             </View>
           )}
 
+          {analysisResult && !hasFinalAnalysis && (
+            <View style={styles.section}>
+              <View style={[styles.noResultsCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
+                <ActivityIndicator size="large" color={isFailedAnalysis ? theme.colors.error : theme.colors.tint} />
+                <Text style={[styles.noResultsTitle, { color: theme.colors.text }]}>
+                  {isFailedAnalysis ? 'Analysis failed' : analysisResult.pendingMessage || 'Processing in background'}
+                </Text>
+                <Text style={[styles.noResultsText, { color: theme.colors.textDim }]}>
+                  {analysisResult.error || 'Your submission is saved. You can leave this screen and check back shortly.'}
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* Overall Score */}
-          {analysisResult && (
+          {hasFinalAnalysis && (
             <View style={styles.section}>
               <View style={[styles.scoreCard, { backgroundColor: theme.colors.palette.neutral200 }]}>
                 <LinearGradient
@@ -557,7 +590,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
           )}
 
           {/* Performance Metrics */}
-          {analysisResult && (
+          {hasFinalAnalysis && (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Performance Breakdown
@@ -592,7 +625,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
           )}
 
           {/* Feedback */}
-          {analysisResult && analysisResult.feedback && (
+          {hasFinalAnalysis && analysisResult.feedback && (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Feedback
@@ -611,7 +644,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
           )}
 
           {/* Badges */}
-          {analysisResult && analysisResult.badges && (
+          {hasFinalAnalysis && analysisResult.badges && (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Badges Earned
@@ -629,7 +662,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
           )}
 
           {/* Stats Summary */}
-          {analysisResult && (
+          {hasFinalAnalysis && (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
                 Session Summary
@@ -671,6 +704,7 @@ export const ChallengeResultsScreen: React.FC<ChallengeResultsProps> = ({
               text="Share Results"
               onPress={handleShare}
               style={[styles.actionButton, { backgroundColor: theme.colors.tint }]}
+              disabled={!canShare}
             />
             <Button
               text="New Challenge"

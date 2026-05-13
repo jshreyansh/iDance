@@ -15,6 +15,7 @@ import { detectPoseFromFrame } from '@/services/nativePoseDetection'
 import { extractPosesFromNativeVideo } from '@/utils/nativeVideoPoseExtraction'
 import { PoseLandmarks } from '@/services/poseDetection'
 import { Analytics } from '@/services/analytics'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 
 // CRITICAL: Static imports for worklet transformation
 // Vision Camera v4 uses react-native-worklets-core for worklet bridges
@@ -420,6 +421,16 @@ export function AIRecordingOverlay({
     setupCamera()
   }, [visible])
 
+  const resetAISession = useCallback(() => {
+    aiSessionIdRef.current += 1
+    setAiSessionVersion(prev => prev + 1)
+    scoreHistoryRef.current = []
+    setOnDeviceScore(0)
+    setOnDeviceFeedback(null)
+    setShowGreatFeedback(false)
+    greatFeedbackAnim.setValue(0)
+  }, [greatFeedbackAnim])
+
   // Initialize AI/Feedback service when overlay becomes visible
   useEffect(() => {
     if (!visible || !aiEnabled) {
@@ -498,8 +509,6 @@ export function AIRecordingOverlay({
           smoothingFactor: 0.3,
           minConfidence: 0.5,
           targetFPS: 30,
-          segmentStart: practiceMode?.isActive ? practiceMode.segmentStart : undefined,
-          segmentEnd: practiceMode?.isActive ? practiceMode.segmentEnd : undefined,
         })
 
         console.log('✅ Real-time feedback service initialized with poses')
@@ -691,34 +700,6 @@ export function AIRecordingOverlay({
     }
   }, [visible, ensureCountdownSound])
 
-  const startCountdown = useCallback(() => {
-    // Clear any existing countdown timer
-    if (countdownTimer.current) {
-      clearInterval(countdownTimer.current)
-      countdownTimer.current = null
-    }
-    
-    setCountdownNumber(5)
-    playCountdownBeat()
-    
-    countdownTimer.current = setInterval(() => {
-      setCountdownNumber(prev => {
-        if (prev >= 8) {
-          // Countdown finished, start recording
-          if (countdownTimer.current) {
-            clearInterval(countdownTimer.current)
-            countdownTimer.current = null
-          }
-          startRecording()
-          return 8
-        }
-        const nextValue = prev + 1
-        playCountdownBeat()
-        return nextValue
-      })
-    }, 1000) // 1000ms per count
-  }, [playCountdownBeat, startRecording])
-  
   // Frame processor callback (JS side)
   const handlePoseDetected = useCallback((pose: any, timestamp: number) => {
     if (aiEnabled && feedbackInitialized) {
@@ -954,17 +935,14 @@ export function AIRecordingOverlay({
             handlePoseDetectedWorklet(pose, timestamp)
           }
           // If no pose detected, log occasionally to help debug (first few frames)
-          // @ts-ignore - accessing module-level variable in worklet for debug
-          if (!global._poseDetectionLogCount) {
-            // @ts-ignore
-            global._poseDetectionLogCount = 0
+          const workletGlobal = globalThis as typeof globalThis & { _poseDetectionLogCount?: number }
+          if (!workletGlobal._poseDetectionLogCount) {
+            workletGlobal._poseDetectionLogCount = 0
           }
-          // @ts-ignore
-          global._poseDetectionLogCount++
+          workletGlobal._poseDetectionLogCount++
           // Log first 5 frames to help debug
-          // @ts-ignore
-          if (global._poseDetectionLogCount <= 5 && !pose) {
-            logPoseNotDetectedWorklet(global._poseDetectionLogCount)
+          if (workletGlobal._poseDetectionLogCount <= 5 && !pose) {
+            logPoseNotDetectedWorklet(workletGlobal._poseDetectionLogCount)
           }
         } catch (poseError) {
           // Extract error message as string for serialization through worklet bridge
@@ -1128,6 +1106,34 @@ export function AIRecordingOverlay({
       onClose()
     }
   }, [cameraReady, practiceMode, recordingStartTime, onClose, isRecordingActive, aiEnabled, feedbackInitialized])
+
+  const startCountdown = useCallback(() => {
+    // Clear any existing countdown timer
+    if (countdownTimer.current) {
+      clearInterval(countdownTimer.current)
+      countdownTimer.current = null
+    }
+
+    setCountdownNumber(5)
+    playCountdownBeat()
+
+    countdownTimer.current = setInterval(() => {
+      setCountdownNumber(prev => {
+        if (prev >= 8) {
+          // Countdown finished, start recording
+          if (countdownTimer.current) {
+            clearInterval(countdownTimer.current)
+            countdownTimer.current = null
+          }
+          startRecording()
+          return 8
+        }
+        const nextValue = prev + 1
+        playCountdownBeat()
+        return nextValue
+      })
+    }, 1000) // 1000ms per count
+  }, [playCountdownBeat, startRecording])
   
   // Stop recording
   const stopRecording = useCallback(async () => {
@@ -1169,16 +1175,6 @@ export function AIRecordingOverlay({
     }
   }, [recordingTime, isRecordingActive, practiceMode, stopRecording])
   
-  const resetAISession = useCallback(() => {
-    aiSessionIdRef.current += 1
-    setAiSessionVersion(prev => prev + 1)
-    scoreHistoryRef.current = []
-    setOnDeviceScore(0)
-    setOnDeviceFeedback(null)
-    setShowGreatFeedback(false)
-    greatFeedbackAnim.setValue(0)
-  }, [greatFeedbackAnim])
-
   // Handle save
   const handleSave = useCallback(() => {
     if (recordedVideo && onSave) {
@@ -1385,7 +1381,7 @@ export function AIRecordingOverlay({
                       ref={cameraRef}
                       video={true}
                       audio={false}
-                      frameProcessor={Platform.OS !== 'web' && aiEnabled && feedbackInitialized ? frameProcessor : undefined}
+                      frameProcessor={aiEnabled && feedbackInitialized ? frameProcessor : undefined}
                       onInitialized={() => {
                         // Only set ready if we're still in side-by-side mode and not switching
                         if (viewMode === 'side-by-side' && !isSwitchingViewMode) {
@@ -1620,7 +1616,7 @@ export function AIRecordingOverlay({
               ref={cameraRef}
               video={true}
               audio={false}
-                  frameProcessor={Platform.OS !== 'web' && aiEnabled && feedbackInitialized ? frameProcessor : undefined}
+                  frameProcessor={aiEnabled && feedbackInitialized ? frameProcessor : undefined}
               onInitialized={() => {
                 // Only set ready if we're still in PIP mode and not switching
                 if (viewMode === 'pip' && !isSwitchingViewMode) {
@@ -1685,7 +1681,7 @@ export function AIRecordingOverlay({
                   ref={cameraRef}
                   video={true}
                   audio={false}
-                  frameProcessor={Platform.OS !== 'web' && aiEnabled && feedbackInitialized ? frameProcessor : undefined}
+                  frameProcessor={aiEnabled && feedbackInitialized ? frameProcessor : undefined}
                   onInitialized={() => {
                     // Only set ready if we're still in reverse PIP mode and not switching
                     if (viewMode === 'pip-reverse' && !isSwitchingViewMode) {
@@ -3275,7 +3271,18 @@ function ReviewDrawer({
         300000, // 5 minutes timeout
         userVideoOnly,
         referenceVideoOnly,
-        scoreOverlay
+        scoreOverlay,
+        {
+          onStatusChange: (job) => {
+            setExportProgress((current) => Math.max(current, 60 + Math.round(getAsyncJobProgress(job.status) * 0.3)))
+            setExportStep(getAsyncJobStatusText(job.status, {
+              queued: 'Queued for stitch processing...',
+              processing: 'Stitching videos in background...',
+              completed: 'Stitch complete',
+              failed: 'Stitch failed',
+            }))
+          },
+        },
       )
       
       setExportProgress(90)

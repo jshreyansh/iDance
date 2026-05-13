@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import {
   View,
   TouchableOpacity,
@@ -11,17 +11,102 @@ import {
 } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { useAppTheme } from '@/theme/context'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { TextField } from '@/components/TextField'
 import { Button } from '@/components/Button'
 import { MaterialIcons, FontAwesome } from '@expo/vector-icons'
 import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
+import { getUserSessions } from '@/infra/api/endpoints/feed.api'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from './DanceBreakdownErrorModal'
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { GuestSignupModal } from './GuestSignupModal'
 import { Analytics } from '@/services/analytics'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
+import { delay } from '@/utils/delay'
+import { clearPendingLinkImport, getPendingLinkImport, savePendingLinkImport } from '@/utils/pendingAsyncFlows'
+
+const IMPORT_RECOVERY_INTERVAL_MS = 5_000
+const IMPORT_RECOVERY_TIMEOUT_MS = 45_000
+const PENDING_IMPORT_STALE_MS = 30 * 60 * 1000
+
+const normalizeComparableVideoUrl = (value: string) => {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+
+  try {
+    const url = new URL(trimmed)
+    const hostname = url.hostname.replace(/^www\./, '').toLowerCase()
+    const pathname = url.pathname.replace(/\/+$/, '').toLowerCase()
+
+    if (hostname === 'youtu.be') {
+      return `youtube:${pathname.replace(/^\/+/, '')}`
+    }
+
+    if (hostname.includes('youtube.com')) {
+      const videoId = url.searchParams.get('v')
+      if (videoId) return `youtube:${videoId}`
+
+      const shortsMatch = pathname.match(/\/shorts\/([^/]+)/)
+      if (shortsMatch?.[1]) return `youtube:${shortsMatch[1]}`
+    }
+
+    if (hostname.includes('instagram.com')) {
+      return `instagram:${pathname}`
+    }
+
+    return `${hostname}${pathname}`
+  } catch {
+    return trimmed.toLowerCase()
+  }
+}
+
+const extractSessionId = (session: any) => {
+  const sessionId = session?._id || session?.id || session?.sessionId
+  return typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim() : null
+}
+
+const extractSessionSourceUrl = (session: any) => {
+  const sourceUrl =
+    session?.metadata?.original_url ||
+    session?.metadata?.originalUrl ||
+    session?.metadata?.video_url ||
+    session?.metadata?.videoUrl ||
+    session?.video_url ||
+    session?.videoUrl
+  return typeof sourceUrl === 'string' && sourceUrl.trim() ? sourceUrl.trim() : null
+}
+
+const extractSessionPlayableVideoUrl = (session: any) => {
+  const playableUrl =
+    session?.playable_video_url ||
+    session?.playableVideoUrl ||
+    session?.processed_video_url ||
+    session?.processedVideoURL ||
+    session?.processedVideoUrl ||
+    session?.metadata?.playableUrl ||
+    session?.metadata?.playable_url
+
+  return typeof playableUrl === 'string' && playableUrl.trim() ? playableUrl.trim() : null
+}
+
+const findImportedSessionByUrl = (sessions: any[], sourceUrl: string) => {
+  const normalizedSourceUrl = normalizeComparableVideoUrl(sourceUrl)
+  if (!normalizedSourceUrl) return null
+
+  const sortedSessions = [...sessions].sort((a, b) => {
+    const aTime = new Date(a?.createdAt || a?.created_at || 0).getTime()
+    const bTime = new Date(b?.createdAt || b?.created_at || 0).getTime()
+    return bTime - aTime
+  })
+
+  return sortedSessions.find((session) => {
+    const candidateUrl = extractSessionSourceUrl(session)
+    if (!candidateUrl) return false
+    return normalizeComparableVideoUrl(candidateUrl) === normalizedSourceUrl
+  }) ?? null
+}
 
 export const LearnDanceFromVideos: React.FC = () => {
   const { theme } = useAppTheme()
@@ -41,6 +126,7 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [showGuestModal, setShowGuestModal] = useState(false)
@@ -49,6 +135,50 @@ export const LearnDanceFromVideos: React.FC = () => {
   const [showUrlModal, setShowUrlModal] = useState(false)
   const [modalPlatform, setModalPlatform] = useState<'instagram' | 'youtube'>('youtube')
   const [modalUrl, setModalUrl] = useState('')
+
+  const navigateToImportedSession = useCallback((sessionId: string, playableVideoUrl: string) => {
+    ;(navigation as any).navigate('VideoReel', {
+      sessionId,
+      enablePracticeMode: true,
+      analyzedVideoUrl: playableVideoUrl,
+      fromScreen: 'LearnDanceFromVideos',
+    })
+  }, [navigation])
+
+  const recoverImportedSession = useCallback(async (
+    token: string,
+    sourceUrl: string,
+    options?: {
+      maxWaitMs?: number
+      onProgress?: (message: string) => void
+    },
+  ) => {
+    const deadline = Date.now() + (options?.maxWaitMs ?? IMPORT_RECOVERY_TIMEOUT_MS)
+
+    while (Date.now() <= deadline) {
+      const response = await getUserSessions(token)
+      const sessions = Array.isArray(response.data) ? response.data : []
+      const matchedSession = findImportedSessionByUrl(sessions, sourceUrl)
+      const sessionId = extractSessionId(matchedSession)
+      const playableVideoUrl = extractSessionPlayableVideoUrl(matchedSession)
+
+      if (sessionId && playableVideoUrl) {
+        return {
+          sessionId,
+          playableVideoUrl,
+        }
+      }
+
+      if (Date.now() + IMPORT_RECOVERY_INTERVAL_MS > deadline) {
+        break
+      }
+
+      options?.onProgress?.('Import still processing. Checking for your new session...')
+      await delay(IMPORT_RECOVERY_INTERVAL_MS)
+    }
+
+    return null
+  }, [])
 
   // Analysis loading messages
   const analysisMessages = [
@@ -68,6 +198,69 @@ export const LearnDanceFromVideos: React.FC = () => {
     if (typeof errorData.error_message === 'string' && errorData.error_message.trim()) return errorData.error_message
     return "We couldn't analyze this video"
   }
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true
+
+      const restorePendingImport = async () => {
+        const pendingImport = getPendingLinkImport()
+        if (!pendingImport) return
+
+        if (Date.now() - pendingImport.updatedAt > PENDING_IMPORT_STALE_MS) {
+          clearPendingLinkImport()
+          return
+        }
+
+        const token = await getToken()
+        if (!token) return
+
+        try {
+          setLoading(true)
+          setScreenLoading(true)
+          setAnalysisProgress((current) => Math.max(current, 25))
+          setJobStatusText('Checking whether your imported video is ready...')
+
+          const recoveredSession = await recoverImportedSession(token, pendingImport.sourceUrl, {
+            maxWaitMs: 12_000,
+            onProgress: (message) => {
+              if (!isActive) return
+              setAnalysisProgress((current) => Math.max(current, 40))
+              setJobStatusText(message)
+            },
+          })
+
+          if (!isActive || !recoveredSession) {
+            return
+          }
+
+          clearPendingLinkImport()
+          setAnalysisProgress(100)
+          setJobStatusText('Import ready')
+          navigateToImportedSession(recoveredSession.sessionId, recoveredSession.playableVideoUrl)
+        } catch (error) {
+          // best-effort recovery; the user can continue normally if this check fails
+        } finally {
+          if (!isActive) return
+
+          setTimeout(() => {
+            if (!isActive) return
+            setLoading(false)
+            setScreenLoading(false)
+            setAnalysisProgress(0)
+            setAnalysisMessageIndex(0)
+            setJobStatusText('')
+          }, 400)
+        }
+      }
+
+      void restorePendingImport()
+
+      return () => {
+        isActive = false
+      }
+    }, [navigateToImportedSession, recoverImportedSession]),
+  )
 
   // URL validation regex
   const validateVideoUrl = (url: string): boolean => {
@@ -316,6 +509,8 @@ export const LearnDanceFromVideos: React.FC = () => {
     let videoUrlToAnalyze = ''
     let progressInterval: NodeJS.Timeout | null = null
     let messageInterval: NodeJS.Timeout | null = null
+    let isSessionImportFlow = false
+    let authToken: string | null = null
     
     // Determine which video URL to use
     if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
@@ -342,6 +537,7 @@ export const LearnDanceFromVideos: React.FC = () => {
     
     setLoading(true)
     setScreenLoading(true)
+    setJobStatusText('')
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
@@ -355,8 +551,8 @@ export const LearnDanceFromVideos: React.FC = () => {
     }
 
     try {
-      const token = await getToken()
-      if (!token) {
+      authToken = await getToken()
+      if (!authToken) {
         Alert.alert("Error", "Please log in to use this feature")
         setLoading(false)
         return
@@ -364,12 +560,29 @@ export const LearnDanceFromVideos: React.FC = () => {
       
       // Check if this is a YouTube/Instagram URL to determine API parameters
       const isYouTubeOrInstagram = uploadMode === 'youtube' || uploadMode === 'instagram'
+      isSessionImportFlow = isYouTubeOrInstagram
+
+      if (isYouTubeOrInstagram) {
+        savePendingLinkImport({
+          sourceUrl: videoUrlToAnalyze,
+          platform: uploadMode,
+          difficulty: selectedDifficulty,
+        })
+        setJobStatusText('Importing video and creating session...')
+        setAnalysisProgress((current) => Math.max(current, 15))
+      }
       
-      const response = await getDanceBreakdown(token, {
+      const response = await getDanceBreakdown(authToken, {
         video_url: videoUrlToAnalyze,
         mode: isYouTubeOrInstagram ? "auto" : "manual",
         target_difficulty: selectedDifficulty,
         create_session_only: isYouTubeOrInstagram // NEW: Set to true for YouTube/Instagram URLs
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
+        requestTimeoutMs: isYouTubeOrInstagram ? 90_000 : 30_000,
       })
 
       const responseData = response.data || {}
@@ -383,6 +596,8 @@ export const LearnDanceFromVideos: React.FC = () => {
         : response.status === 200 && !!responseData.success
 
       if (isValidSessionOnlyResponse) {
+        clearPendingLinkImport()
+
         // Track link upload success (only for URL mode)
         if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
           Analytics.linkUploadSuccess(videoUrlToAnalyze)
@@ -395,13 +610,7 @@ export const LearnDanceFromVideos: React.FC = () => {
         setTimeout(() => {
           // Navigate to VideoReelScreen with appropriate parameters based on URL type
           if (isYouTubeOrInstagram) {
-            // NEW: For YouTube/Instagram - navigate with sessionId for new architecture
-            ;(navigation as any).navigate('VideoReel', {
-              sessionId: responseData.session_id, // NEW: Pass sessionId instead of breakdownData
-              enablePracticeMode: true,
-              analyzedVideoUrl: responseData.playable_video_url,
-              fromScreen: 'LearnDanceFromVideos'
-            })
+            navigateToImportedSession(responseData.session_id, responseData.playable_video_url)
           } else {
             // OLD: For file uploads - navigate with breakdown data (backward compatibility)
             ;(navigation as any).navigate('VideoReel', {
@@ -418,6 +627,10 @@ export const LearnDanceFromVideos: React.FC = () => {
         const invalidResponseError = isYouTubeOrInstagram && parsedResponseError === "We couldn't analyze this video"
           ? "Service is temporarily unavailable. Please try again."
           : parsedResponseError
+
+        if (isYouTubeOrInstagram) {
+          clearPendingLinkImport()
+        }
 
         if (uploadMode === 'url' || uploadMode === 'instagram' || uploadMode === 'youtube') {
           Analytics.linkUploadFailed(invalidResponseError, videoUrlToAnalyze)
@@ -436,9 +649,42 @@ export const LearnDanceFromVideos: React.FC = () => {
       if (!errorMsg || errorMsg === "We couldn't analyze this video") {
         if (statusCode === 503) {
           errorMsg = "Service is temporarily unavailable. Please try again."
+        } else if (isSessionImportFlow && error?.code === 'ECONNABORTED') {
+          setAnalysisProgress((current) => Math.max(current, 35))
+          setJobStatusText('Import still processing. Checking for your new session...')
+
+          if (authToken) {
+            try {
+              const recoveredSession = await recoverImportedSession(authToken, videoUrlToAnalyze, {
+                onProgress: (message) => {
+                  setAnalysisProgress((current) => Math.max(current, 45))
+                  setJobStatusText(message)
+                },
+              })
+
+              if (recoveredSession) {
+                clearPendingLinkImport()
+                Analytics.linkUploadSuccess(videoUrlToAnalyze)
+                setAnalysisProgress(100)
+
+                setTimeout(() => {
+                  navigateToImportedSession(recoveredSession.sessionId, recoveredSession.playableVideoUrl)
+                }, 800)
+                return
+              }
+            } catch (recoveryError) {
+              console.error('Import recovery check failed:', recoveryError)
+            }
+          }
+
+          errorMsg = "Import is still processing in the background. You can leave this screen and come back shortly to resume."
         } else if (error.message) {
           errorMsg = error.message
         }
+      }
+
+      if (isSessionImportFlow && error?.code !== 'ECONNABORTED') {
+        clearPendingLinkImport()
       }
 
       // Track link upload failure (only for URL mode)
@@ -458,6 +704,7 @@ export const LearnDanceFromVideos: React.FC = () => {
         setScreenLoading(false)
         setAnalysisProgress(0)
         setAnalysisMessageIndex(0)
+        setJobStatusText('')
       }, 1000)
     }
   }
@@ -481,7 +728,7 @@ export const LearnDanceFromVideos: React.FC = () => {
           <View style={[styles.screenLoadingContent, { backgroundColor: theme.colors.background }]}>
             <ActivityIndicator size="large" color={theme.colors.tint} />
             <Text style={[styles.screenLoadingTitle, { color: theme.colors.text }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             {/* Progress Bar */}
@@ -746,7 +993,7 @@ export const LearnDanceFromVideos: React.FC = () => {
             {/* Instructions Section */}
             <View style={[styles.instructionsContainer, { 
               borderColor: theme.colors.tint,
-              backgroundColor: theme.dark 
+              backgroundColor: theme.isDark
                 ? 'rgba(255, 255, 255, 0.05)' 
                 : 'rgba(0, 0, 0, 0.03)',
             }]}>

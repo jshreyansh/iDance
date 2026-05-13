@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from './VideoPlayer.native'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -101,6 +102,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   const [analysisMessages] = useState([
     "Analyzing dance moves...",
     "Breaking down choreography...",
@@ -202,12 +204,18 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
 
   // Handle dance breakdown
   const handleBreakdown = async () => {
+    let progressInterval: NodeJS.Timeout | null = null
+    let messageInterval: NodeJS.Timeout | null = null
+
     try {
       setBreakdownLoading(true)
       setScreenLoading(true)
+      setJobStatusText('')
       
       // Start progress simulation
-      const { progressInterval, messageInterval } = simulateAnalysisProgress()
+      const intervals = simulateAnalysisProgress()
+      progressInterval = intervals.progressInterval
+      messageInterval = intervals.messageInterval
       
       const token = await getToken()
       if (!token) {
@@ -219,12 +227,13 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
         video_url: challenge.demoVideoURL,
         target_difficulty: 'beginner',
         mode: 'manual'
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
 
-      // Clear intervals
-      clearInterval(progressInterval)
-      clearInterval(messageInterval)
-      
       if (response.data.success) {
         setAnalysisProgress(100)
         setAnalysisMessageIndex(analysisMessages.length - 1)
@@ -233,6 +242,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
         setTimeout(() => {
           setScreenLoading(false)
           setBreakdownLoading(false)
+          setJobStatusText('')
           
           // Navigate to VideoReelScreen with breakdown data and practice mode enabled
           ;(navigation as any).navigate('VideoReel', { 
@@ -258,6 +268,10 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
       }
       
       Alert.alert('Analysis Failed', errorMessage)
+      setJobStatusText('')
+    } finally {
+      if (progressInterval) clearInterval(progressInterval)
+      if (messageInterval) clearInterval(messageInterval)
     }
   }
 
@@ -594,7 +608,7 @@ export const ChallengeCard: React.FC<ChallengeCardProps> = ({ challenge, onPress
               marginBottom: 24,
               lineHeight: 20,
             }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             <View style={[styles.analysisProgressContainer, { 

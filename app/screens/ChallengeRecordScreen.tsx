@@ -8,14 +8,17 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { Video, ResizeMode } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
 import { Button } from '@/components/Button'
-import { api } from '@/infra/api/api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
+import { AsyncJobTimeoutError } from '@/infra/api/asyncJobs'
+import { ChallengeSubmissionResponse, challengeAPI, isChallengeAnalysisPending } from '@/infra/api/endpoints/challenge.api'
 import { VideoDimensions } from '@/utils/videoHelpers'
 import { VideoPlayer } from '@/components/VideoPlayer.native'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
+import { buildChallengeAnalysisResult, mergeChallengeSubmissionAnalysis } from '@/utils/challengeSubmission'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -95,55 +98,7 @@ interface Challenge {
   }
 }
 
-interface Submission {
-  _id: string
-  userId: string
-  userProfile: {
-    displayName: string
-    avatarUrl: string | null
-    level: number
-  }
-  video: {
-    url: string
-    file_key: string
-    duration: number
-    size_mb: number
-  }
-  analysis: {
-    status: string
-    score: number
-    breakdown: {
-      balance: number
-      rhythm: number
-      smoothness: number
-      creativity: number
-    }
-    feedback: string
-    pose_data_url: string
-    confidence: number
-  }
-  metadata: {
-    caption: string
-    tags: string[]
-    location: string
-    isPublic: boolean
-    sharedToFeed: boolean
-    highlightText: string
-  }
-  submittedAt: string
-  likes: any[]
-  comments: any[]
-  shares: number
-}
-
-interface SubmissionsResponse {
-  challengeId: string
-  challengeTitle: string
-  submissions: Submission[]
-  total: number
-  page: number
-  limit: number
-}
+type Submission = ChallengeSubmissionResponse
 
 type ChallengeRecordRouteProp = RouteProp<{
   ChallengeRecord: { challenge?: Challenge }
@@ -217,6 +172,7 @@ export const ChallengeRecordScreen = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
 
   // Analysis loading messages
   const analysisMessages = [
@@ -278,6 +234,7 @@ export const ChallengeRecordScreen = () => {
     
     setBreakdownLoading(true)
     setScreenLoading(true)
+    setJobStatusText('')
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
@@ -294,6 +251,11 @@ export const ChallengeRecordScreen = () => {
         video_url: challengeData.demoVideoURL,
         mode: "manual",
         target_difficulty: "beginner"
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
       
       if (response.data.success) {
@@ -315,6 +277,7 @@ export const ChallengeRecordScreen = () => {
       }
     } catch (error: any) {
       console.error("Dance breakdown error:", error)
+      setJobStatusText('')
       Alert.alert(
         "Analysis Failed", 
         error.response?.data?.message || error.message || "Failed to analyze the video"
@@ -329,6 +292,7 @@ export const ChallengeRecordScreen = () => {
         setScreenLoading(false)
         setAnalysisProgress(0)
         setAnalysisMessageIndex(0)
+        setJobStatusText('')
       }, 1000)
     }
   }
@@ -356,22 +320,8 @@ export const ChallengeRecordScreen = () => {
         throw new Error('No authentication token found')
       }
 
-      console.log('🔍 Fetching submissions for challenge:', challengeData._id)
-      console.log('🔍 Using API base URL:', api.defaults.baseURL)
-      
-      const response = await api.get(`/api/challenges/${challengeData._id}/public-submissions`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-
-      console.log('✅ Submissions response:', response.data)
-
-      if (response.status === 200 && response.data) {
-        setSubmissions(response.data.submissions || [])
-      } else {
-        throw new Error('Failed to fetch submissions')
-      }
+      const response = await challengeAPI.getPublicSubmissions(token, challengeData._id)
+      setSubmissions(response.submissions || [])
     } catch (error: any) {
       console.error('❌ Error fetching submissions:', error)
       console.error('❌ Error details:', {
@@ -401,23 +351,12 @@ export const ChallengeRecordScreen = () => {
 
       const fileSizeMB = selectedVideo.size / (1024 * 1024)
       const fileExtension = selectedVideo.name.split('.').pop() || 'mp4'
-      
-      const response = await api.post('/api/s3/upload/challenge-video', {
-        challenge_id: challengeData._id,
+
+      return await challengeAPI.getChallengeUploadUrl(token, challengeData._id, {
         file_extension: fileExtension,
         content_type: selectedVideo.type,
-        file_size_mb: fileSizeMB
-      }, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        file_size_mb: fileSizeMB,
       })
-
-      if (response.status === 200 && response.data) {
-        return response.data
-      } else {
-        throw new Error(response.data?.message || 'Failed to get upload URL')
-      }
     } catch (error) {
       console.error('Get upload URL error:', error)
       throw error
@@ -458,8 +397,7 @@ export const ChallengeRecordScreen = () => {
         throw new Error('No authentication token found')
       }
 
-      console.log('Submitting challenge for analysis...')
-      const response = await api.post(`/api/challenges/${challengeData._id}/submit-unified`, {
+      return await challengeAPI.submitUnifiedChallenge(token, challengeData._id, {
         video_file: fileUrl,
         metadata: {
           caption: "My dance challenge attempt!",
@@ -469,20 +407,7 @@ export const ChallengeRecordScreen = () => {
           sharedToFeed: false,
           highlightText: "Check out my moves!"
         }
-      }, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        timeout: 300000, // 5 minutes timeout for analysis
-        maxContentLength: Infinity,
-        maxBodyLength: Infinity,
       })
-
-      if (response.status === 200 && response.data) {
-        return response.data
-      } else {
-        throw new Error(response.data?.message || 'Failed to submit challenge')
-      }
     } catch (error: any) {
       console.error('Submit challenge error:', error)
       
@@ -503,6 +428,61 @@ export const ChallengeRecordScreen = () => {
       }
       
       throw error
+    }
+  }
+
+  const syncChallengeAnalysis = async (token: string, submission: ChallengeSubmissionResponse) => {
+    const baseOptions = {
+      totalTime: selectedVideo?.duration || 120,
+      caloriesBurned: Math.floor(Math.random() * 200) + 50,
+    }
+
+    setAnalysisResult(buildChallengeAnalysisResult(submission, baseOptions))
+    setShowResults(true)
+
+    if (!isChallengeAnalysisPending(submission)) {
+      return
+    }
+
+    try {
+      const job = await challengeAPI.pollChallengeAnalysis(token, submission.analysis.analysisJobId!, {
+        onStatusChange: (jobState) => {
+          const mergedSubmission = mergeChallengeSubmissionAnalysis(submission, jobState)
+          setAnalysisResult(buildChallengeAnalysisResult(mergedSubmission, baseOptions))
+        },
+      })
+
+      let resolvedSubmission: ChallengeSubmissionResponse = mergeChallengeSubmissionAnalysis(submission, job)
+      const scoreMissing = typeof resolvedSubmission.analysis?.score !== 'number'
+
+      if (scoreMissing) {
+        const refreshed = await challengeAPI.getPublicSubmissions(token, challengeData._id)
+        setSubmissions(refreshed.submissions || [])
+
+        const matchingSubmission = refreshed.submissions.find((item) => item._id === submission._id)
+        if (matchingSubmission) {
+          resolvedSubmission = matchingSubmission
+        }
+      }
+
+      setAnalysisResult(buildChallengeAnalysisResult(resolvedSubmission, baseOptions))
+    } catch (error: any) {
+      if (error instanceof AsyncJobTimeoutError) {
+        const timedOutSubmission = mergeChallengeSubmissionAnalysis(submission, error.job)
+        setAnalysisResult(buildChallengeAnalysisResult(timedOutSubmission, baseOptions))
+        return
+      }
+
+      const failedSubmission = {
+        ...submission,
+        analysis: {
+          ...submission.analysis,
+          status: 'failed',
+          error: error.message || 'Failed to process submission analysis.',
+        },
+      } as ChallengeSubmissionResponse
+
+      setAnalysisResult(buildChallengeAnalysisResult(failedSubmission, baseOptions))
     }
   }
 
@@ -534,34 +514,15 @@ export const ChallengeRecordScreen = () => {
       setUploading(false)
       setAnalyzing(true)
 
-      // Step 3: Submit for analysis (this can take several minutes)
-      console.log('Step 3: Submitting for analysis...')
-      console.log('⚠️ Analysis may take 2-5 minutes. Please wait...')
-      
-      const analysisData = await submitChallengeForAnalysis(uploadData.file_url)
-      console.log('Analysis completed:', analysisData)
-
-      // Format the analysis result for display
-      const formattedResult = {
-        score: analysisData.analysis.score,
-        accuracy: analysisData.analysis.breakdown.balance + analysisData.analysis.breakdown.rhythm,
-        rhythm: analysisData.analysis.breakdown.rhythm,
-        technique: analysisData.analysis.breakdown.smoothness,
-        creativity: analysisData.analysis.breakdown.creativity,
-        feedback: analysisData.analysis.feedback.split('. ').filter((item: string) => item.trim()),
-        badges: ['Challenge Completed', 'Analysis Done', 'Score Achieved'],
-        totalTime: selectedVideo.duration || 120,
-        caloriesBurned: Math.floor(Math.random() * 200) + 50,
-        breakdown: analysisData.analysis.breakdown,
-        confidence: analysisData.analysis.confidence,
-        submissionId: analysisData._id
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        throw new Error('No authentication token found')
       }
-      
-      setAnalysisResult(formattedResult)
+
+      const submission = await submitChallengeForAnalysis(uploadData.file_url)
       setAnalyzing(false)
-      
-      // Show results screen instead of alert
-      setShowResults(true)
+
+      await syncChallengeAnalysis(token, submission)
       
     } catch (error: any) {
       console.error('Upload/Analysis error:', error)
@@ -679,20 +640,24 @@ export const ChallengeRecordScreen = () => {
   }
 
   // Render submission card
-  const renderSubmissionCard = ({ item }: { item: Submission }) => (
-    <View style={[styles.submissionCard, { 
+  const renderSubmissionCard = ({ item }: { item: Submission }) => {
+    const submissionPending = item.analysis?.status === 'queued' || item.analysis?.status === 'processing'
+    const submissionVideoUrl = item.video?.url || ''
+
+    return (
+    <View style={[styles.submissionCard, {
       backgroundColor: theme.colors.palette.neutral200,
       width: isDesktop ? '31%' : '48%',
     }]}>
       <TouchableOpacity 
         style={styles.submissionVideoContainer}
-        onPress={() => handleVideoPreview(item.video.url, `${item.userProfile.displayName}'s Submission`)}
+        onPress={() => handleVideoPreview(submissionVideoUrl, `${item.userProfile.displayName}'s Submission`)}
       >
-        {item.video.url && (item.video.url.includes('.mp4') || item.video.url.includes('.mov') || item.video.url.includes('.webm')) ? (
+        {submissionVideoUrl && (submissionVideoUrl.includes('.mp4') || submissionVideoUrl.includes('.mov') || submissionVideoUrl.includes('.webm')) ? (
           <>
         <Video
               ref={previewVideoRef}
-          source={{ uri: item.video.url }}
+          source={{ uri: submissionVideoUrl }}
           style={styles.submissionVideo}
           resizeMode={ResizeMode.COVER}
           shouldPlay={false}
@@ -728,33 +693,40 @@ export const ChallengeRecordScreen = () => {
             {item.userProfile.displayName}
           </Text>
           <Text style={[styles.submissionScore, { color: theme.colors.tint }]}>
-            {item.analysis.score}/100
+            {submissionPending ? getAsyncJobStatusText(item.analysis.status as any) : `${item.analysis?.score ?? '--'}/100`}
           </Text>
         </View>
         
-        <View style={styles.submissionStats}>
-          <View style={styles.submissionStat}>
-            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Balance</Text>
-            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
-              {item.analysis.breakdown.balance}%
-            </Text>
+        {submissionPending ? (
+          <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim, marginTop: 8 }]}>
+            Analysis is running in the background.
+          </Text>
+        ) : (
+          <View style={styles.submissionStats}>
+            <View style={styles.submissionStat}>
+              <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Balance</Text>
+              <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+                {item.analysis?.breakdown?.balance ?? '--'}%
+              </Text>
+            </View>
+            <View style={styles.submissionStat}>
+              <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Rhythm</Text>
+              <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+                {item.analysis?.breakdown?.rhythm ?? '--'}%
+              </Text>
+            </View>
+            <View style={styles.submissionStat}>
+              <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Smooth</Text>
+              <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
+                {item.analysis?.breakdown?.smoothness ?? '--'}%
+              </Text>
+            </View>
           </View>
-          <View style={styles.submissionStat}>
-            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Rhythm</Text>
-            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
-              {item.analysis.breakdown.rhythm}%
-            </Text>
-          </View>
-          <View style={styles.submissionStat}>
-            <Text style={[styles.submissionStatLabel, { color: theme.colors.textDim }]}>Smooth</Text>
-            <Text style={[styles.submissionStatValue, { color: theme.colors.text }]}>
-              {item.analysis.breakdown.smoothness}%
-            </Text>
-          </View>
-        </View>
+        )}
       </View>
     </View>
   )
+  }
 
   // Render challenge details and upload section
   const renderChallengeDetailsAndUpload = () => {
@@ -1550,7 +1522,7 @@ export const ChallengeRecordScreen = () => {
               marginTop: 16,
               textAlign: 'center',
             }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             {/* Progress Bar */}

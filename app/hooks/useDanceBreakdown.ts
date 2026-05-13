@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native'
 import { getDanceBreakdown } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 
 // Analysis messages for progress simulation
 const analysisMessages = [
@@ -23,6 +24,7 @@ export const useDanceBreakdown = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
@@ -79,6 +81,11 @@ export const useDanceBreakdown = () => {
         video_url: videoUrl,
         target_difficulty: 'beginner',
         mode: 'manual'
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
 
       // Clear intervals
@@ -93,6 +100,7 @@ export const useDanceBreakdown = () => {
         setTimeout(() => {
           setScreenLoading(false)
           setBreakdownLoading(false)
+          setJobStatusText('')
           
           // Navigate to VideoReelScreen with breakdown data and practice mode enabled
           ;(navigation as any).navigate('VideoReel', { 
@@ -119,12 +127,14 @@ export const useDanceBreakdown = () => {
       
       setErrorMessage(errorMsg)
       setShowErrorModal(true)
+      setJobStatusText('')
     }
   }
 
   const closeErrorModal = () => {
     setShowErrorModal(false)
     setErrorMessage('')
+    setJobStatusText('')
   }
 
   return {
@@ -133,6 +143,7 @@ export const useDanceBreakdown = () => {
     analysisProgress,
     analysisMessageIndex,
     analysisMessages,
+    jobStatusText,
     showErrorModal,
     errorMessage,
     handleBreakdown,

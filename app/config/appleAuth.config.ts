@@ -23,7 +23,7 @@ export interface AppleAuthConfig {
  */
 export const getAppleAuthConfig = (): AppleAuthConfig => {
   const isDevelopment = __DEV__
-  const isProduction = Config.API_URL.includes('movesai.club')
+  const isProduction = Config.API_URL.includes('api.centraiq.ai')
 
   if (isProduction) {
     // Production configuration

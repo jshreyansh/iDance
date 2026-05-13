@@ -24,6 +24,7 @@ import { Button } from '@/components/Button'
 import { getAnonymousDanceBreakdown, getDanceBreakdown, getAnonymousS3UploadUrl, getS3UploadUrl, uploadVideoToS3 } from '@/infra/api/endpoints/auth.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 import { useNavigation } from '@react-navigation/native'
 import { colors } from '@/theme/colors'
 
@@ -58,6 +59,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   
   // Modal state for URL input
   const [showUrlModal, setShowUrlModal] = useState(false)
@@ -382,6 +384,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
     
     setLoading(true)
     setScreenLoading(true)
+    setJobStatusText('')
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
@@ -395,6 +398,11 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
         video_url: videoUrlToAnalyze,
         mode: "manual",
         target_difficulty: selectedDifficulty
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
       console.log('📡 Anonymous API response:', response)
       
@@ -446,6 +454,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
         setScreenLoading(false)
         setAnalysisProgress(0)
         setAnalysisMessageIndex(0)
+        setJobStatusText('')
       }, 1000)
     }
   }
@@ -463,7 +472,7 @@ export const LearnFromVideoSection: React.FC<LearnFromVideoSectionProps> = ({ st
           <View style={[themed($screenLoadingContent), { backgroundColor: theme.colors.background }]}>
             <ActivityIndicator size="large" color={theme.colors.tint} />
             <Text style={[themed($screenLoadingTitle), { color: theme.colors.text }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             <View style={themed($analysisProgressContainer)}>
@@ -1383,4 +1392,3 @@ const $modalSubmitText: ThemedStyle<TextStyle> = ({ colors }) => ({
   fontWeight: '600',
   color: colors.palette.neutral100,
 })
-

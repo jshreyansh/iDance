@@ -94,10 +94,7 @@ class RealtimeFeedbackService {
    */
   async initializeWithPoses(
     referencePoses: PoseLandmarks[],
-    config?: Partial<RealtimeFeedbackConfig> & {
-      segmentStart?: number
-      segmentEnd?: number
-    }
+    config?: Partial<RealtimeFeedbackConfig>
   ): Promise<void> {
     console.log('🚀 Initializing real-time feedback with pre-extracted poses...')
     
@@ -125,19 +122,9 @@ class RealtimeFeedbackService {
       console.warn('⚠️ Could not initialize pose detector, will use frame processor directly:', error)
     }
 
-    // Use provided reference poses
-    let posesToUse = referencePoses
-
-    // Adjust for practice mode if needed (segment subset)
-    if (config?.segmentStart !== undefined && config?.segmentEnd !== undefined) {
-      const frameRate = 30 // Assume 30fps
-      const startIndex = Math.floor(config.segmentStart * frameRate)
-      const endIndex = Math.floor(config.segmentEnd * frameRate)
-      posesToUse = referencePoses.slice(startIndex, endIndex)
-      console.log(`📐 Using segment: ${config.segmentStart}s-${config.segmentEnd}s (frames ${startIndex}-${endIndex})`)
-    }
-
-    this.referencePoses = posesToUse
+    // Reference poses passed here are expected to already match the
+    // desired practice segment, if any.
+    this.referencePoses = referencePoses
 
     console.log(`✅ Real-time feedback ready: ${this.referencePoses.length} reference poses loaded`)
   }

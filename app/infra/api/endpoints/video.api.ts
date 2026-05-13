@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { type AsyncJobResponse, resolveAsyncEndpoint } from '../asyncJobs'
 import { getToken } from '@/infra/storage/tokenStorage'
 
 export interface TempVideoUploadResponse {
@@ -115,11 +116,12 @@ export const stitchVideos = async (
   timeoutMs: number = 300000, // 5 minutes default
   userVideoOnly: boolean = false, // Export user video only
   referenceVideoOnly: boolean = false, // Export reference video only
-  scoreOverlay?: ScoreOverlayPayload
+  scoreOverlay?: ScoreOverlayPayload,
+  options?: {
+    onStatusChange?: (job: AsyncJobResponse<any>) => void
+    timeoutMs?: number
+  },
 ) => {
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
-  
   try {
     // Get authentication token
     const token = await getToken()
@@ -146,24 +148,23 @@ export const stitchVideos = async (
     console.log('📤 Stitch API request payload:', JSON.stringify(payload, null, 2))
     console.log('🔐 Authorization token present:', !!token)
     
-    const response = await api.post('/api/video/stitch', payload, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
+    const data = await resolveAsyncEndpoint<any>(() =>
+      api.post('/api/video/stitch', payload, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        timeout: 30000,
+      }),
+      {
+        onStatusChange: options?.onStatusChange,
+        timeoutMs: options?.timeoutMs ?? timeoutMs,
+        token,
       },
-      signal: controller.signal,
-    })
-    
-    clearTimeout(timeoutId)
-    
-    console.log('✅ Stitch API response:', response.data)
-    return response.data
+    )
+
+    console.log('✅ Stitch API response:', data)
+    return data
   } catch (error: any) {
-    clearTimeout(timeoutId)
-    
-    if (error.name === 'AbortError') {
-      throw new Error('Request timed out after 5 minutes')
-    }
-    
     throw error
   }
 }
@@ -405,4 +406,3 @@ export const getCachedPoses = async (
     throw error
   }
 }
-

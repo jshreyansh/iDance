@@ -21,11 +21,14 @@ import Slider from '@react-native-community/slider'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Icon } from '@/components/Icon'
 import { api } from '@/infra/api/api'
+import { AsyncJobTimeoutError } from '@/infra/api/asyncJobs'
+import { ChallengeSubmissionResponse, challengeAPI, isChallengeAnalysisPending } from '@/infra/api/endpoints/challenge.api'
 import * as tokenStorage from '@/infra/storage/tokenStorage'
 import { ChallengeResultsScreen } from './ChallengeResultsScreen'
 import { AnimatedLoadingScreen } from '@/components/AnimatedLoadingScreen'
 import { realtimeFeedbackService, FeedbackState } from '@/services/realtimeFeedback'
 import { NativeCamera } from '@/components/NativeCamera'
+import { buildChallengeAnalysisResult, mergeChallengeSubmissionAnalysis } from '@/utils/challengeSubmission'
 
 interface ChallengeRecordingScreenProps {
   navigation: any
@@ -666,23 +669,12 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
 
       const fileSizeMB = 10 // Approximate size for recorded video
       const fileExtension = 'webm'
-      
-      const response = await api.post('/api/s3/upload/challenge-video', {
-        challenge_id: challengeData._id,
+
+      return await challengeAPI.getChallengeUploadUrl(token, challengeData._id, {
         file_extension: fileExtension,
         content_type: 'video/webm',
-        file_size_mb: fileSizeMB
-      }, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        file_size_mb: fileSizeMB,
       })
-
-      if (response.status === 200 && response.data) {
-        return response.data
-      } else {
-        throw new Error(response.data?.message || 'Failed to get upload URL')
-      }
     } catch (error) {
       console.error('Get upload URL error:', error)
       throw error
@@ -719,8 +711,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
         throw new Error('No authentication token found')
       }
 
-      console.log('Submitting recorded challenge for analysis...')
-      const response = await api.post(`/api/challenges/${challengeData._id}/submit-unified`, {
+      return await challengeAPI.submitUnifiedChallenge(token, challengeData._id, {
         video_file: fileUrl,
         metadata: {
           caption: "My recorded dance challenge attempt!",
@@ -730,20 +721,7 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
           sharedToFeed: false,
           highlightText: "Check out my recorded moves!"
         }
-      }, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        timeout: 300000, // 5 minutes timeout for analysis
-        maxContentLength: Infinity,
-        maxBodyLength: Infinity,
       })
-
-      if (response.status === 200 && response.data) {
-        return response.data
-      } else {
-        throw new Error(response.data?.message || 'Failed to submit challenge')
-      }
     } catch (error: any) {
       console.error('Submit challenge error:', error)
       
@@ -763,6 +741,59 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       }
       
       throw error
+    }
+  }
+
+  const syncChallengeAnalysis = async (token: string, submission: ChallengeSubmissionResponse) => {
+    const baseOptions = {
+      totalTime: recordingTime,
+      caloriesBurned: Math.floor(recordingTime * 5),
+    }
+
+    setAnalysisResult(buildChallengeAnalysisResult(submission, baseOptions))
+    setShowResults(true)
+
+    if (!isChallengeAnalysisPending(submission)) {
+      return
+    }
+
+    try {
+      const job = await challengeAPI.pollChallengeAnalysis(token, submission.analysis.analysisJobId!, {
+        onStatusChange: (jobState) => {
+          const mergedSubmission = mergeChallengeSubmissionAnalysis(submission, jobState)
+          setAnalysisResult(buildChallengeAnalysisResult(mergedSubmission, baseOptions))
+        },
+      })
+
+      let resolvedSubmission: ChallengeSubmissionResponse = mergeChallengeSubmissionAnalysis(submission, job)
+      const scoreMissing = typeof resolvedSubmission.analysis?.score !== 'number'
+
+      if (scoreMissing) {
+        const refreshed = await challengeAPI.getPublicSubmissions(token, challengeData._id)
+        const matchingSubmission = refreshed.submissions.find((item) => item._id === submission._id)
+        if (matchingSubmission) {
+          resolvedSubmission = matchingSubmission
+        }
+      }
+
+      setAnalysisResult(buildChallengeAnalysisResult(resolvedSubmission, baseOptions))
+    } catch (error: any) {
+      if (error instanceof AsyncJobTimeoutError) {
+        const timedOutSubmission = mergeChallengeSubmissionAnalysis(submission, error.job)
+        setAnalysisResult(buildChallengeAnalysisResult(timedOutSubmission, baseOptions))
+        return
+      }
+
+      const failedSubmission = {
+        ...submission,
+        analysis: {
+          ...submission.analysis,
+          status: 'failed',
+          error: error.message || 'Failed to process submission analysis.',
+        },
+      } as ChallengeSubmissionResponse
+
+      setAnalysisResult(buildChallengeAnalysisResult(failedSubmission, baseOptions))
     }
   }
 
@@ -933,77 +964,17 @@ export const ChallengeRecordingScreen: React.FC<ChallengeRecordingScreenProps> =
       setUploadedVideoUrl(uploadData.file_url)
 
       setUploading(false)
+      setAnalyzing(true)
+
+      const token = await tokenStorage.getToken()
+      if (!token) {
+        throw new Error('No authentication token found')
+      }
+
+      const submission = await submitChallengeForAnalysis(uploadData.file_url)
       setAnalyzing(false)
 
-      // ============================================
-      // COMMENTED OUT: Backend scoring (using real-time scoring instead)
-      // ============================================
-      /*
-      // Step 3: Submit for analysis (this can take several minutes)
-      console.log('Step 3: Submitting recorded video for analysis...')
-      console.log('⚠️ Analysis may take 2-5 minutes. Please wait...')
-      
-      const analysisData = await submitChallengeForAnalysis(uploadData.file_url)
-      console.log('Analysis completed:', analysisData)
-
-      // Format the analysis result for display
-      const formattedResult = {
-        score: analysisData.analysis.score,
-        accuracy: analysisData.analysis.breakdown.balance + analysisData.analysis.breakdown.rhythm,
-        rhythm: analysisData.analysis.breakdown.rhythm,
-        technique: analysisData.analysis.breakdown.smoothness,
-        creativity: analysisData.analysis.breakdown.creativity,
-        feedback: analysisData.analysis.feedback.split('. ').filter((item: string) => item.trim()),
-        badges: ['Challenge Completed', 'Analysis Done', 'Score Achieved'],
-        totalTime: recordingTime,
-        caloriesBurned: Math.floor(Math.random() * 200) + 50,
-        breakdown: analysisData.analysis.breakdown,
-        confidence: analysisData.analysis.confidence,
-        submissionId: analysisData._id
-      }
-      */
-
-      // ============================================
-      // Use on-device real-time scoring results
-      // ============================================
-      const finalScore = onDeviceScore || 0
-      const frameCount = onDeviceFeedback?.frameCount || 0
-      
-      const formattedResult = {
-        score: Math.round(finalScore),
-        accuracy: Math.round(finalScore * 0.4), // Approximate breakdown
-        rhythm: Math.round(finalScore * 0.3),
-        technique: Math.round(finalScore * 0.2),
-        creativity: Math.round(finalScore * 0.1),
-        feedback: [
-          finalScore >= 90 ? 'Perfect performance! You matched the moves incredibly well!' :
-          finalScore >= 80 ? 'Great job! Your timing and movements were excellent.' :
-          finalScore >= 70 ? 'Good effort! Keep practicing to improve your score.' :
-          finalScore >= 60 ? 'Nice try! Focus on matching the timing more closely.' :
-          'Keep practicing! Watch the demo video and try to follow along more closely.',
-          frameCount > 0 ? `Analyzed ${frameCount} frames with on-device AI` : 'Completed dance challenge'
-        ].filter(item => item.trim()),
-        badges: [
-          'Challenge Completed',
-          finalScore >= 80 ? 'Great Performance' : 'Analysis Done',
-          'On-Device AI Scoring'
-        ],
-        totalTime: recordingTime,
-        caloriesBurned: Math.floor(recordingTime * 5), // Approximate
-        breakdown: {
-          balance: Math.round(finalScore * 0.4),
-          rhythm: Math.round(finalScore * 0.3),
-          smoothness: Math.round(finalScore * 0.2),
-          creativity: Math.round(finalScore * 0.1),
-        },
-        confidence: onDeviceFeedback?.confidence || 0.95,
-        submissionId: uploadData.file_key || 'on-device-realtime-score'
-      }
-      
-      setAnalysisResult(formattedResult)
-      
-      // Show results screen
-      setShowResults(true)
+      await syncChallengeAnalysis(token, submission)
       
     } catch (error: any) {
       console.error('Upload/Analysis error:', error)
@@ -2669,4 +2640,3 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 }) 
-

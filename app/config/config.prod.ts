@@ -6,7 +6,7 @@
  * https://reactnative.dev/docs/security#storing-sensitive-info
  */
 export default {
-  API_URL: "https://movesai.club",
+  API_URL: process.env.EXPO_PUBLIC_API_URL || "https://api.centraiq.ai",
   
   // Production Google OAuth configuration
   googleAuth: {

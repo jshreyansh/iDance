@@ -8,12 +8,18 @@ interface AnimatedLoadingScreenProps {
   visible: boolean
   isAnalyzing?: boolean
   uploadProgress?: string
+  titleOverride?: string
+  detailOverride?: string
+  noteOverride?: string
 }
 
 export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
   visible,
   isAnalyzing = false,
-  uploadProgress
+  uploadProgress,
+  titleOverride,
+  detailOverride,
+  noteOverride,
 }) => {
   const { theme } = useAppTheme()
   const [currentTextIndex, setCurrentTextIndex] = useState(0)
@@ -85,7 +91,7 @@ export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
         {/* Animated Text */}
         <Animated.View style={[styles.textContainer, { opacity: fadeAnim }]}>
           <Text style={[styles.loadingText, { color: theme.colors.text }]}>
-            {texts[currentTextIndex]}
+            {titleOverride || texts[currentTextIndex]}
           </Text>
         </Animated.View>
 
@@ -94,7 +100,7 @@ export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
           {isAnalyzing ? (
             <>
               <Text style={[styles.progressText, { color: theme.colors.textDim }]}>
-                Processing analysis (may take 2-5 minutes)
+                {detailOverride || 'Processing analysis in the background'}
               </Text>
               <View style={[styles.progressBadge, { backgroundColor: theme.colors.tint + '20' }]}>
                 <Text style={[styles.progressBadgeText, { color: theme.colors.tint }]}>
@@ -104,7 +110,7 @@ export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
             </>
           ) : (
             <Text style={[styles.progressText, { color: theme.colors.textDim }]}>
-              {uploadProgress || "Step 1/3: Getting upload URL"}
+              {detailOverride || uploadProgress || 'Step 1/3: Getting upload URL'}
             </Text>
           )}
         </View>
@@ -113,7 +119,7 @@ export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
         {isAnalyzing && (
           <View style={styles.noteContainer}>
             <Text style={[styles.noteText, { color: theme.colors.textDim }]}>
-              Please don't close the app while analysis is in progress
+              {noteOverride || "You can leave this screen and check back shortly"}
             </Text>
           </View>
         )}
@@ -131,7 +137,7 @@ export const AnimatedLoadingScreen: React.FC<AnimatedLoadingScreenProps> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    position: Platform.OS === 'web' ? 'fixed' : 'absolute',
+    position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
@@ -139,18 +145,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 9999,
-    width: Platform.OS === 'web' ? '100vw' : '100%',
-    height: Platform.OS === 'web' ? '100vh' : '100%',
+    width: '100%',
+    height: '100%',
     margin: 0,
     padding: 0,
-    ...(Platform.OS === 'web' && {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      width: '100vw',
-      height: '100vh',
-      zIndex: 9999,
-    }),
   },
   gradientBackground: {
     position: 'absolute',

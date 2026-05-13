@@ -1,4 +1,44 @@
 import { api } from '../api'
+import { type AsyncJobResponse, resolveAsyncEndpoint } from '../asyncJobs'
+
+type AsyncAwareResponse<T> = {
+  data: T
+  status: number
+}
+
+export interface DanceBreakdownPayload {
+  video_url: string
+  mode?: string
+  target_difficulty?: string
+  create_session_only?: boolean
+}
+
+export interface SessionBreakdownNotGeneratedDetail {
+  code: 'not_generated'
+  message: string
+  sessionId?: string
+}
+
+export const getSessionBreakdownNotGeneratedDetail = (
+  error: any,
+): SessionBreakdownNotGeneratedDetail | null => {
+  const detail = error?.response?.data?.detail
+  if (!detail || typeof detail !== 'object') {
+    return null
+  }
+
+  if (detail.code !== 'not_generated') {
+    return null
+  }
+
+  return {
+    code: 'not_generated',
+    message: typeof detail.message === 'string'
+      ? detail.message
+      : 'Breakdown has not been generated for this session yet.',
+    sessionId: typeof detail.sessionId === 'string' ? detail.sessionId : undefined,
+  }
+}
 
 export const loginUser = async (payload: { email: string; password: string; temporary_session_id?: string }) => {
   return api.post('/auth/login', payload)
@@ -86,20 +126,34 @@ export const getHeatmapData = async (token: string, days: number = 7) => {
 
 export const getDanceBreakdown = async (
   token: string,
-  payload: {
-    video_url: string;
-    mode?: string;
-    target_difficulty?: string;
-    create_session_only?: boolean; // NEW: Parameter for session-only mode
-  }
+  payload: DanceBreakdownPayload,
+  options?: {
+    onStatusChange?: (job: AsyncJobResponse<any>) => void
+    timeoutMs?: number
+    requestTimeoutMs?: number
+  },
 ) => {
-  return api.post('/api/ai/dance-breakdown', payload, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+  const requestTimeoutMs = options?.requestTimeoutMs ?? (payload.create_session_only ? 90_000 : 30_000)
+
+  const data = await resolveAsyncEndpoint<any>(() =>
+    api.post('/api/ai/dance-breakdown', payload, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: requestTimeoutMs,
+    }),
+    {
+      onStatusChange: options?.onStatusChange,
+      timeoutMs: options?.timeoutMs,
+      token,
     },
-    timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
-  })
+  )
+
+  return {
+    data,
+    status: 200,
+  } as AsyncAwareResponse<any>
 }
 
 // NEW: Session-based breakdown API (unified architecture)
@@ -109,7 +163,7 @@ export const getSessionBreakdown = async (token: string, sessionId: string) => {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
+    timeout: 30000,
   })
 }
 
@@ -156,19 +210,32 @@ export const getAnonymousDanceBreakdown = async (payload: {
   video_url: string;
   mode?: string;
   target_difficulty?: string
+}, options?: {
+  onStatusChange?: (job: AsyncJobResponse<any>) => void
+  timeoutMs?: number
 }) => {
   console.log('🔄 getAnonymousDanceBreakdown called with:', payload)
   console.log('🌐 API base URL:', api.defaults.baseURL)
   
   try {
-    const response = await api.post('/api/ai/anonymous-dance-breakdown', payload, {
-      headers: {
-        'Content-Type': 'application/json',
+    const data = await resolveAsyncEndpoint<any>(() =>
+      api.post('/api/ai/anonymous-dance-breakdown', payload, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        timeout: 30000,
+      }),
+      {
+        onStatusChange: options?.onStatusChange,
+        timeoutMs: options?.timeoutMs,
+        requiresAuth: false,
       },
-      timeout: 300000, // 5 minutes timeout specifically for dance breakdown API
-    })
-    console.log('✅ Anonymous API response received:', response)
-    return response
+    )
+    console.log('✅ Anonymous API response received:', data)
+    return {
+      data,
+      status: 200,
+    } as AsyncAwareResponse<any>
   } catch (error) {
     console.error('❌ Anonymous API error:', error)
     throw error

@@ -2,12 +2,7 @@
  * WebSocket Real-time Scoring Service
  * Connects to backend WebSocket for real-time pose similarity scoring
  */
-
-// Get API base URL from infra/api
-const IS_LIVE = true
-const LIVE_URL = 'https://movesai.club'
-const TEST_URL = 'http://127.0.0.1:8000'
-const API_BASE_URL = IS_LIVE ? LIVE_URL : TEST_URL
+import { getWebSocketBaseUrl } from '@/infra/api/baseUrl'
 
 export interface RealtimeScoringConfig {
   referenceVideoId: string
@@ -48,8 +43,7 @@ export class RealtimeScoringClient {
         this.config = config
         
         // Construct WebSocket URL from API base URL
-        const wsUrl = API_BASE_URL.replace('http://', 'ws://').replace('https://', 'wss://')
-        const websocketUrl = `${wsUrl}/ws/realtime-scoring`
+        const websocketUrl = `${getWebSocketBaseUrl()}/ws/realtime-scoring`
         
         console.log('🔌 Connecting to WebSocket:', websocketUrl)
         

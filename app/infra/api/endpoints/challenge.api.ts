@@ -1,5 +1,46 @@
 import { api } from '../api'
+import { AsyncJobResponse, AsyncJobStatus, pollAsyncJob } from '../asyncJobs'
 import { ChallengesResponse } from '@/types/challenge.types'
+
+export interface ChallengeAnalysisBreakdown {
+  balance?: number | null
+  rhythm?: number | null
+  smoothness?: number | null
+  creativity?: number | null
+}
+
+export interface ChallengeSubmissionAnalysis {
+  status: AsyncJobStatus
+  analysisJobId?: string | null
+  score?: number | null
+  breakdown?: ChallengeAnalysisBreakdown | null
+  feedback?: string | null
+  pose_data_url?: string | null
+  confidence?: number | null
+  error?: string | null
+}
+
+export interface ChallengeSubmissionResponse {
+  _id: string
+  analysis: ChallengeSubmissionAnalysis
+  metadata?: Record<string, any>
+  video?: Record<string, any>
+  [key: string]: any
+}
+
+export interface ChallengePublicSubmissionsResponse {
+  challengeId: string
+  challengeTitle: string
+  submissions: ChallengeSubmissionResponse[]
+  total: number
+  page: number
+  limit: number
+}
+
+export const isChallengeAnalysisPending = (submission?: ChallengeSubmissionResponse | null) => {
+  const status = submission?.analysis?.status
+  return !!submission?.analysis?.analysisJobId && (status === 'queued' || status === 'processing')
+}
 
 export const challengeAPI = {
   getChallenges: async (
@@ -62,4 +103,74 @@ export const challengeAPI = {
     })
     return response.data
   },
-} 
+
+  getChallengeUploadUrl: async (
+    token: string,
+    challengeId: string,
+    payload: {
+      file_extension: string
+      content_type: string
+      file_size_mb: number
+    },
+  ) => {
+    const response = await api.post('/api/s3/upload/challenge-video', {
+      challenge_id: challengeId,
+      ...payload,
+    }, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+
+    return response.data
+  },
+
+  submitUnifiedChallenge: async (
+    token: string,
+    challengeId: string,
+    payload: {
+      video_file: string
+      metadata: Record<string, any>
+    },
+  ) => {
+    const response = await api.post<ChallengeSubmissionResponse>(`/api/challenges/${challengeId}/submit-unified`, payload, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: 30000,
+      maxContentLength: Infinity,
+      maxBodyLength: Infinity,
+    })
+
+    return response.data
+  },
+
+  getPublicSubmissions: async (
+    token: string,
+    challengeId: string,
+  ) => {
+    const response = await api.get<ChallengePublicSubmissionsResponse>(`/api/challenges/${challengeId}/public-submissions`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+
+    return response.data
+  },
+
+  pollChallengeAnalysis: async (
+    token: string,
+    analysisJobId: string,
+    options?: {
+      onStatusChange?: (job: AsyncJobResponse<any>) => void
+      timeoutMs?: number
+    },
+  ) => {
+    return pollAsyncJob<any>(analysisJobId, {
+      token,
+      timeoutMs: options?.timeoutMs,
+      onStatusChange: options?.onStatusChange,
+    })
+  },
+}

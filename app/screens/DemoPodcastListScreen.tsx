@@ -33,6 +33,7 @@ import { useLearningPlaygroundScreenName } from '@/utils/platformNavigation'
 import { DanceBreakdownErrorModal } from '@/components/DanceBreakdownErrorModal'
 import { LearnDanceFromVideos } from '@/components/LearnDanceFromVideos'
 import { Analytics } from '@/services/analytics'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 const rnrImage1 = require("@assets/images/demo/rnr-image-1.png")
 const rnrImage2 = require("@assets/images/demo/rnr-image-2.png")
 const rnrImage3 = require("@assets/images/demo/rnr-image-3.png")
@@ -96,6 +97,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
   const [screenLoading, setScreenLoading] = useState(false) // Screen-level loading state
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
@@ -356,6 +358,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     
     setLoading(true)
     setScreenLoading(true)
+    setJobStatusText('')
     const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
@@ -377,6 +380,11 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         video_url: videoUrlToAnalyze,
         mode: "manual",
         target_difficulty: selectedDifficulty
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
       
       if (response.data.success) {
@@ -430,6 +438,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         setScreenLoading(false)
         setAnalysisProgress(0)
         setAnalysisMessageIndex(0)
+        setJobStatusText('')
       }, 1000)
     }
   }
@@ -499,9 +508,10 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
     let messageInterval: NodeJS.Timeout | null = null
     
     // Set loading states
-    setTrendyVideoLoading(video.id)
-    setScreenLoading(true)
-    const intervals = simulateAnalysisProgress()
+      setTrendyVideoLoading(video.id)
+      setScreenLoading(true)
+      setJobStatusText('')
+      const intervals = simulateAnalysisProgress()
     progressInterval = intervals.progressInterval
     messageInterval = intervals.messageInterval
     
@@ -519,6 +529,11 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         video_url: video.youtubeUrl,
         mode: "manual",
         target_difficulty: video.difficulty.toLowerCase()
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
       
       if (response.data.success) {
@@ -551,6 +566,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         setScreenLoading(false)
         setAnalysisProgress(0)
         setAnalysisMessageIndex(0)
+        setJobStatusText('')
       }, 1000)
     }
   }
@@ -599,7 +615,7 @@ export const DemoPodcastListScreen: FC<DemoTabScreenProps<"DemoPodcastList">> = 
         <View style={themed($screenLoadingOverlay)}>
           <View style={themed($screenLoadingContent)}>
             <ActivityIndicator size="large" color={themed({ colors: { tint: '' } }).colors.tint} />
-            <Text text={analysisMessages[analysisMessageIndex]} style={themed($screenLoadingTitle)} />
+            <Text text={jobStatusText || analysisMessages[analysisMessageIndex]} style={themed($screenLoadingTitle)} />
             
             {/* Progress Bar */}
             <View style={themed($analysisProgressContainer)}>

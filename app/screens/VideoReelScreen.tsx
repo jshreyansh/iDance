@@ -7,7 +7,13 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useAppTheme } from '@/theme/context'
 import { MaterialIcons } from '@expo/vector-icons'
 import { likeSession, unlikeSession } from '@/infra/api/endpoints/feed.api'
-import { getDanceBreakdown, getSessionBreakdown, getBreakdownById } from '@/infra/api/endpoints/auth.api'
+import {
+  getDanceBreakdown,
+  getSessionBreakdown,
+  getBreakdownById,
+  getSessionBreakdownNotGeneratedDetail,
+} from '@/infra/api/endpoints/auth.api'
+import { AsyncJobTimeoutError, pollAsyncJob } from '@/infra/api/asyncJobs'
 import { getSessionBPM } from '@/infra/api/endpoints/session.api'
 import { getToken } from '@/infra/storage/tokenStorage'
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native'
@@ -43,6 +49,8 @@ import { usePracticeVoiceAssistant } from '@/hooks/usePracticeVoiceAssistant'
 import { colors } from '@/theme/colors'
 import { RhythmSensePrompt } from '@/components/RhythmSensePrompt'
 import { Analytics } from '@/services/analytics'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
+import { clearPendingBreakdownJob, getPendingBreakdownJob, savePendingBreakdownJob } from '@/utils/pendingAsyncFlows'
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window')
 
@@ -59,6 +67,10 @@ type ReelItem = {
 }
 
 const getTintHighlight = (_tint?: string) => 'rgba(0, 0, 0, 0.25)'
+
+const getSessionIdForItem = (item: ReelItem) => {
+  return item.sessionId || (item.video_type === 'session' ? item.id : undefined)
+}
 
 export const VideoReelScreen = () => {
   const { theme } = useAppTheme()
@@ -102,9 +114,11 @@ export const VideoReelScreen = () => {
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [breakdownStatusText, setBreakdownStatusText] = useState('')
   const [firstVideoReady, setFirstVideoReady] = useState(false)
   const loadingOpacity = useRef(new Animated.Value(1)).current
   const contentOpacity = useRef(new Animated.Value(0)).current
+  const breakdownRequestIdRef = useRef(0)
   const analysisMessages = [
     'Analyzing dance moves...',
     'Breaking down choreography...',
@@ -255,6 +269,261 @@ export const VideoReelScreen = () => {
   const [showStepsList, setShowStepsList] = useState(false)
   const [loadingBreakdown, setLoadingBreakdown] = useState(false)
   const [selectedSteps, setSelectedSteps] = useState<number[]>([])
+  const breakdownDataRef = useRef<any>(routeBreakdownData || null)
+  const loadingBreakdownRef = useRef(false)
+
+  const getBreakdownErrorMessage = (payload: any) => {
+    if (!payload || typeof payload !== 'object') return ''
+
+    if (payload.detail && typeof payload.detail === 'object') {
+      const detailMessage = payload.detail.message
+      if (typeof detailMessage === 'string' && detailMessage.trim()) {
+        return detailMessage.trim()
+      }
+    }
+
+    const candidates = [
+      payload.error,
+      payload.error_message,
+      payload.message,
+      payload.detail,
+    ]
+
+    const message = candidates.find((candidate) => typeof candidate === 'string' && candidate.trim())
+    return typeof message === 'string' ? message.trim() : ''
+  }
+
+  const getExistingBreakdownById = useCallback(async (token: string, breakdownId: string) => {
+    const response = await getBreakdownById(token, breakdownId)
+
+    if (response.data?.success) {
+      return response.data
+    }
+
+    throw new Error(getBreakdownErrorMessage(response.data) || 'Failed to fetch breakdown')
+  }, [])
+
+  const readExistingBreakdown = useCallback(async (token: string, item: ReelItem) => {
+    if (item.video_type === 'breakdown') {
+      const breakdownId = item.breakdown_id || item.id
+      console.log('🔍 Fetching breakdown by ID (video_type=breakdown):', breakdownId)
+      return getExistingBreakdownById(token, breakdownId)
+    }
+
+    const sessionId = getSessionIdForItem(item)
+    if (!sessionId) {
+      return null
+    }
+
+    console.log('🔍 Checking for existing session breakdown:', sessionId)
+
+    try {
+      const response = await getSessionBreakdown(token, sessionId)
+
+      if (response.data?.success) {
+        return response.data
+      }
+
+      const message = getBreakdownErrorMessage(response.data)
+      if (message.toLowerCase().includes('breakdown id')) {
+        return getExistingBreakdownById(token, item.breakdown_id || item.id)
+      }
+
+      throw new Error(message || 'Failed to fetch session breakdown')
+    } catch (error: any) {
+      const notGeneratedDetail = getSessionBreakdownNotGeneratedDetail(error)
+      if (notGeneratedDetail) {
+        console.log('ℹ️ Session breakdown not generated yet:', notGeneratedDetail.sessionId || sessionId)
+        return null
+      }
+
+      const responseMessage = getBreakdownErrorMessage(error?.response?.data)
+      if (responseMessage.toLowerCase().includes('breakdown id')) {
+        return getExistingBreakdownById(token, item.breakdown_id || item.id)
+      }
+
+      throw error
+    }
+  }, [getExistingBreakdownById])
+
+  const updateBreakdownJobState = useCallback((requestId: number, item: ReelItem, job: { jobId: string; status: 'queued' | 'processing' | 'completed' | 'failed' }) => {
+    if (requestId !== breakdownRequestIdRef.current) return
+
+    const sessionId = getSessionIdForItem(item)
+    if (sessionId && (job.status === 'queued' || job.status === 'processing')) {
+      savePendingBreakdownJob({
+        sessionId,
+        itemId: item.id,
+        videoUrl: item.videoUrl,
+        jobId: job.jobId,
+        status: job.status,
+      })
+    }
+
+    setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+    setBreakdownStatusText(getAsyncJobStatusText(job.status, {
+      queued: 'Queued for breakdown',
+      processing: 'Generating dance steps...',
+      completed: 'Breakdown ready',
+      failed: 'Breakdown failed',
+    }))
+  }, [])
+
+  const resolveCompletedBreakdown = useCallback(async (
+    token: string,
+    item: ReelItem,
+    payload?: any,
+  ) => {
+    if (payload?.success) {
+      return payload
+    }
+
+    const existingBreakdown = await readExistingBreakdown(token, item)
+    if (existingBreakdown) {
+      return existingBreakdown
+    }
+
+    throw new Error(getBreakdownErrorMessage(payload) || 'Failed to load the completed breakdown.')
+  }, [readExistingBreakdown])
+
+  const generateBreakdownForItem = useCallback(async (token: string, item: ReelItem, requestId: number) => {
+    if (!item.videoUrl) {
+      throw new Error('Video URL is missing, so dance steps cannot be generated.')
+    }
+
+    console.log('🔍 Starting async breakdown generation for video:', item.videoUrl)
+    setAnalysisProgress(10)
+    setBreakdownStatusText('Starting breakdown...')
+
+    const response = await getDanceBreakdown(token, {
+      video_url: item.videoUrl,
+      target_difficulty: 'beginner',
+      mode: 'manual',
+    }, {
+      onStatusChange: (job) => {
+        updateBreakdownJobState(requestId, item, job)
+      },
+    })
+
+    return resolveCompletedBreakdown(token, item, response.data)
+  }, [resolveCompletedBreakdown, updateBreakdownJobState])
+
+  const resumePendingBreakdown = useCallback(async (
+    token: string,
+    item: ReelItem,
+    requestId: number,
+    pendingJob: NonNullable<ReturnType<typeof getPendingBreakdownJob>>,
+  ) => {
+    if (!pendingJob.jobId) {
+      throw new Error('Breakdown processing is still starting. Please try again in a moment.')
+    }
+
+    setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(pendingJob.status || 'queued')))
+    setBreakdownStatusText(
+      pendingJob.status === 'processing'
+        ? 'Resuming breakdown generation...'
+        : 'Breakdown still processing in background...',
+    )
+
+    const completedJob = await pollAsyncJob<any>(pendingJob.jobId, {
+      token,
+      onStatusChange: (job) => updateBreakdownJobState(requestId, item, job),
+    })
+
+    if (completedJob.status === 'failed') {
+      throw new Error(completedJob.error || 'Breakdown generation failed.')
+    }
+
+    return resolveCompletedBreakdown(token, item, completedJob.result)
+  }, [resolveCompletedBreakdown, updateBreakdownJobState])
+
+  const handleBreakdownRequest = useCallback(async (item: ReelItem) => {
+    if (breakdownData) {
+      setShowStepsList(true)
+      return
+    }
+
+    const requestId = breakdownRequestIdRef.current + 1
+    breakdownRequestIdRef.current = requestId
+
+    setLoadingBreakdown(true)
+    setAnalysisProgress(0)
+    setBreakdownStatusText(
+      item.sessionId || item.video_type === 'session'
+        ? 'Checking for existing breakdown...'
+        : 'Preparing breakdown...',
+    )
+
+    try {
+      const token = await getToken()
+      if (!token) throw new Error('Please login to use this feature')
+
+      const existingBreakdown = await readExistingBreakdown(token, item)
+      if (requestId !== breakdownRequestIdRef.current) return
+
+      if (existingBreakdown) {
+        clearPendingBreakdownJob(getSessionIdForItem(item))
+        setBreakdownData(existingBreakdown)
+        setShowStepsList(true)
+        setAnalysisProgress(100)
+        setBreakdownStatusText('')
+        return
+      }
+
+      const pendingBreakdownJob = getPendingBreakdownJob(getSessionIdForItem(item))
+      const generatedBreakdown = pendingBreakdownJob
+        ? await resumePendingBreakdown(token, item, requestId, pendingBreakdownJob)
+        : await generateBreakdownForItem(token, item, requestId)
+
+      if (requestId !== breakdownRequestIdRef.current) return
+
+      clearPendingBreakdownJob(getSessionIdForItem(item))
+      setBreakdownData(generatedBreakdown)
+      setShowStepsList(true)
+      setAnalysisProgress(100)
+      setBreakdownStatusText('')
+    } catch (error: any) {
+      if (requestId !== breakdownRequestIdRef.current) return
+
+      console.error('❌ Breakdown API error:', error)
+
+      if (error instanceof AsyncJobTimeoutError) {
+        const sessionId = getSessionIdForItem(item)
+        if (sessionId) {
+          savePendingBreakdownJob({
+            sessionId,
+            itemId: item.id,
+            videoUrl: item.videoUrl,
+            jobId: error.job.jobId,
+            status: error.job.status,
+          })
+        }
+        setBreakdownStatusText('Still processing in background. You can leave and come back later.')
+        Alert.alert(
+          'Breakdown Still Processing',
+          'The dance steps are still being generated in the background. You can leave this screen and come back later.',
+        )
+        return
+      }
+
+      clearPendingBreakdownJob(getSessionIdForItem(item))
+      const message = getBreakdownErrorMessage(error?.response?.data) || error?.message || 'Failed to load dance steps.'
+      setBreakdownStatusText('')
+      Alert.alert('Breakdown Failed', message)
+    } finally {
+      if (requestId === breakdownRequestIdRef.current) {
+        setLoadingBreakdown(false)
+      }
+    }
+  }, [breakdownData, generateBreakdownForItem, readExistingBreakdown, resumePendingBreakdown])
+
+  useEffect(() => {
+    breakdownDataRef.current = breakdownData
+  }, [breakdownData])
+
+  useEffect(() => {
+    loadingBreakdownRef.current = loadingBreakdown
+  }, [loadingBreakdown])
 
   // Initialize practice mode and speed when breakdown data is provided or when enablePracticeMode is true
   useEffect(() => {
@@ -556,9 +825,11 @@ export const VideoReelScreen = () => {
         // Ensure voice assistant is stopped when switching videos
         stopVoiceAssistant()
         // Reset breakdown data when switching videos
+        breakdownRequestIdRef.current += 1
         setBreakdownData(null)
         setShowStepsList(false)
         setLoadingBreakdown(false)
+        setBreakdownStatusText('')
         setSelectedSteps([])
         // Reset AI Record state when switching videos
         setExtractedPoses(null)
@@ -935,6 +1206,35 @@ export const VideoReelScreen = () => {
     }, [])
   )
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!currentItem || breakdownDataRef.current || loadingBreakdownRef.current) {
+        return undefined
+      }
+
+      const sessionId = getSessionIdForItem(currentItem)
+      const pendingBreakdownJob = getPendingBreakdownJob(sessionId)
+      if (!pendingBreakdownJob) {
+        return undefined
+      }
+
+      setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(pendingBreakdownJob.status || 'queued')))
+      setBreakdownStatusText(
+        pendingBreakdownJob.status === 'processing'
+          ? 'Resuming breakdown generation...'
+          : 'Breakdown still processing in background...',
+      )
+
+      const timeoutId = setTimeout(() => {
+        void handleBreakdownRequest(currentItem)
+      }, 0)
+
+      return () => {
+        clearTimeout(timeoutId)
+      }
+    }, [currentItem, handleBreakdownRequest]),
+  )
+
   // Additional cleanup on unmount
   useEffect(() => {
     return () => {
@@ -1212,6 +1512,7 @@ export const VideoReelScreen = () => {
       likeCount={likeCountMap[item.id] ?? 0}
       liked={likedMap[item.id] ?? false}
       breakdownData={breakdownData}
+      breakdownStatusText={breakdownStatusText}
       loadingBreakdown={loadingBreakdown}
       selectedSteps={selectedSteps}
       onStepsSelect={handleStepsSelect}
@@ -1237,125 +1538,7 @@ export const VideoReelScreen = () => {
         setLikeBusy(prev => ({ ...prev, [item.id]: false }))
       }}
       onBreakdown={() => {
-        // If breakdown already loaded, show steps list
-        if (breakdownData) {
-          setShowStepsList(true)
-          return
-        }
-
-        // Otherwise, fetch breakdown data using video_type to route to correct API
-        ;(async () => {
-          setLoadingBreakdown(true)
-
-          try {
-            const token = await getToken()
-            if (!token) throw new Error('Please login to use this feature')
-            
-            // Route based on video_type
-            // When video_type === "breakdown", the video_id IS the breakdown_id
-            // When video_type === "session", use sessionId (or id as fallback)
-            if (item.video_type === 'breakdown') {
-              // NEW: Use breakdown ID API for video_type === "breakdown"
-              // The item.id (video_id) IS the breakdown_id when video_type === "breakdown"
-              const breakdownId = item.breakdown_id || item.id
-              console.log('🔍 Fetching breakdown by ID (video_type=breakdown):', breakdownId)
-              const response = await getBreakdownById(token, breakdownId)
-              
-              if (response.data?.success) {
-                setLoadingBreakdown(false)
-                setBreakdownData(response.data)
-                // Auto-open steps list after loading
-                setShowStepsList(true)
-              } else {
-                setLoadingBreakdown(false)
-                console.error('❌ Breakdown by ID failed:', response.data?.error_message)
-              }
-            } else if (item.video_type === 'session') {
-              // NEW: Use session-based breakdown API for video_type === "session"
-              // Use sessionId if available, otherwise fallback to id
-              const sessionId = item.sessionId || item.id
-              console.log('🔍 Fetching session breakdown (video_type=session):', sessionId)
-              const response = await getSessionBreakdown(token, sessionId)
-              
-              if (response.data?.success) {
-                setLoadingBreakdown(false)
-                setBreakdownData(response.data)
-                // Auto-open steps list after loading
-                setShowStepsList(true)
-              } else {
-                setLoadingBreakdown(false)
-                console.error('❌ Session breakdown failed:', response.data?.error_message)
-                // Check if backend returned helpful error about wrong endpoint
-                if (response.data?.message?.includes('breakdown ID')) {
-                  console.warn('⚠️ Backend suggests this might be a breakdown ID. Trying breakdown endpoint...')
-                  // Try breakdown endpoint as fallback
-                  try {
-                    const breakdownResponse = await getBreakdownById(token, item.id)
-                    if (breakdownResponse.data?.success) {
-                      setLoadingBreakdown(false)
-                      setBreakdownData(breakdownResponse.data)
-                      setShowStepsList(true)
-                      return
-                    }
-                  } catch (e) {
-                    console.error('❌ Breakdown endpoint also failed:', e)
-                  }
-                }
-              }
-            } else if (item.sessionId) {
-              // FALLBACK: If no video_type but has sessionId, use session API
-              console.log('🔍 Fallback: Fetching session breakdown (no video_type, has sessionId):', item.sessionId)
-              const response = await getSessionBreakdown(token, item.sessionId)
-              
-              if (response.data?.success) {
-                setLoadingBreakdown(false)
-                setBreakdownData(response.data)
-                // Auto-open steps list after loading
-                setShowStepsList(true)
-              } else {
-                setLoadingBreakdown(false)
-                console.error('❌ Session breakdown failed:', response.data?.error_message)
-                // Check if backend returned helpful error about wrong endpoint
-                if (response.data?.message?.includes('breakdown ID')) {
-                  console.warn('⚠️ Backend suggests this might be a breakdown ID. Trying breakdown endpoint...')
-                  // Try breakdown endpoint as fallback
-                  try {
-                    const breakdownResponse = await getBreakdownById(token, item.id)
-                    if (breakdownResponse.data?.success) {
-                      setLoadingBreakdown(false)
-                      setBreakdownData(breakdownResponse.data)
-                      setShowStepsList(true)
-                      return
-                    }
-                  } catch (e) {
-                    console.error('❌ Breakdown endpoint also failed:', e)
-                  }
-                }
-              }
-            } else {
-              // FALLBACK: Use old video URL-based API for backward compatibility
-              console.log('🔍 Fallback: Using video URL-based breakdown API')
-              const response = await getDanceBreakdown(token, {
-                video_url: item.videoUrl,
-                target_difficulty: 'beginner',
-                mode: 'manual'
-              })
-              
-              if (response.data?.success) {
-                setLoadingBreakdown(false)
-                setBreakdownData(response.data)
-                // Auto-open steps list after loading
-                setShowStepsList(true)
-              } else {
-                setLoadingBreakdown(false)
-                console.error('❌ Video breakdown failed:', response.data?.error_message)
-              }
-            }
-          } catch (e) {
-            setLoadingBreakdown(false)
-            console.error('❌ Breakdown API error:', e)
-          }
-        })()
+        void handleBreakdownRequest(item)
       }}
       theme={theme}
       fromScreen={fromScreen}
@@ -1910,7 +2093,7 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, onStepsSelect, handleRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any, playbackSpeed?: number) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void>; selectedSteps: number[]; onStepsSelect: (stepNumbers: number[]) => void; handleRecordButtonPress: () => void }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, breakdownStatusText, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, onStepsSelect, handleRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any, playbackSpeed?: number) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; breakdownStatusText: string; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void>; selectedSteps: number[]; onStepsSelect: (stepNumbers: number[]) => void; handleRecordButtonPress: () => void }) {
   const { bottom: safeAreaBottom } = useSafeAreaInsets()
   // Tab bar height matches DemoNavigator: safeAreaBottom + 48
   // iOS: safeAreaBottom is typically 34, so tab bar = 34 + 48 = 82px
@@ -2471,7 +2654,7 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
                 <>
                   <ActivityIndicator size="small" color="#FFFFFF" />
                   <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
-                    Loading...
+                    {breakdownStatusText || 'Loading...'}
                   </Text>
                 </>
               ) : (
@@ -2598,5 +2781,3 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 }
 
 export default VideoReelScreen
-
-

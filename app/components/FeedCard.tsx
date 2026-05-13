@@ -17,6 +17,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { ReportContentModal } from './ReportContentModal'
 import { ContentActionsModal } from './ContentActionsModal'
 import { BlockUserModal } from './BlockUserModal'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 
 import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
@@ -135,6 +136,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
   const [screenLoading, setScreenLoading] = useState(false)
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0)
+  const [jobStatusText, setJobStatusText] = useState('')
   const [showErrorModal, setShowErrorModal] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [analysisMessages] = useState([
@@ -295,12 +297,18 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
 
   // Handle dance breakdown
   const handleBreakdown = async () => {
+    let progressInterval: NodeJS.Timeout | null = null
+    let messageInterval: NodeJS.Timeout | null = null
+
     try {
       setBreakdownLoading(true)
       setScreenLoading(true)
+      setJobStatusText('')
       
       // Start progress simulation
-      const { progressInterval, messageInterval } = simulateAnalysisProgress()
+      const intervals = simulateAnalysisProgress()
+      progressInterval = intervals.progressInterval
+      messageInterval = intervals.messageInterval
       
       const token = await getToken()
       if (!token) {
@@ -318,12 +326,13 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
         video_url: videoUrl,
         target_difficulty: 'beginner',
         mode: 'manual'
+      }, {
+        onStatusChange: (job) => {
+          setAnalysisProgress((current) => Math.max(current, getAsyncJobProgress(job.status)))
+          setJobStatusText(getAsyncJobStatusText(job.status))
+        },
       })
 
-      // Clear intervals
-      clearInterval(progressInterval)
-      clearInterval(messageInterval)
-      
       if (response.data.success) {
         setAnalysisProgress(100)
         setAnalysisMessageIndex(analysisMessages.length - 1)
@@ -332,6 +341,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
         setTimeout(() => {
           setScreenLoading(false)
           setBreakdownLoading(false)
+          setJobStatusText('')
           
           // Navigate to VideoReelScreen with breakdown data and practice mode enabled
           ;(navigation as any).navigate('VideoReel', { 
@@ -358,6 +368,10 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
       
       setErrorMessage(errorMsg)
       setShowErrorModal(true)
+      setJobStatusText('')
+    } finally {
+      if (progressInterval) clearInterval(progressInterval)
+      if (messageInterval) clearInterval(messageInterval)
     }
   }
 
@@ -581,7 +595,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ post, edgeToEdge, isVisible 
               marginBottom: 24,
               lineHeight: 20,
             }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             <View style={[styles.analysisProgressContainer, { 

@@ -22,6 +22,7 @@ export const DanceBreakdownButton: React.FC<DanceBreakdownButtonProps> = ({
     analysisProgress,
     analysisMessageIndex,
     analysisMessages,
+    jobStatusText,
     showErrorModal,
     errorMessage,
     handleBreakdown,
@@ -109,7 +110,7 @@ export const DanceBreakdownButton: React.FC<DanceBreakdownButtonProps> = ({
               marginBottom: 24,
               lineHeight: 20,
             }]}>
-              {analysisMessages[analysisMessageIndex]}
+              {jobStatusText || analysisMessages[analysisMessageIndex]}
             </Text>
             
             <View style={[styles.analysisProgressContainer, { 

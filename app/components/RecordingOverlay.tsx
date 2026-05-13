@@ -10,6 +10,7 @@ import { BlurView } from 'expo-blur'
 import * as MediaLibrary from 'expo-media-library'
 import { Audio } from 'expo-av'
 import { Analytics } from '@/services/analytics'
+import { getAsyncJobProgress, getAsyncJobStatusText } from '@/utils/asyncJobStatus'
 
 // Conditionally import VisionCamera only for native platforms
 let VisionCamera: any = null
@@ -364,35 +365,6 @@ export function RecordingOverlay({
     setShowViewModeDropdown(false)
   }, [deleteRecordedVideo])
   
-  // Start countdown
-  const startCountdown = useCallback(() => {
-    // Clear any existing countdown timer
-    if (countdownTimer.current) {
-      clearInterval(countdownTimer.current)
-      countdownTimer.current = null
-    }
-    
-    setCountdownNumber(5)
-    playCountdownBeat()
-    
-    countdownTimer.current = setInterval(() => {
-      setCountdownNumber(prev => {
-        if (prev >= 8) {
-          // Countdown finished, start recording
-          if (countdownTimer.current) {
-            clearInterval(countdownTimer.current)
-            countdownTimer.current = null
-          }
-          startRecording()
-          return 8
-        } else {
-          playCountdownBeat()
-        }
-        return prev + 1
-      })
-    }, 1000) // 600ms per count
-  }, [playCountdownBeat])
-  
   // Start recording
   const startRecording = useCallback(async () => {
     // Prevent multiple calls
@@ -506,7 +478,7 @@ export function RecordingOverlay({
       onClose()
     }
   }, [cameraReady, practiceMode, recordingStartTime, onClose, isRecordingActive])
-  
+
   // Stop recording
   const stopRecording = useCallback(async () => {
     if (!isRecordingActive || !cameraRef.current) {
@@ -606,6 +578,35 @@ export function RecordingOverlay({
       }
     }
   }, [visible, ensureCountdownSound])
+
+  // Start countdown
+  const startCountdown = useCallback(() => {
+    // Clear any existing countdown timer
+    if (countdownTimer.current) {
+      clearInterval(countdownTimer.current)
+      countdownTimer.current = null
+    }
+
+    setCountdownNumber(5)
+    playCountdownBeat()
+
+    countdownTimer.current = setInterval(() => {
+      setCountdownNumber(prev => {
+        if (prev >= 8) {
+          // Countdown finished, start recording
+          if (countdownTimer.current) {
+            clearInterval(countdownTimer.current)
+            countdownTimer.current = null
+          }
+          startRecording()
+          return 8
+        } else {
+          playCountdownBeat()
+        }
+        return prev + 1
+      })
+    }, 1000) // 600ms per count
+  }, [playCountdownBeat, startRecording])
   
   const renderReferenceVideo = (style: any) => (
     <Video
@@ -1834,7 +1835,20 @@ function ReviewDrawer({
         },
         uploadResponse.file_url,
         300000, // 5 minutes timeout
-        userVideoOnly // Pass the export option
+        userVideoOnly, // Pass the export option
+        false,
+        undefined,
+        {
+          onStatusChange: (job) => {
+            setExportProgress((current) => Math.max(current, 60 + Math.round(getAsyncJobProgress(job.status) * 0.3)))
+            setExportStep(getAsyncJobStatusText(job.status, {
+              queued: 'Queued for stitch processing...',
+              processing: 'Stitching videos in background...',
+              completed: 'Stitch complete',
+              failed: 'Stitch failed',
+            }))
+          },
+        },
       )
       
       setExportProgress(90)

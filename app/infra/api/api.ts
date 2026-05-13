@@ -1,6 +1,8 @@
 import axios from 'axios'
 import { Platform } from 'react-native'
 
+import { getApiBaseUrl } from './baseUrl'
+
 // Cross-platform event emitter for auth events
 class CrossPlatformEventEmitter {
   private listeners: { [key: string]: Function[] } = {}
@@ -32,24 +34,7 @@ class CrossPlatformEventEmitter {
 // Global event emitter for auth events
 export const authEventEmitter = new CrossPlatformEventEmitter()
 
-// ===== CONFIGURATION =====
-const IS_LIVE = true  // Change this to switch between live and test - SET TO FALSE FOR DEVELOPMENT
-
-// URLs
-const LIVE_URL = 'https://movesai.club'
-const TEST_URL = 'http://127.0.0.1:8000'  // Updated to match your local backend IP and port
-
-// Get API URL based on config
-const getApiUrl = () => {
-  if (IS_LIVE) {
-    return LIVE_URL
-  } else {
-    return TEST_URL
-  }
-}
-
-// Get the base URL
-const BASE_URL = getApiUrl()
+const BASE_URL = getApiBaseUrl()
 
 export const api = axios.create({
   baseURL: BASE_URL,
