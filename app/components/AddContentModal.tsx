@@ -11,15 +11,17 @@ interface AddContentModalProps {
   onLinkPress: () => void
   onAutoCutPress: () => void
   onRhythmSensePress?: () => void
+  onAvatarDebugPress?: () => void
 }
 
-export const AddContentModal: React.FC<AddContentModalProps> = ({ 
-  visible, 
-  onClose, 
-  onVideoPress, 
+export const AddContentModal: React.FC<AddContentModalProps> = ({
+  visible,
+  onClose,
+  onVideoPress,
   onLinkPress,
   onAutoCutPress,
   onRhythmSensePress,
+  onAvatarDebugPress,
 }) => {
   const { theme } = useAppTheme()
 
@@ -42,6 +44,12 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({
     if (!onRhythmSensePress) return
     onClose()
     setTimeout(onRhythmSensePress, 50)
+  }
+
+  const handleAvatarDebugPress = () => {
+    if (!onAvatarDebugPress) return
+    onClose()
+    setTimeout(onAvatarDebugPress, 50)
   }
 
   return (
@@ -98,6 +106,23 @@ export const AddContentModal: React.FC<AddContentModalProps> = ({
                     <Text style={[styles.rowText, { color: theme.colors.text }]}>Rhythm Sense</Text>
                     <Text style={[styles.rowSubtext, { color: theme.colors.textDim }]}>
                       Train your timing with the rhythm mini-game
+                    </Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={20} color={theme.colors.textDim} />
+                </TouchableOpacity>
+              )}
+
+              {onAvatarDebugPress && (
+                <TouchableOpacity
+                  style={[styles.row, { borderColor: theme.colors.separator }]}
+                  onPress={handleAvatarDebugPress}
+                  activeOpacity={0.8}
+                >
+                  <MaterialIcons name="accessibility-new" size={24} color="#63b3ed" />
+                  <View style={styles.rowContent}>
+                    <Text style={[styles.rowText, { color: theme.colors.text }]}>3D Avatar Lab</Text>
+                    <Text style={[styles.rowSubtext, { color: theme.colors.textDim }]}>
+                      Debug &amp; tune the avatar pose retargeting
                     </Text>
                   </View>
                   <MaterialIcons name="chevron-right" size={20} color={theme.colors.textDim} />

@@ -33,6 +33,7 @@ import { ReportContentModal } from '@/components/ReportContentModal'
 import { ContentActionsModal } from '@/components/ContentActionsModal'
 import { BlockUserModal } from '@/components/BlockUserModal'
 import { StepsListModal } from '@/components/StepsListModal'
+import { DanceBuddy3DPlayground } from '@/components/DanceBuddy3DPlayground'
 import { PlaybackSpeedModal } from '@/components/PlaybackSpeedModal'
 import { useGuestAuth } from '@/hooks/useGuestAuth'
 import { GuestSignupModal } from '@/components/GuestSignupModal'
@@ -246,6 +247,7 @@ export const VideoReelScreen = () => {
   // AI Record state - pose extraction before opening overlay
   const [aiRecordLoading, setAiRecordLoading] = useState(false)
   const [extractedPoses, setExtractedPoses] = useState<PoseLandmarks[] | null>(null)
+  const [show3DPlayground, setShow3DPlayground] = useState(false)
   const [showAIReadyModal, setShowAIReadyModal] = useState(false)
   const [poseExtractionProgress, setPoseExtractionProgress] = useState(0)
   // Rhythm Drill state
@@ -1137,6 +1139,34 @@ export const VideoReelScreen = () => {
     setShowRecordingOptionsModal(false)
   }, [aiRecordLoading, extractedPoses, handleAIRecordPress])
 
+  // 3D mode toggle — silently extracts poses, never opens the AI recording overlay
+  const toggle3DPlayground = useCallback(async () => {
+    // If poses are ready, just toggle visibility
+    if (extractedPoses && extractedPoses.length > 0) {
+      setShow3DPlayground(!show3DPlayground)
+      return
+    }
+    if (aiRecordLoading) return
+    const currentVideo = items[currentIndex]
+    if (!currentVideo?.videoUrl) return
+    try {
+      setAiRecordLoading(true)
+      const poses = await extractPosesFromNativeVideo(currentVideo.videoUrl, {
+        segmentStart: 0,
+        segmentEnd: videoDuration > 0 ? videoDuration : undefined,
+        frameRate: 30,
+      })
+      if (poses.length > 0) {
+        setExtractedPoses(poses)
+        setShow3DPlayground(true)
+      }
+    } catch {
+      // silent — user can retry
+    } finally {
+      setAiRecordLoading(false)
+    }
+  }, [aiRecordLoading, items, currentIndex, extractedPoses, show3DPlayground, videoDuration, setExtractedPoses, setAiRecordLoading, setShow3DPlayground])
+
   // Rhythm Drill handler - Get BPM from API and navigate to RhythmSense
   const handleRhythmDrillPress = useCallback(async () => {
     if (rhythmDrillLoading) return // Prevent multiple calls
@@ -1550,9 +1580,11 @@ export const VideoReelScreen = () => {
       rhythmDrillLoading={rhythmDrillLoading}
       handleRhythmDrillPress={handleRhythmDrillPress}
       handleRecordButtonPress={handleRecordButtonPress}
+      show3DPlayground={show3DPlayground}
+      onToggle3DPlayground={toggle3DPlayground}
       />
     )
-  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, handleStepsSelect])
+  }, [currentIndex, pausedByUser, showRecordingOverlay, showAIRecordingOverlay, setShowAIRecordingOverlay, muted, showMuteIcon, practiceOn, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, showTrimMode, isLooping, loopStartTime, loopEndTime, isMirrored, navigation, theme, getLearningPlaygroundScreen, likeBusy, likedMap, likeCountMap, breakdownData, loadingBreakdown, fromScreen, firstVideoReady, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, handleToggleMute, handleTogglePause, stopVoiceAssistant, toggleVoiceAssistant, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, handleStepsSelect, show3DPlayground, toggle3DPlayground])
 
   // Generate random "tried this" count for each video (based on item ID for consistency)
   const getTriedThisCount = useCallback((itemId: string) => {
@@ -1757,6 +1789,7 @@ export const VideoReelScreen = () => {
         renderItem={renderItem}
         keyExtractor={(it) => it.id}
         pagingEnabled
+        scrollEnabled={!show3DPlayground}
         showsVerticalScrollIndicator={false}
         decelerationRate="fast"
         snapToAlignment="start"
@@ -2093,7 +2126,7 @@ export const VideoReelScreen = () => {
 }
 
 // Voice Visualizer Chip Component - Shows at top when voice AI is active
-function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, breakdownStatusText, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, onStepsSelect, handleRecordButtonPress }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any, playbackSpeed?: number) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; breakdownStatusText: string; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void>; selectedSteps: number[]; onStepsSelect: (stepNumbers: number[]) => void; handleRecordButtonPress: () => void }) {
+function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverlay, setShowAIRecordingOverlay, onTogglePause, onLike, onBreakdown, likeCount, liked, onToggleMute, muted, showMuteIcon, onShowMuteIcon, practiceOn, onPracticeToggle, playbackSpeed, showSpeedModal, videoDuration, currentTime, isSeeking, onSpeedChange, onToggleSpeedModal, onVideoProgress, onVideoLoad, onSeek, onSeekStart, onSeekComplete, formatTime, formatCurrentTime, formatTotalDuration, seekToTimestamp, showTrimMode, isLooping, loopStartTime, loopEndTime, toggleTrimMode, toggleLoop, updateTrimRange, isMirrored, toggleMirror, isCallActive, isUserSpeaking, isAssistantSpeaking, isConnecting, sessionState, toggleVoiceAssistant, shouldDuckVideoAudio, duckingLevel, videoRefs, navigation, theme, breakdownData, breakdownStatusText, loadingBreakdown, fromScreen, handleGuestRestriction, onRecordPress, showGuestModal, setShowGuestModal, profileUserIdFromRoute, triedThisCount, aiRecordLoading, extractedPoses, setShowAIReadyModal, handleAIRecordPress, handleAIRecordButtonPress, rhythmDrillLoading, handleRhythmDrillPress, selectedSteps, onStepsSelect, handleRecordButtonPress, show3DPlayground, onToggle3DPlayground }: { item: ReelItem; isActive: boolean; showRecordingOverlay: boolean; setShowRecordingOverlay: (show: boolean) => void; setShowAIRecordingOverlay: (show: boolean) => void; onTogglePause: () => void; onLike: () => void; onBreakdown: () => void; likeCount: number; liked: boolean; onToggleMute: () => void; muted: boolean; showMuteIcon: boolean; onShowMuteIcon: (show: boolean) => void; practiceOn: boolean; onPracticeToggle: () => void; playbackSpeed: number; showSpeedModal: boolean; videoDuration: number; currentTime: number; isSeeking: boolean; onSpeedChange: (speed: number) => void; onToggleSpeedModal: () => void; onVideoProgress: (data: any) => void; onVideoLoad: (data: any) => void; onSeek: (value: number) => void; onSeekStart: () => void; onSeekComplete: (value: number, videoRef?: any) => void; formatTime: (seconds: number) => string; formatCurrentTime: (seconds: number) => string; formatTotalDuration: (seconds: number) => string; seekToTimestamp: (timestamp: number, tolerance?: number, videoRef?: any, playbackSpeed?: number) => void; showTrimMode: boolean; isLooping: boolean; loopStartTime: number; loopEndTime: number; toggleTrimMode: () => void; toggleLoop: () => void; updateTrimRange: (start: number, end: number) => void; isMirrored: boolean; toggleMirror: () => void; isCallActive: boolean; isUserSpeaking: boolean; isAssistantSpeaking: boolean; isConnecting: boolean; sessionState: import('@/hooks/usePracticeVoiceAssistant').VoiceSessionState; toggleVoiceAssistant: () => Promise<void>; shouldDuckVideoAudio: boolean; duckingLevel: number; videoRefs: React.MutableRefObject<{ [key: string]: any }>; navigation: any; theme: any; breakdownData: any; breakdownStatusText: string; loadingBreakdown: boolean; fromScreen?: string; handleGuestRestriction: () => boolean; onRecordPress: () => void; showGuestModal: boolean; setShowGuestModal: (show: boolean) => void; profileUserIdFromRoute?: string; triedThisCount: number; aiRecordLoading: boolean; extractedPoses: PoseLandmarks[] | null; setShowAIReadyModal: (show: boolean) => void; handleAIRecordPress: () => Promise<void>; handleAIRecordButtonPress: () => Promise<void>; rhythmDrillLoading: boolean; handleRhythmDrillPress: () => Promise<void>; selectedSteps: number[]; onStepsSelect: (stepNumbers: number[]) => void; handleRecordButtonPress: () => void; show3DPlayground: boolean; onToggle3DPlayground: () => Promise<void> }) {
   const { bottom: safeAreaBottom } = useSafeAreaInsets()
   // Tab bar height matches DemoNavigator: safeAreaBottom + 48
   // iOS: safeAreaBottom is typically 34, so tab bar = 34 + 48 = 82px
@@ -2256,6 +2289,22 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
 
   return (
     <View style={{ height: SCREEN_HEIGHT, width: SCREEN_WIDTH, backgroundColor: 'black' }}>
+      {/* 3D Playground — replaces video when 3D mode is active */}
+      {show3DPlayground && extractedPoses && extractedPoses.length > 0 && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2 }}>
+          <DanceBuddy3DPlayground
+            poses={extractedPoses}
+            currentTime={currentTime}
+            isPlaying={isActive}
+            playbackSpeed={playbackSpeed}
+            isLooping={isLooping}
+            loopStart={loopStartTime}
+            loopEnd={loopEndTime}
+            isMirrored={isMirrored}
+          />
+        </View>
+      )}
+
       {/* Video fills the entire card - tab bar overlays on top */}
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
         <Video
@@ -2445,6 +2494,9 @@ function ReelCard({ item, isActive, showRecordingOverlay, setShowRecordingOverla
           onRecordPress={onRecordPress}
           onRhythmDrillPress={handleRhythmDrillPress}
           rhythmDrillLoading={rhythmDrillLoading}
+          on3DPress={onToggle3DPlayground}
+          is3DActive={show3DPlayground}
+          is3DLoading={aiRecordLoading}
           theme={theme}
         />
       )}

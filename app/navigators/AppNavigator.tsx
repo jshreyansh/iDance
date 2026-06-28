@@ -39,6 +39,7 @@ import { DanceLibraryProScreen } from "@/screens/DanceLibraryProScreen"
 import { LibraryDetailsScreen } from "@/screens/LibraryDetailsScreen"
 import { AutoCutScreen } from "@/screens/AutoCutScreen"
 import { RhythmSenseScreen } from "@/screens/RhythmSenseScreen"
+import { AvatarDebugScreen } from "@/screens/AvatarDebugScreen"
 
 import { DemoNavigator, DemoTabParamList } from "./DemoNavigator"
 import { navigationRef, useBackButtonHandler, resetRoot, consumeLogoutRedirect } from "./navigationUtilities"
@@ -93,6 +94,7 @@ export type AppStackParamList = {
   LibraryDetails: { categoryId: string; categoryName: string } // <-- Library Details screen showing sessions for a category
   AutoCut: undefined
   RhythmSense: undefined
+  Avatar3DDebug: undefined
   // 🔥 Your screens go here
   // IGNITE_GENERATOR_ANCHOR_APP_STACK_PARAM_LIST
 }
@@ -372,6 +374,14 @@ const AppStack = () => {
               headerShown: false,
             }}
           />
+
+          {Platform.OS !== 'web' && (
+            <Stack.Screen
+              name="Avatar3DDebug"
+              component={AvatarDebugScreen}
+              options={{ headerShown: false }}
+            />
+          )}
         </>
       ) : (
         <>

@@ -33,6 +33,9 @@ interface PracticeControlsProps {
   onRecordPress?: () => void | Promise<void>
   onRhythmDrillPress?: () => void | Promise<void>
   rhythmDrillLoading?: boolean
+  on3DPress?: () => void | Promise<void>
+  is3DActive?: boolean
+  is3DLoading?: boolean
   theme: Theme
 }
 
@@ -59,6 +62,9 @@ export function PracticeControls({
   onRecordPress,
   onRhythmDrillPress,
   rhythmDrillLoading = false,
+  on3DPress,
+  is3DActive = false,
+  is3DLoading = false,
   theme,
 }: PracticeControlsProps) {
   const [isExpanded, setIsExpanded] = useState(false)
@@ -218,7 +224,7 @@ export function PracticeControls({
     </TouchableOpacity>
   )
 
-  // Essential buttons shown in collapsed state (Sound, Trim, Mirror)
+  // Essential buttons shown in collapsed state (Sound, Trim, Mirror, 3D)
   const essentialButtons = [
     {
       icon: muted ? 'volume-off' : 'volume-up',
@@ -237,6 +243,14 @@ export function PracticeControls({
       label: 'Mirror',
       onPress: onToggleMirror,
       isActive: isMirrored,
+    },
+    {
+      icon: 'view-in-ar',
+      label: is3DActive ? '3D ON' : '3D',
+      onPress: on3DPress || (() => {}),
+      isActive: is3DActive,
+      disabled: !on3DPress || is3DLoading,
+      isLoading: is3DLoading,
     },
   ]
 
@@ -293,6 +307,14 @@ export function PracticeControls({
       isActive: false,
       disabled: !onRhythmDrillPress || rhythmDrillLoading,
       isLoading: rhythmDrillLoading,
+    },
+    {
+      icon: 'view-in-ar',
+      label: is3DActive ? '3D ON' : '3D Avatar',
+      onPress: on3DPress || (() => {}),
+      isActive: is3DActive,
+      disabled: !on3DPress || is3DLoading,
+      isLoading: is3DLoading,
     },
   ]
 
@@ -372,9 +394,22 @@ export function PracticeControls({
           })}
         </>
       ) : (
-        // Collapsed state: Show only essential buttons (Sound, Trim, Mirror)
+        // Collapsed state: Show only essential buttons (Sound, Trim, Mirror, 3D)
         <>
           {essentialButtons.map((button, index) => {
+            if ('isLoading' in button && button.isLoading) {
+              return (
+                <TouchableOpacity
+                  key={index}
+                  onPress={button.onPress}
+                  activeOpacity={0.8}
+                  disabled={button.disabled}
+                  style={baseButtonStyle}
+                >
+                  <ActivityIndicator size="small" color={theme.colors.tint} />
+                </TouchableOpacity>
+              )
+            }
             return (
               <React.Fragment key={index}>
                 {renderIconButton(button.icon, button.onPress, button.isActive)}

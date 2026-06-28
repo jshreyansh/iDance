@@ -28,4 +28,10 @@ config.resolver.unstable_conditionNames = ["require", "default", "browser"]
 // such as Firebase that use the extension cjs.
 config.resolver.sourceExts.push("cjs")
 
+// Support .glb and .gltf as binary assets (3D avatar files)
+config.resolver.assetExts.push("glb", "gltf", "bin")
+
+// Allow three.js ES modules (examples/jsm uses .js ESM files)
+config.resolver.sourceExts.push("mjs")
+
 module.exports = config

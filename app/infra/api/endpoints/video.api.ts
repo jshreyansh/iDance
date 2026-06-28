@@ -254,6 +254,7 @@ export interface ExtractPosesRequest {
 export interface PoseFrameData {
   timestamp: number // Frame timestamp in seconds
   keypoints: number[][] | null // 33 keypoints as [x, y, z, visibility] arrays, or null if no pose detected
+  bone_rotations?: Record<string, { x: number; y: number; z: number; w: number }> | null
 }
 
 export interface ExtractPosesResponse {

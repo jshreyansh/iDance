@@ -86,6 +86,7 @@ export async function extractPosesFromNativeVideo(
           return {
             landmarks,
             timestamp: pose.timestamp * 1000, // Convert seconds to milliseconds
+            boneRotations: pose.bone_rotations ?? undefined,
           }
         })
 

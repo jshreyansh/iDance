@@ -563,6 +563,9 @@ function DemoNavigatorContent() {
           Analytics.rhythmSenseClick('demo_navigator')
           ;(navigation as any).navigate('RhythmSense')
         }}
+        onAvatarDebugPress={() => {
+          ;(navigation as any).navigate('Avatar3DDebug')
+        }}
       />
     </EpisodeProvider>
   )

@@ -22,7 +22,7 @@
   ],
   "android": {
     "icon": "./assets/images/app-icon-android-legacy.png",
-    "package": "com.shreyansh.imove",
+    "package": "com.shreyansh.idance",
     "versionCode": 9,
     "adaptiveIcon": {
       "foregroundImage": "./assets/images/app-icon-android-adaptive-foreground.png",

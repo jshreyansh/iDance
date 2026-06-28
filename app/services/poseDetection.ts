@@ -15,9 +15,30 @@ export interface PoseKeypoint {
   visibility: number // 0-1 confidence
 }
 
+export interface BoneQuaternion {
+  x: number; y: number; z: number; w: number
+}
+
+export interface BoneRotations {
+  hips?:          BoneQuaternion
+  spine?:         BoneQuaternion
+  chest?:         BoneQuaternion
+  neck?:          BoneQuaternion
+  head?:          BoneQuaternion
+  rightUpperArm?: BoneQuaternion
+  rightLowerArm?: BoneQuaternion
+  leftUpperArm?:  BoneQuaternion
+  leftLowerArm?:  BoneQuaternion
+  rightUpperLeg?: BoneQuaternion
+  rightLowerLeg?: BoneQuaternion
+  leftUpperLeg?:  BoneQuaternion
+  leftLowerLeg?:  BoneQuaternion
+}
+
 export interface PoseLandmarks {
   landmarks: PoseKeypoint[] // 33 keypoints
   timestamp: number
+  boneRotations?: BoneRotations // pre-computed VRM bone quaternions from world landmarks
 }
 
 export interface PoseDetectionResult {
